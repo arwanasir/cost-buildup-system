@@ -307,6 +307,7 @@ export class ImportShipmentsController {
     return this.landedCostService.finalise(id, {
       id: req.user.userId,
       role: req.user.role,
+      permissions: req.user.permissions,
     });
   }
 }

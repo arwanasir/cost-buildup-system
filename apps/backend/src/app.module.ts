@@ -14,6 +14,7 @@ import { HealthModule } from './health/health.module';
 import { DatabaseModule } from './db/db.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
+import { RolesModule } from './roles/roles.module';
 import { SettingsModule } from './settings/settings.module';
 import { CostCategoriesModule } from './cost-categories/cost-categories.module';
 import { ExchangeRatesModule } from './exchange-rates/exchange-rates.module';
@@ -60,6 +61,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
     DatabaseModule,
     AuthModule,
     UsersModule,
+    RolesModule,
     SettingsModule,
     CostCategoriesModule,
     ExchangeRatesModule,

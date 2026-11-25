@@ -4,16 +4,18 @@ import {
   Get,
   Query,
   UseGuards,
-  ForbiddenException,
-  Req,
 } from '@nestjs/common';
 import { AuditService } from './audit.service';
 import { AuthGuard } from '@nestjs/passport';
+import { PermissionGuard } from '@/auth/guards/permissions.guards';
+import { RequiredPermission } from '@/auth/decorators/permissions.decorator';
+import { Permission } from '@/auth/permissions';
 
 @ApiTags('Audit')
 @ApiBearerAuth()
 @Controller('audit')
-@UseGuards(AuthGuard('jwt'))
+@UseGuards(AuthGuard('jwt'), PermissionGuard)
+@RequiredPermission(Permission.AUDIT_READ)
 export class AuditController {
   constructor(private readonly auditService: AuditService) {}
 
@@ -26,17 +28,7 @@ export class AuditController {
     @Query('to') to?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
-    @Req() req?: any,
   ) {
-    if (
-      req.user.role !== 'system_admin' &&
-      req.user.role !== 'finance_manager'
-    ) {
-      throw new ForbiddenException(
-        'Audit log review is restricted to System Admin and Finance Manager',
-      );
-    }
-
     return this.auditService.findAll({
       entity_type,
       entity_id,

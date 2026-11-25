@@ -42,6 +42,7 @@ export function PurchaseOrderDetailPage() {
   const rejectMutation = useRejectPo();
 
   const currentUser = useAuthStore((state) => state.user);
+  const hasPermission = useAuthStore((state) => state.hasPermission);
 
   if (isLoading) return <Skeleton className="h-[800px] w-full" />;
   if (isError || !po)
@@ -158,11 +159,23 @@ export function PurchaseOrderDetailPage() {
   );
   const requiredRole = pendingApprovalRecord?.requiredRole;
 
-  // A user can approve if the PO is pending_approval, and they hold the required role (or they are ADMIN_ALL).
+  const hasTierApprovalPermission =
+    hasPermission('admin:all') ||
+    (requiredRole === 'finance_officer' &&
+      (hasPermission('po:approve:tier1') ||
+        hasPermission('po:approve:tier2') ||
+        hasPermission('po:approve:tier3'))) ||
+    (requiredRole === 'finance_manager' &&
+      (hasPermission('po:approve:tier2') ||
+        hasPermission('po:approve:tier3'))) ||
+    (requiredRole === 'general_manager' && hasPermission('po:approve:tier3'));
+
+  // A user can approve if the PO is pending_approval and their role or dynamic permissions satisfy the required tier.
   const canApprove =
     po.status === 'pending_approval' &&
     (currentUser?.role === requiredRole ||
-      currentUser?.role === 'system_admin');
+      currentUser?.role === 'system_admin' ||
+      hasTierApprovalPermission);
 
   const lineColumns = [
     { header: 'Item', accessor: (row: any) => row.item?.name || row.itemId },

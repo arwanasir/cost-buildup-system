@@ -17,7 +17,6 @@ export function FinalisationPanel({ shipmentId }: { shipmentId: string }) {
     isError,
   } = useFinalisationCheck(shipmentId);
   const blockers = finalisationCheck?.blockers ?? [];
-  const user = useAuthStore((s) => s.user);
   const hasFinalizePermission = useAuthStore((s) =>
     s.hasPermission('cost:finalize'),
   );
@@ -68,13 +67,8 @@ export function FinalisationPanel({ shipmentId }: { shipmentId: string }) {
 
   const isReady = finalisationCheck?.canFinalise ?? false;
   const hasBr05 = blockers?.some((b: string) => b.includes('BR05'));
-  const canAcceptEstimates =
-    hasBr05 &&
-    user?.role === 'finance_manager' &&
-    hasCostApprovePermission;
-  const canFinalize =
-    hasFinalizePermission &&
-    (user?.role === 'finance_manager' || user?.role === 'general_manager');
+  const canAcceptEstimates = hasBr05 && hasCostApprovePermission;
+  const canFinalize = hasFinalizePermission;
   const finaliseError = finaliseMutation.error as
     | {
         response?: { data?: { message?: unknown } };

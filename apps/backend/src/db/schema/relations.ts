@@ -1,7 +1,37 @@
 import * as schema from './schema';
 import { relations } from 'drizzle-orm';
 
-export const usersRelations = relations(schema.users, ({ many }) => ({
+export const rolesRelations = relations(schema.roles, ({ many }) => ({
+  rolePermissions: many(schema.rolePermissions),
+  users: many(schema.users),
+}));
+
+export const permissionsRelations = relations(
+  schema.permissions,
+  ({ many }) => ({
+    rolePermissions: many(schema.rolePermissions),
+  }),
+);
+
+export const rolePermissionsRelations = relations(
+  schema.rolePermissions,
+  ({ one }) => ({
+    role: one(schema.roles, {
+      fields: [schema.rolePermissions.roleCode],
+      references: [schema.roles.code],
+    }),
+    permission: one(schema.permissions, {
+      fields: [schema.rolePermissions.permissionCode],
+      references: [schema.permissions.code],
+    }),
+  }),
+);
+
+export const usersRelations = relations(schema.users, ({ one, many }) => ({
+  roleRef: one(schema.roles, {
+    fields: [schema.users.role],
+    references: [schema.roles.code],
+  }),
   createdPos: many(schema.importPurchaseOrders, {
     relationName: 'poCreatedBy',
   }),

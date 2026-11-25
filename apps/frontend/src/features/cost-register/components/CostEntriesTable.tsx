@@ -50,7 +50,9 @@ export function CostEntriesTable({
 }) {
   const localize = useUiText();
   // Group entries by Category
-  const user = useAuthStore((s) => s.user);
+  const hasCostApprovePermission = useAuthStore((s) =>
+    s.hasPermission('cost:approve'),
+  );
   const grouped = entries.reduce(
     (acc, entry) => {
       const cat = entry.costCategory?.name || 'Unknown Category';
@@ -186,7 +188,7 @@ export function CostEntriesTable({
                     <td className="px-4 py-3 text-right align-top space-x-2">
                       {isLocked ? (
                         entry.status === 'actual' &&
-                        user?.role === 'finance_manager' &&
+                        hasCostApprovePermission &&
                         !isFinalised &&
                         entry.source !== 'system' ? (
                           <Button

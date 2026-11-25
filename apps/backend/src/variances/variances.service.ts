@@ -232,13 +232,22 @@ export class VariancesService {
       return insertedRows;
     });
   }
+  private canApproveVariances(actor: any): boolean {
+    if (Array.isArray(actor?.permissions)) {
+      return (
+        actor.permissions.includes('admin:all') ||
+        actor.permissions.includes('variance:approve')
+      );
+    }
+    return (
+      actor?.role === 'finance_manager' || actor?.role === 'general_manager'
+    );
+  }
+
   async approve(varianceId: string, actor: any, comment?: string) {
-    if (
-      actor?.role !== 'finance_manager' &&
-      actor?.role !== 'general_manager'
-    ) {
+    if (!this.canApproveVariances(actor)) {
       throw new ForbiddenException(
-        'Only Finance Manager or General Manager can approve variances',
+        'Only roles with variance:approve permission can approve variances',
       );
     }
 
@@ -259,12 +268,9 @@ export class VariancesService {
   }
 
   async reject(varianceId: string, actor: any, comment?: string) {
-    if (
-      actor?.role !== 'finance_manager' &&
-      actor?.role !== 'general_manager'
-    ) {
+    if (!this.canApproveVariances(actor)) {
       throw new ForbiddenException(
-        'Only Finance Manager or General Manager can reject variances',
+        'Only roles with variance:approve permission can reject variances',
       );
     }
 

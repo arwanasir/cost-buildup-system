@@ -53,6 +53,288 @@ export enum Permission {
   RATES_WRITE = 'rates:write',
   USERS_READ = 'users:read',
   USERS_WRITE = 'users:write',
+  ROLES_READ = 'roles:read',
+  ROLES_WRITE = 'roles:write',
   ITEM_READ = 'items:read',
   ITEM_WRITE = 'items:write',
 }
+
+export interface PermissionCatalogEntry {
+  code: Permission;
+  module: string;
+  label: string;
+  description: string;
+}
+
+export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
+  {
+    code: Permission.SUPPLIER_READ,
+    module: 'Suppliers',
+    label: 'View Suppliers',
+    description: 'View supplier directory, profiles, and bank accounts',
+  },
+  {
+    code: Permission.SUPPLIER_WRITE,
+    module: 'Suppliers',
+    label: 'Manage Suppliers',
+    description: 'Create, edit, and deactivate suppliers and bank accounts',
+  },
+  {
+    code: Permission.ITEM_READ,
+    module: 'Items & Tariffs',
+    label: 'View Items',
+    description: 'View product catalog and item master records',
+  },
+  {
+    code: Permission.ITEM_WRITE,
+    module: 'Items & Tariffs',
+    label: 'Manage Items',
+    description: 'Create, edit, and deactivate product items',
+  },
+  {
+    code: Permission.TARIFFS_READ,
+    module: 'Items & Tariffs',
+    label: 'View Tariffs & HS Codes',
+    description: 'View HS codes and customs tariff duty schedules',
+  },
+  {
+    code: Permission.TARIFFS_WRITE,
+    module: 'Items & Tariffs',
+    label: 'Manage Tariffs & HS Codes',
+    description: 'Create and update HS codes and customs tariff rates',
+  },
+  {
+    code: Permission.PO_READ,
+    module: 'Purchase Orders',
+    label: 'View Purchase Orders',
+    description: 'View purchase orders, lines, and approval history',
+  },
+  {
+    code: Permission.PO_WRITE,
+    module: 'Purchase Orders',
+    label: 'Create & Edit Purchase Orders',
+    description: 'Draft, edit, and submit purchase orders for approval',
+  },
+  {
+    code: Permission.PO_APPROVE_TIER1,
+    module: 'Purchase Orders',
+    label: 'Approve PO (Tier 1)',
+    description: 'Approve or reject Tier 1 purchase orders below threshold 1',
+  },
+  {
+    code: Permission.PO_APPROVE_TIER2,
+    module: 'Purchase Orders',
+    label: 'Approve PO (Tier 2)',
+    description: 'Approve or reject Tier 1 and Tier 2 purchase orders',
+  },
+  {
+    code: Permission.PO_APPROVE_TIER3,
+    module: 'Purchase Orders',
+    label: 'Approve PO (Tier 3 / Executive)',
+    description: 'Approve or reject purchase orders of any value tier',
+  },
+  {
+    code: Permission.LC_READ,
+    module: 'Letters of Credit',
+    label: 'View Letters of Credit',
+    description: 'View LC instruments, amendments, documents, and bank charges',
+  },
+  {
+    code: Permission.LC_WRITE,
+    module: 'Letters of Credit',
+    label: 'Manage Letters of Credit',
+    description: 'Open, amend, and record bank charges on LCs',
+  },
+  {
+    code: Permission.LC_APPROVE,
+    module: 'Letters of Credit',
+    label: 'Approve Letters of Credit',
+    description: 'Authorize and approve LC instruments and settlements',
+  },
+  {
+    code: Permission.SHIPMENT_READ,
+    module: 'Import Shipments',
+    label: 'View Import Shipments',
+    description: 'View shipments, documents, and commercial invoices',
+  },
+  {
+    code: Permission.SHIPMENT_WRITE,
+    module: 'Import Shipments',
+    label: 'Manage Import Shipments',
+    description: 'Create shipments, upload documents, and enter commercial invoices',
+  },
+  {
+    code: Permission.CUSTOMS_READ,
+    module: 'Customs',
+    label: 'View Customs Declarations',
+    description: 'View customs declarations, duty assessments, and releases',
+  },
+  {
+    code: Permission.CUSTOMS_WRITE,
+    module: 'Customs',
+    label: 'Manage Customs Declarations',
+    description: 'Create declarations, record duty payments, and release shipments',
+  },
+  {
+    code: Permission.COST_READ,
+    module: 'Cost Buildup',
+    label: 'View Cost Buildup & Landed Cost',
+    description: 'View import cost entries, allocations, and landed cost tables',
+  },
+  {
+    code: Permission.COST_WRITE,
+    module: 'Cost Buildup',
+    label: 'Manage Cost Entries',
+    description: 'Add, update, allocate, and mark actual import cost entries',
+  },
+  {
+    code: Permission.COST_APPROVE,
+    module: 'Cost Buildup',
+    label: 'Approve & Reverse Cost Entries',
+    description: 'Accept provisional estimates and reverse actual cost entries',
+  },
+  {
+    code: Permission.COST_FINALIZE,
+    module: 'Cost Buildup',
+    label: 'Finalise Landed Cost',
+    description: 'Lock and finalise shipment landed costs and post adjustments',
+  },
+  {
+    code: Permission.GRN_READ,
+    module: 'Goods Receipts',
+    label: 'View Goods Receipts',
+    description: 'View GRNs, inspections, and ERP inventory sync logs',
+  },
+  {
+    code: Permission.GRN_WRITE,
+    module: 'Goods Receipts',
+    label: 'Manage Goods Receipts',
+    description: 'Record goods receipts and warehouse inspection results',
+  },
+  {
+    code: Permission.VARIANCE_READ,
+    module: 'Variances',
+    label: 'View Cost Variances',
+    description: 'View cost variance queue and tolerance alerts',
+  },
+  {
+    code: Permission.VARIANCE_APPROVE,
+    module: 'Variances',
+    label: 'Approve / Reject Variances',
+    description: 'Approve or reject flagged cost variances',
+  },
+  {
+    code: Permission.RATES_READ,
+    module: 'Exchange Rates',
+    label: 'View NBE Exchange Rates',
+    description: 'View daily NBE foreign exchange rates',
+  },
+  {
+    code: Permission.RATES_WRITE,
+    module: 'Exchange Rates',
+    label: 'Manage NBE Exchange Rates',
+    description: 'Enter and update NBE exchange rates',
+  },
+  {
+    code: Permission.REPORT_LANDED_COST_SHIPMENT_READ,
+    module: 'Reports',
+    label: 'Report: Landed Cost by Shipment',
+    description: 'View and export Landed Cost by Shipment report',
+  },
+  {
+    code: Permission.REPORT_LANDED_COST_ITEM_READ,
+    module: 'Reports',
+    label: 'Report: Landed Cost by Item',
+    description: 'View and export Landed Cost by Item report',
+  },
+  {
+    code: Permission.REPORT_LANDED_COST_SUPPLIER_READ,
+    module: 'Reports',
+    label: 'Report: Landed Cost by Supplier',
+    description: 'View and export Landed Cost by Supplier report',
+  },
+  {
+    code: Permission.REPORT_IMPORT_COST_SUMMARY_READ,
+    module: 'Reports',
+    label: 'Report: Import Cost Summary',
+    description: 'View and export Import Cost Summary report',
+  },
+  {
+    code: Permission.REPORT_LC_STATUS_READ,
+    module: 'Reports',
+    label: 'Report: LC Status',
+    description: 'View and export Letter of Credit Status report',
+  },
+  {
+    code: Permission.REPORT_CUSTOMS_DUTY_READ,
+    module: 'Reports',
+    label: 'Report: Customs Duty',
+    description: 'View and export Customs Duty & Tax report',
+  },
+  {
+    code: Permission.REPORT_SHIPMENT_STATUS_READ,
+    module: 'Reports',
+    label: 'Report: Shipment Status',
+    description: 'View and export Shipment Status tracking report',
+  },
+  {
+    code: Permission.REPORT_COST_VARIANCE_READ,
+    module: 'Reports',
+    label: 'Report: Cost Variance',
+    description: 'View and export Cost Variance report',
+  },
+  {
+    code: Permission.REPORT_SUPPLIER_PERFORMANCE_READ,
+    module: 'Reports',
+    label: 'Report: Supplier Performance',
+    description: 'View and export Supplier Performance report',
+  },
+  {
+    code: Permission.USERS_READ,
+    module: 'Administration',
+    label: 'View Users',
+    description: 'View system user directory and assigned roles',
+  },
+  {
+    code: Permission.USERS_WRITE,
+    module: 'Administration',
+    label: 'Manage Users',
+    description: 'Create users, assign roles, reset passwords, and deactivate users',
+  },
+  {
+    code: Permission.ROLES_READ,
+    module: 'Administration',
+    label: 'View Permission Catalog & Roles',
+    description: 'View roles and inspect the permission catalog',
+  },
+  {
+    code: Permission.ROLES_WRITE,
+    module: 'Administration',
+    label: 'Manage Roles & Permissions',
+    description: 'Create custom roles and assign or revoke permissions',
+  },
+  {
+    code: Permission.SETTINGS_READ,
+    module: 'Administration',
+    label: 'View System Settings',
+    description: 'View system thresholds, prefixes, and cost categories',
+  },
+  {
+    code: Permission.SETTINGS_WRITE,
+    module: 'Administration',
+    label: 'Manage System Settings',
+    description: 'Edit system policy settings and cost categories',
+  },
+  {
+    code: Permission.AUDIT_READ,
+    module: 'Administration',
+    label: 'View Audit Logs',
+    description: 'Inspect immutable system audit trail records',
+  },
+  {
+    code: Permission.ADMIN_ALL,
+    module: 'Administration',
+    label: 'Full System Administrator (Superuser)',
+    description: 'Unrestricted access to all system modules, approvals, and administration',
+  },
+];

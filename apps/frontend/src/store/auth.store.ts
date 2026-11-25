@@ -5,6 +5,7 @@ export interface User {
   email: string;
   fullName: string;
   role: string;
+  roleName?: string;
   preferredLanguage?: string;
 }
 
@@ -23,6 +24,7 @@ interface AuthState {
   logout: () => void;
   hasPermission: (permission: string) => boolean;
   setAccessToken: (token: string, refreshToken?: string) => void;
+  setPermissions: (permissions: string[], role?: string, roleName?: string) => void;
   completeInitialization: () => void;
   restore: (
     user: User,
@@ -68,6 +70,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       sessionStorage.setItem('refreshToken', refreshToken);
     }
     set({ accessToken: token });
+  },
+
+  setPermissions: (permissions: string[], role?: string, roleName?: string) => {
+    set((state) => ({
+      permissions: Array.isArray(permissions) ? permissions : [],
+      user: state.user
+        ? {
+            ...state.user,
+            role: role ?? state.user.role,
+            roleName: roleName ?? state.user.roleName,
+          }
+        : null,
+    }));
   },
 
   completeInitialization: () => set({ initialized: true }),

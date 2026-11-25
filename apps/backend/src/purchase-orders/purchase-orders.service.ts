@@ -476,6 +476,35 @@ export class PurchaseOrdersService {
       }
     });
   }
+  private async getActorApprovalLevel(
+    tx: any,
+    actorRole: string,
+  ): Promise<number> {
+    const ROLE_LEVELS: Record<string, number> = {
+      finance_officer: 30,
+      finance_manager: 40,
+      general_manager: 50,
+      system_admin: 100,
+    };
+
+    let level = ROLE_LEVELS[actorRole] || 0;
+
+    if (tx.query?.rolePermissions?.findMany) {
+      const perms = await tx.query.rolePermissions.findMany({
+        where: eq(schema.rolePermissions.roleCode, actorRole),
+      });
+      for (const perm of perms) {
+        const code = perm.permissionCode;
+        if (code === 'admin:all') level = Math.max(level, 100);
+        else if (code === 'po:approve:tier3') level = Math.max(level, 50);
+        else if (code === 'po:approve:tier2') level = Math.max(level, 40);
+        else if (code === 'po:approve:tier1') level = Math.max(level, 30);
+      }
+    }
+
+    return level;
+  }
+
   async approve(poId: string, actorId: string, comment?: string) {
     await this.db.transaction(async (tx) => {
       const po = await tx.query.importPurchaseOrders.findFirst({
@@ -520,7 +549,7 @@ export class PurchaseOrdersService {
       };
 
       const requiredLevel = ROLE_LEVELS[pendingApproval.requiredRole] || 999;
-      const actorLevel = ROLE_LEVELS[actor.role] || 0;
+      const actorLevel = await this.getActorApprovalLevel(tx, actor.role);
 
       if (actorLevel < requiredLevel) {
         throw new BadRequestException(
@@ -595,7 +624,7 @@ export class PurchaseOrdersService {
       };
 
       const requiredLevel = ROLE_LEVELS[pendingApproval.requiredRole] || 999;
-      const actorLevel = ROLE_LEVELS[actor.role] || 0;
+      const actorLevel = await this.getActorApprovalLevel(tx, actor.role);
 
       if (actorLevel < requiredLevel) {
         throw new BadRequestException(

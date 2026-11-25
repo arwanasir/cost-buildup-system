@@ -31,7 +31,6 @@ import {
   dutyStructureEnum,
   shipmentDocumentTypeEnum,
   shipmentStatusEnum,
-  roleEnum,
   poStatusEnum,
   approvalDecisionEnum,
   lcStatusEnum,
@@ -50,10 +49,19 @@ export const roles = pgTable('roles', {
   code: varchar('code', { length: 50 }).primaryKey(),
   name: varchar('name', { length: 255 }).notNull(),
   description: text('description'),
+  isSystem: boolean('is_system').notNull().default(false),
+  createdAt: timestamp('created_at', { mode: 'string', withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true })
+    .defaultNow()
+    .notNull(),
 });
 
 export const permissions = pgTable('permissions', {
   code: varchar('code', { length: 100 }).primaryKey(),
+  module: varchar('module', { length: 100 }).notNull().default('General'),
+  label: varchar('label', { length: 255 }),
   description: text('description'),
 });
 
@@ -80,7 +88,10 @@ export const users = pgTable('users', {
   email: varchar('email', { length: 255 }).notNull().unique(),
   passwordHash: varchar('password_hash', { length: 255 }).notNull(),
   fullName: varchar('full_name', { length: 255 }).notNull(),
-  role: roleEnum('role').notNull().default('procurement_officer'),
+  role: varchar('role', { length: 50 })
+    .notNull()
+    .default('procurement_officer')
+    .references(() => roles.code, { onUpdate: 'cascade' }),
   department: varchar('department', { length: 100 }),
   preferredLanguage: preferredLanguageEnum('preferred_language')
     .notNull()
@@ -271,7 +282,9 @@ export const poApprovals = pgTable(
     poId: uuid('po_id')
       .notNull()
       .references(() => importPurchaseOrders.id, { onDelete: 'cascade' }),
-    requiredRole: roleEnum('required_role').notNull(),
+    requiredRole: varchar('required_role', { length: 50 })
+      .notNull()
+      .references(() => roles.code, { onUpdate: 'cascade' }),
     approverId: uuid('approver_id').references(() => users.id, {
       onDelete: 'set null',
     }),

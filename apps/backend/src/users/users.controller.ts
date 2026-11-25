@@ -17,7 +17,10 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { AuthGuard } from '@nestjs/passport';
 import { PermissionGuard } from '@/auth/guards/permissions.guards';
-import { RequiredPermission } from '@/auth/decorators/permissions.decorator';
+import {
+  RequiredAnyPermission,
+  RequiredPermission,
+} from '@/auth/decorators/permissions.decorator';
 import { Permission } from '@/auth/permissions';
 import { ResetPasswordAdminDto } from './dto/reset-password-admin.dto';
 import { Request } from 'express';
@@ -27,7 +30,6 @@ import { Request } from 'express';
 @ApiBearerAuth()
 @Controller('users')
 @UseGuards(AuthGuard('jwt'), PermissionGuard)
-@RequiredPermission(Permission.ADMIN_ALL)
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
@@ -41,28 +43,37 @@ export class UsersController {
   }
 
   @Post()
+  @RequiredPermission(Permission.USERS_WRITE)
   create(@Body() createUserDto: CreateUserDto) {
     return this.usersService.create(createUserDto);
   }
 
   @Get()
+  @RequiredAnyPermission(
+    Permission.USERS_READ,
+    Permission.USERS_WRITE,
+    Permission.ROLES_READ,
+  )
   findAll() {
     return this.usersService.findAll();
   }
 
   @Patch(':id')
+  @RequiredPermission(Permission.USERS_WRITE)
   update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
     return this.usersService.update(id, updateUserDto);
   }
 
   @Post(':id/deactivate')
   @HttpCode(HttpStatus.OK)
+  @RequiredPermission(Permission.USERS_WRITE)
   deactivate(@Param('id') id: string) {
     return this.usersService.deactivate(id);
   }
 
   @Post(':id/reset-password')
   @HttpCode(HttpStatus.OK)
+  @RequiredPermission(Permission.USERS_WRITE)
   resetPassword(
     @Param('id') id: string,
     @Body() resetPasswordDto: ResetPasswordAdminDto,

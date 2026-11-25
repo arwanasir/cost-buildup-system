@@ -11,7 +11,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import * as dotenv from 'dotenv';
 import { Pool } from 'pg';
 import * as schema from '../schema/schema';
-import { Permission, Role } from '../../auth/permissions';
+import { PERMISSION_CATALOG, Permission, Role } from '../../auth/permissions';
 
 dotenv.config({ path: '../.env' });
 
@@ -225,47 +225,56 @@ const INITIAL_ROLES = [
     code: Role.SYSTEM_ADMIN,
     name: 'System Admin',
     description: 'Full system access',
+    isSystem: true,
   },
   {
     code: Role.PROCUREMENT_OFFICER,
     name: 'Procurement Officer',
     description: 'Creates suppliers, items, purchase orders, and shipments',
+    isSystem: true,
   },
   {
     code: Role.PROCUREMENT_MANAGER,
     name: 'Procurement Manager',
     description: 'Manages procurement workflows and approvals',
+    isSystem: true,
   },
   {
     code: Role.FINANCE_OFFICER,
     name: 'Finance Officer',
     description: 'Maintains rates, costs, and finance records',
+    isSystem: true,
   },
   {
     code: Role.FINANCE_MANAGER,
     name: 'Finance Manager',
     description: 'Approves and finalizes landed cost and finance workflows',
+    isSystem: true,
   },
   {
     code: Role.CUSTOMS_OFFICER,
     name: 'Customs Officer',
     description: 'Maintains customs declarations, tariffs, and releases',
+    isSystem: true,
   },
   {
     code: Role.WAREHOUSE_MANAGER,
     name: 'Warehouse Manager',
     description: 'Creates and confirms goods receipts',
+    isSystem: true,
   },
   {
     code: Role.GENERAL_MANAGER,
     name: 'General Manager',
     description: 'Executive approvals, reporting, and oversight',
+    isSystem: true,
   },
   {
     code: Role.AUDITOR,
     name: 'Internal Auditor',
     description:
       'Read-only access to all records and audit trails for compliance review',
+    isSystem: true,
   },
 ] as const;
 
@@ -329,6 +338,7 @@ const ROLE_PERMISSION_MAP: Record<Role, Permission[]> = {
     Permission.COST_FINALIZE,
     Permission.VARIANCE_READ,
     Permission.VARIANCE_APPROVE,
+    Permission.AUDIT_READ,
     Permission.REPORT_LANDED_COST_SHIPMENT_READ,
     Permission.REPORT_LANDED_COST_ITEM_READ,
     Permission.REPORT_LANDED_COST_SUPPLIER_READ,
@@ -395,6 +405,7 @@ const ROLE_PERMISSION_MAP: Record<Role, Permission[]> = {
     Permission.AUDIT_READ,
     Permission.SETTINGS_READ,
     Permission.USERS_READ,
+    Permission.ROLES_READ,
     Permission.REPORT_LANDED_COST_SHIPMENT_READ,
     Permission.REPORT_LANDED_COST_ITEM_READ,
     Permission.REPORT_LANDED_COST_SUPPLIER_READ,
@@ -427,19 +438,32 @@ export async function seedReferenceData(): Promise<void> {
 
     console.log('Seeding Roles and Permissions...');
     for (const role of INITIAL_ROLES) {
-      await db.insert(roles).values(role).onConflictDoNothing({
-        target: roles.code,
-      });
+      await db
+        .insert(roles)
+        .values(role)
+        .onConflictDoUpdate({
+          target: roles.code,
+          set: { isSystem: true },
+        });
     }
 
-    for (const permission of Object.values(Permission)) {
+    for (const perm of PERMISSION_CATALOG) {
       await db
         .insert(permissions)
         .values({
-          code: permission,
-          description: permission,
+          code: perm.code,
+          module: perm.module,
+          label: perm.label,
+          description: perm.description,
         })
-        .onConflictDoNothing({ target: permissions.code });
+        .onConflictDoUpdate({
+          target: permissions.code,
+          set: {
+            module: perm.module,
+            label: perm.label,
+            description: perm.description,
+          },
+        });
     }
 
     for (const [roleCode, rolePermissionList] of Object.entries(

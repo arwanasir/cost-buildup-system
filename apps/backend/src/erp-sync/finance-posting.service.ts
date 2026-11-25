@@ -213,11 +213,15 @@ export class FinancePostingService {
 
   async approveGrnAdjustment(
     grnId: string,
-    actor: { id: string; role: string },
+    actor: { id: string; role: string; permissions?: string[] },
   ) {
-    if (actor.role !== 'finance_manager' && actor.role !== 'general_manager') {
+    const hasFinalizePermission = Array.isArray(actor?.permissions)
+      ? actor.permissions.includes('admin:all') ||
+        actor.permissions.includes('cost:finalize')
+      : actor.role === 'finance_manager' || actor.role === 'general_manager';
+    if (!hasFinalizePermission) {
       throw new ForbiddenException(
-        'Only Finance Manager or General Manager can approve GRN cost adjustments.',
+        'Only roles with cost:finalize permission can approve GRN cost adjustments.',
       );
     }
 

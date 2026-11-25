@@ -113,6 +113,13 @@
       "when": 1794200420000,
       "tag": "0015_finance_shipment_read_permission",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795400000000,
+      "tag": "0016_dynamic_roles_and_permissions",
+      "breakpoints": true
     }
   ]
 }

@@ -120,7 +120,7 @@ describe('FinancePostingService GRN cost adjustments', () => {
         id: 'warehouse-1',
         role: 'warehouse_manager',
       }),
-    ).rejects.toThrow('Only Finance Manager or General Manager');
+    ).rejects.toThrow('Only roles with cost:finalize permission');
     expect(financeClient.postJournalEntry).not.toHaveBeenCalled();
   });
 

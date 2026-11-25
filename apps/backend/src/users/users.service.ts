@@ -16,6 +16,17 @@ import { eq } from 'drizzle-orm';
 export class UsersService {
   constructor(@Inject(DRIZZLE) private readonly db: DrizzleDB) {}
 
+  private async assertValidRole(roleCode: string) {
+    const [role] = await this.db
+      .select()
+      .from(schema.roles)
+      .where(eq(schema.roles.code, roleCode));
+    if (!role) {
+      throw new BadRequestException(`Role "${roleCode}" does not exist`);
+    }
+    return role;
+  }
+
   async create(createUserDto: CreateUserDto) {
     const existingUser = await this.db.query.users.findFirst({
       where: eq(schema.users.email, createUserDto.email),
@@ -24,6 +35,8 @@ export class UsersService {
     if (existingUser) {
       throw new ConflictException('Email already in use');
     }
+
+    const roleRecord = await this.assertValidRole(createUserDto.role);
 
     const passwordHash = await bcrypt.hash(
       createUserDto.temporaryPassword || 'defaultPassword123',
@@ -35,7 +48,7 @@ export class UsersService {
       .values({
         email: createUserDto.email,
         fullName: createUserDto.fullName,
-        role: createUserDto.role as (typeof schema.users.$inferInsert)['role'],
+        role: roleRecord.code,
         department: createUserDto.department,
         preferredLanguage: (createUserDto.preferredLanguage ||
           'en') as (typeof schema.users.$inferInsert)['preferredLanguage'],
@@ -45,15 +58,41 @@ export class UsersService {
       })
       .returning();
 
+    const rolePerms = await this.db
+      .select({ permissionCode: schema.rolePermissions.permissionCode })
+      .from(schema.rolePermissions)
+      .where(eq(schema.rolePermissions.roleCode, roleRecord.code));
+
     const { passwordHash: _, ...result } = user;
-    return result;
+    return {
+      ...result,
+      roleName: roleRecord.name,
+      permissions: rolePerms.map((p) => p.permissionCode).sort(),
+    };
   }
 
   async findAll() {
-    const users = await this.db.query.users.findMany();
+    const [users, allRoles, allRolePerms] = await Promise.all([
+      this.db.query.users.findMany(),
+      this.db.select().from(schema.roles),
+      this.db.select().from(schema.rolePermissions),
+    ]);
+
+    const roleNameMap = new Map(allRoles.map((r) => [r.code, r.name]));
+    const permsByRole = new Map<string, string[]>();
+    for (const row of allRolePerms) {
+      const list = permsByRole.get(row.roleCode) ?? [];
+      list.push(row.permissionCode);
+      permsByRole.set(row.roleCode, list);
+    }
+
     return users.map((u) => {
       const { passwordHash: _, ...rest } = u;
-      return rest;
+      return {
+        ...rest,
+        roleName: roleNameMap.get(u.role) ?? u.role,
+        permissions: (permsByRole.get(u.role) ?? []).slice().sort(),
+      };
     });
   }
 
@@ -66,8 +105,23 @@ export class UsersService {
       throw new NotFoundException('User not found');
     }
 
+    const [[roleRecord], rolePerms] = await Promise.all([
+      this.db
+        .select()
+        .from(schema.roles)
+        .where(eq(schema.roles.code, user.role)),
+      this.db
+        .select({ permissionCode: schema.rolePermissions.permissionCode })
+        .from(schema.rolePermissions)
+        .where(eq(schema.rolePermissions.roleCode, user.role)),
+    ]);
+
     const { passwordHash: _, ...result } = user;
-    return result;
+    return {
+      ...result,
+      roleName: roleRecord?.name ?? user.role,
+      permissions: rolePerms.map((p) => p.permissionCode).sort(),
+    };
   }
 
   async update(id: string, updateUserDto: UpdateUserDto) {
@@ -75,9 +129,11 @@ export class UsersService {
 
     const updateData: Partial<typeof schema.users.$inferInsert> = {};
     if (updateUserDto.fullName) updateData.fullName = updateUserDto.fullName;
-    if (updateUserDto.role)
-      updateData.role =
-        updateUserDto.role as (typeof schema.users.$inferInsert)['role'];
+    if (updateUserDto.email) updateData.email = updateUserDto.email;
+    if (updateUserDto.role) {
+      const roleRecord = await this.assertValidRole(updateUserDto.role);
+      updateData.role = roleRecord.code;
+    }
     if (updateUserDto.department !== undefined)
       updateData.department = updateUserDto.department;
     if (updateUserDto.preferredLanguage)
@@ -90,14 +146,12 @@ export class UsersService {
       return user;
     }
 
-    const [updatedUser] = await this.db
+    await this.db
       .update(schema.users)
       .set(updateData)
-      .where(eq(schema.users.id, id))
-      .returning();
+      .where(eq(schema.users.id, id));
 
-    const { passwordHash: _, ...result } = updatedUser;
-    return result;
+    return this.findOne(id);
   }
 
   async updateLanguage(id: string, language: string) {

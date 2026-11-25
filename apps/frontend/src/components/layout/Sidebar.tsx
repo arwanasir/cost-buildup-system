@@ -123,6 +123,9 @@ export function Sidebar({
             <PermissionGate permission="users:read">
               {item('/admin/users', 'Users', 'users')}
             </PermissionGate>
+            <PermissionGate permission={['roles:read', 'roles:write']}>
+              {item('/admin/permission-catalog', 'Permission Catalog', 'shield')}
+            </PermissionGate>
             <PermissionGate permission="settings:read">
               {item('/admin/settings', 'Settings', 'settings')}
               {item('/admin/cost-categories', 'Cost Categories', 'cost')}

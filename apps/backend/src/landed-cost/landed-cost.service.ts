@@ -46,10 +46,17 @@ export class LandedCostService {
     });
   }
 
-  async finalise(shipmentId: string, actor: { id: string; role: string }) {
-    if (actor.role !== 'finance_manager' && actor.role !== 'general_manager') {
+  async finalise(
+    shipmentId: string,
+    actor: { id: string; role: string; permissions?: string[] },
+  ) {
+    const hasFinalizePermission = Array.isArray(actor.permissions)
+      ? actor.permissions.includes('admin:all') ||
+        actor.permissions.includes('cost:finalize')
+      : actor.role === 'finance_manager' || actor.role === 'general_manager';
+    if (!hasFinalizePermission) {
       throw new ForbiddenException(
-        'Only Finance Manager or General Manager can finalize landed costs.',
+        'Only roles with cost:finalize permission can finalize landed costs.',
       );
     }
 
