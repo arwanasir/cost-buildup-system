@@ -9,6 +9,7 @@ import {
   Tabs,
   Table,
   ErrorState,
+  PermissionGate,
 } from '@/components/ui';
 import { useGrns } from '../api';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -88,12 +89,14 @@ export function GoodsReceiptsListPage() {
             'Manage inventory receiving, discrepancies, and ERP posting.',
           )}
         />
-        <Button
-          variant="primary"
-          onClick={() => navigate('/goods-receipts/new')}
-        >
-          <LocalizedText text={'\n          + New GRN\n        '} />
-        </Button>
+        <PermissionGate permission="grn:write">
+          <Button
+            variant="primary"
+            onClick={() => navigate('/goods-receipts/new')}
+          >
+            <LocalizedText text={'\n          + New GRN\n        '} />
+          </Button>
+        </PermissionGate>
       </div>
 
       <Card className="p-0 bg-white shadow-sm border overflow-hidden">

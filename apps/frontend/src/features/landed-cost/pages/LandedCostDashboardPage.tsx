@@ -1,7 +1,14 @@
 import { useUiText } from '@/lib/ui-text';
 import { LocalizedText } from '@/components/ui/LocalizedText';
 import React, { useState, useMemo } from 'react';
-import { PageHeader, Badge, Select, Card, Button } from '@/components/ui';
+import {
+  PageHeader,
+  Badge,
+  Select,
+  Card,
+  Button,
+  PermissionGate,
+} from '@/components/ui';
 import { Toast } from '@/components/ui/Toast';
 import { useShipments } from '@/features/import-shipments/api';
 import { useLandedCostResults, useComputeLandedCost } from '../api';
@@ -121,15 +128,17 @@ export function LandedCostDashboardPage() {
             />
           </div>
           {selectedShipmentId && !selectedShipment?.isFinalised && (
-            <Button
-              variant="primary"
-              onClick={handleCompute}
-              isLoading={computeMutation.isPending}
-            >
-              <LocalizedText
-                text={hasResults ? 'Recompute Draft LC' : 'Compute Draft LC'}
-              />
-            </Button>
+            <PermissionGate permission="cost:write">
+              <Button
+                variant="primary"
+                onClick={handleCompute}
+                isLoading={computeMutation.isPending}
+              >
+                <LocalizedText
+                  text={hasResults ? 'Recompute Draft LC' : 'Compute Draft LC'}
+                />
+              </Button>
+            </PermissionGate>
           )}
         </div>
       </Card>

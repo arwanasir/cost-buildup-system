@@ -1,6 +1,6 @@
 import { LocalizedText } from '@/components/ui/LocalizedText';
 import React, { useState } from 'react';
-import { Button } from '@/components/ui';
+import { Button, PermissionGate } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import {
   useShipmentCostEntries,
@@ -77,21 +77,23 @@ export function CostRegister({
         <h2 className="text-xl font-bold">
           <LocalizedText text={'Cost Register'} />
         </h2>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setActiveForm('clearing')}>
-            <LocalizedText text={'+ Clearing Invoice'} />
-          </Button>
-          <Button variant="outline" onClick={() => setActiveForm('port')}>
-            <LocalizedText text={'+ Port Charges'} />
-          </Button>
-          <Button variant="outline" onClick={() => setActiveForm('storage')}>
-            <LocalizedText text={'+ Storage Charges'} />
-          </Button>
-          <Button variant="outline" onClick={() => setActiveForm('general')}>
-            <LocalizedText text={'+ Other Cost'} />
-          </Button>
-          <AllocateButton shipmentId={shipmentId} isFinalised={isFinalised} />
-        </div>
+        <PermissionGate permission="cost:write">
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setActiveForm('clearing')}>
+              <LocalizedText text={'+ Clearing Invoice'} />
+            </Button>
+            <Button variant="outline" onClick={() => setActiveForm('port')}>
+              <LocalizedText text={'+ Port Charges'} />
+            </Button>
+            <Button variant="outline" onClick={() => setActiveForm('storage')}>
+              <LocalizedText text={'+ Storage Charges'} />
+            </Button>
+            <Button variant="outline" onClick={() => setActiveForm('general')}>
+              <LocalizedText text={'+ Other Cost'} />
+            </Button>
+            <AllocateButton shipmentId={shipmentId} isFinalised={isFinalised} />
+          </div>
+        </PermissionGate>
       </div>
 
       {summary && <CostSummaryBar summary={summary} />}

@@ -3,8 +3,10 @@ import React, { useState } from 'react';
 import { useGrnClaims, useUpdateClaim } from '../api';
 import { Table, Select, Input, Toast } from '@/components/ui';
 import { formatAmount4 } from '@/lib/money';
+import { useAuthStore } from '@/store/auth.store';
 
 export function ClaimsTab({ grnId }: { grnId: string }) {
+  const canWriteGrn = useAuthStore((s) => s.hasPermission('grn:write'));
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const { data: claimsResponse, isLoading } = useGrnClaims(grnId);
   const claims = Array.isArray(claimsResponse)
@@ -104,7 +106,7 @@ export function ClaimsTab({ grnId }: { grnId: string }) {
                     { label: 'Supplier Claim', value: 'supplier_claim' },
                     { label: 'Write-off', value: 'write_off' },
                   ]}
-                  disabled={updateClaimMutation.isPending}
+                  disabled={!canWriteGrn || updateClaimMutation.isPending}
                 />
               </td>
               <td className="px-4 py-3">
@@ -117,7 +119,7 @@ export function ClaimsTab({ grnId }: { grnId: string }) {
                     { label: 'Open', value: 'open' },
                     { label: 'Closed', value: 'closed' },
                   ]}
-                  disabled={updateClaimMutation.isPending}
+                  disabled={!canWriteGrn || updateClaimMutation.isPending}
                 />
               </td>
               <td className="px-4 py-3">
@@ -127,7 +129,7 @@ export function ClaimsTab({ grnId }: { grnId: string }) {
                     handleUpdate(claim.id, 'notes', e.target.value)
                   }
                   placeholder="Resolution notes..."
-                  disabled={updateClaimMutation.isPending}
+                  disabled={!canWriteGrn || updateClaimMutation.isPending}
                 />
               </td>
             </tr>

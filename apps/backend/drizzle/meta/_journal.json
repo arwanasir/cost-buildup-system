@@ -120,6 +120,13 @@
       "when": 1795400000000,
       "tag": "0016_dynamic_roles_and_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795400060000,
+      "tag": "0017_fix_auditor_user_role",
+      "breakpoints": true
     }
   ]
 }

@@ -8,11 +8,20 @@ import {
 } from '@nestjs/common';
 import { LineageService } from './lineage.service';
 import { AuthGuard } from '@nestjs/passport';
+import { PermissionGuard } from '@/auth/guards/permissions.guards';
+import { RequiredAnyPermission } from '@/auth/decorators/permissions.decorator';
+import { Permission } from '@/auth/permissions';
 
 @ApiTags('Lineage')
 @ApiBearerAuth()
 @Controller('lineage')
-@UseGuards(AuthGuard('jwt'))
+@UseGuards(AuthGuard('jwt'), PermissionGuard)
+@RequiredAnyPermission(
+  Permission.PO_READ,
+  Permission.COST_READ,
+  Permission.SHIPMENT_READ,
+  Permission.AUDIT_READ,
+)
 export class LineageController {
   constructor(private readonly lineageService: LineageService) {}
 

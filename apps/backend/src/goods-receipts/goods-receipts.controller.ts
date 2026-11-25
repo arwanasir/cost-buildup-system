@@ -14,6 +14,7 @@ import {
 import { GoodsReceiptsService } from './goods-receipts.service';
 import { CreateGrnDto } from './dto/create-grn.dto';
 import { AuthGuard } from '@nestjs/passport';
+import { PermissionGuard } from '@/auth/guards/permissions.guards';
 import { RequiredPermission } from '@/auth/decorators/permissions.decorator';
 import { Permission } from '@/auth/permissions';
 
@@ -21,7 +22,7 @@ import { Permission } from '@/auth/permissions';
 @ApiTags('GoodsReceipts')
 @ApiBearerAuth()
 @Controller('goods-receipts')
-@UseGuards(AuthGuard('jwt'))
+@UseGuards(AuthGuard('jwt'), PermissionGuard)
 export class GoodsReceiptsController {
   constructor(private readonly goodsReceiptsService: GoodsReceiptsService) {}
 
@@ -82,7 +83,7 @@ export class GoodsReceiptsController {
 
 @Audited('goodsReceipts')
 @Controller('claims')
-@UseGuards(AuthGuard('jwt'))
+@UseGuards(AuthGuard('jwt'), PermissionGuard)
 export class ClaimsController {
   constructor(private readonly goodsReceiptsService: GoodsReceiptsService) {}
 

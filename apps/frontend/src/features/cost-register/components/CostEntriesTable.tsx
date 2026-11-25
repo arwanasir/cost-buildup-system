@@ -1,7 +1,7 @@
 import { LocalizedText } from '@/components/ui/LocalizedText';
 import { useUiText } from '@/lib/ui-text';
 import React from 'react';
-import { Table, Badge, Button } from '@/components/ui';
+import { Table, Badge, Button, PermissionGate } from '@/components/ui';
 import { type CostEntry } from '../api';
 import { useCostEntryAttachment } from '../api';
 
@@ -211,30 +211,32 @@ export function CostEntriesTable({
                           </span>
                         )
                       ) : (
-                        <>
-                          {entry.isEstimated && entry.status === 'draft' && (
+                        <PermissionGate permission="cost:write">
+                          <>
+                            {entry.isEstimated && entry.status === 'draft' && (
+                              <Button
+                                variant="primary"
+                                onClick={() => onMarkActual(entry)}
+                              >
+                                <LocalizedText
+                                  text={
+                                    '\n                              Mark Actual\n                            '
+                                  }
+                                />
+                              </Button>
+                            )}
                             <Button
-                              variant="primary"
-                              onClick={() => onMarkActual(entry)}
+                              variant="outline"
+                              onClick={() => onDelete(entry.id)}
                             >
                               <LocalizedText
                                 text={
-                                  '\n                              Mark Actual\n                            '
+                                  '\n                            Delete\n                          '
                                 }
                               />
                             </Button>
-                          )}
-                          <Button
-                            variant="outline"
-                            onClick={() => onDelete(entry.id)}
-                          >
-                            <LocalizedText
-                              text={
-                                '\n                            Delete\n                          '
-                              }
-                            />
-                          </Button>
-                        </>
+                          </>
+                        </PermissionGate>
                       )}
                     </td>
                   </tr>

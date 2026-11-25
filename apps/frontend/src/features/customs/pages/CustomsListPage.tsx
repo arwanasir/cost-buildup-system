@@ -3,7 +3,7 @@ import { LocalizedText } from '@/components/ui/LocalizedText';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCustomsDeclarations } from '../api';
-import { Badge, Button, Input, Skeleton } from '@/components/ui';
+import { Badge, Button, Input, PermissionGate, Skeleton } from '@/components/ui';
 import { formatAmount4 } from '@/lib/money';
 
 const STATUS_TABS = [
@@ -30,11 +30,13 @@ export function CustomsListPage() {
         <h1 className="text-2xl font-semibold text-gray-900">
           <LocalizedText text={'\n          Customs Declarations\n        '} />
         </h1>
-        <Link to="/customs/new">
-          <Button variant="primary">
-            <LocalizedText text={'New Declaration'} />
-          </Button>
-        </Link>
+        <PermissionGate permission="customs:write">
+          <Link to="/customs/new">
+            <Button variant="primary">
+              <LocalizedText text={'New Declaration'} />
+            </Button>
+          </Link>
+        </PermissionGate>
       </div>
 
       <div className="bg-white shadow-sm rounded-lg border border-gray-200">

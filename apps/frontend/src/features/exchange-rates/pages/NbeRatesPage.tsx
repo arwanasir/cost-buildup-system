@@ -21,6 +21,7 @@ import {
   Skeleton,
   ErrorState,
   FormError,
+  PermissionGate,
 } from '@/components/ui';
 
 const CURRENCIES = [
@@ -121,9 +122,11 @@ export function NbeRatesPage() {
           </p>
         </div>
         <div className="mt-4 sm:mt-0">
-          <Button onClick={openCreate}>
-            <LocalizedText text={'Record Daily Rate'} />
-          </Button>
+          <PermissionGate permission="rates:write">
+            <Button onClick={openCreate}>
+              <LocalizedText text={'Record Daily Rate'} />
+            </Button>
+          </PermissionGate>
         </div>
       </div>
 
