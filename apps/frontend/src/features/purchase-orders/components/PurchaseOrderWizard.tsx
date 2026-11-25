@@ -492,7 +492,10 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
                   <FxInput
                     label="Exchange Rate (FX) *"
                     value={field.value}
-                    onChange={(val) => field.onChange(val || 0)}
+                    onChange={(event) => {
+                      const rawValue = event.currentTarget.value;
+                      field.onChange(rawValue === '' ? 0 : Number(rawValue));
+                    }}
                     currency={watchCurrency}
                     error={errors.fxRate?.message}
                   />

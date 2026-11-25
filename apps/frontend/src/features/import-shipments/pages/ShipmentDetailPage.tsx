@@ -9,6 +9,7 @@ import { DocumentsTab } from '../components/DocumentsTab';
 import { CommercialInvoiceTab } from '../components/CommercialInvoiceTab';
 import { usePurchaseOrder } from '@/features/purchase-orders/api';
 import { BackButton } from '@/components/ui/BackButton';
+import { useAuthStore } from '@/store/auth.store';
 
 const STATUS_PIPELINE = [
   'ordered',
@@ -23,6 +24,7 @@ export function ShipmentDetailPage() {
   const localize = useUiText();
   const { id } = useParams<{ id: string }>();
   const { data: shipmentData, isLoading, isError, refetch } = useShipment(id!);
+  const hasPermission = useAuthStore((state) => state.hasPermission);
 
   const [activeTab, setActiveTab] = useState<
     'documents' | 'invoice' | 'costs' | 'landed' | 'grn'
@@ -338,12 +340,18 @@ export function ShipmentDetailPage() {
                     }
                   />
                 </p>
-                <Link
-                  to={`/purchase-orders`}
-                  className="text-sm font-medium text-blue-900 hover:underline"
-                >
-                  {po?.poNumber || 'Loading...'}
-                </Link>
+                {po?.id && hasPermission('po:read') ? (
+                  <Link
+                    to={`/purchase-orders/${po.id}`}
+                    className="text-sm font-medium text-blue-900 hover:underline"
+                  >
+                    {po.poNumber}
+                  </Link>
+                ) : (
+                  <span className="text-sm font-medium text-blue-900">
+                    {po?.poNumber || localize('Loading...')}
+                  </span>
+                )}
               </div>
 
               {shipment.lcId && (
@@ -355,15 +363,21 @@ export function ShipmentDetailPage() {
                       }
                     />
                   </p>
-                  <Link
-                    to={`/letters-of-credit/${shipment.lcId}`}
-                    className="text-sm font-medium text-indigo-900 hover:underline"
-                  >
-                    <LocalizedText
-                      text={'\n                    View Instrument (ID: '}
-                    />
-                    {shipment.lcId.split('-')[0]})
-                  </Link>
+                  {hasPermission('lc:read') ? (
+                    <Link
+                      to={`/letters-of-credit/${shipment.lcId}`}
+                      className="text-sm font-medium text-indigo-900 hover:underline"
+                    >
+                      <LocalizedText
+                        text={'\n                    View Instrument (ID: '}
+                      />
+                      {shipment.lcId.split('-')[0]})
+                    </Link>
+                  ) : (
+                    <span className="text-sm font-medium text-indigo-900">
+                      {shipment.lcId.split('-')[0]}
+                    </span>
+                  )}
                 </div>
               )}
             </div>

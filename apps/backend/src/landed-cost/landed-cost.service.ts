@@ -174,6 +174,9 @@ export class LandedCostService {
 
         // FR-08.1 has a dedicated Import VAT line. Keep only VAT in that
         // column; other assessed taxes remain in Other Allocated Charges.
+        // Both 'VAT' and 'IMPORT_VAT' map to the same column — the DB may
+        // seed either code depending on the migration version (audit #6 fix).
+        case 'IMPORT_VAT':
         case 'VAT':
           itemCosts.importVatEtb = itemCosts.importVatEtb.plus(amount);
           break;

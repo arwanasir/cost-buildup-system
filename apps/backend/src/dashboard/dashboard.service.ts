@@ -48,6 +48,16 @@ export class DashboardService {
         ),
       );
 
+    const [pendingVariances] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(schema.costVariances)
+      .where(eq(schema.costVariances.status, 'pending_approval'));
+
+    const [failedGoodsReceipts] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(schema.goodsReceipts)
+      .where(eq(schema.goodsReceipts.status, 'posting_failed'));
+
     return {
       pendingPurchaseOrders: Number(pendingPos?.count ?? 0),
       expiringLettersOfCredit: Number(expiringLcs?.count ?? 0),
@@ -55,6 +65,8 @@ export class DashboardService {
       registersPendingFinalisation: Number(
         registersPendingFinalisation?.count ?? 0,
       ),
+      pendingVariances: Number(pendingVariances?.count ?? 0),
+      failedGoodsReceipts: Number(failedGoodsReceipts?.count ?? 0),
     };
   }
 }

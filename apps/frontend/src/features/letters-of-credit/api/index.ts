@@ -128,11 +128,17 @@ export const useAmendLc = () => {
 };
 
 export const useLcCharges = (id: string) => {
-  return useQuery<{ data: any[] }>({
+  return useQuery<any[]>({
     queryKey: ['lettersOfCredit', id, 'charges'],
     queryFn: async () => {
       const res = await api.get(`/letters-of-credit/${id}/charges`);
-      return res.data;
+      // The endpoint returns the charge array directly (not a { data } envelope).
+      const body = res.data;
+      return Array.isArray(body)
+        ? body
+        : Array.isArray(body?.data)
+          ? body.data
+          : [];
     },
     enabled: !!id,
   });
@@ -161,6 +167,27 @@ export const useAddLcCharge = () => {
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: any }) =>
       api.post(`/letters-of-credit/${id}/charges`, data),
+    onSuccess: (_, { id }) => {
+      queryClient.invalidateQueries({
+        queryKey: ['lettersOfCredit', id, 'charges'],
+      });
+      queryClient.invalidateQueries({ queryKey: ['lettersOfCredit', id] });
+    },
+  });
+};
+
+export const useUpdateLcCharge = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      chargeId,
+      data,
+    }: {
+      id: string;
+      chargeId: string;
+      data: any;
+    }) => api.patch(`/letters-of-credit/${id}/charges/${chargeId}`, data),
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({
         queryKey: ['lettersOfCredit', id, 'charges'],

@@ -9,6 +9,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { format } from 'date-fns';
 import { useTranslation } from 'react-i18next';
+import { useAuthStore } from '@/store/auth.store';
 
 interface Notification {
   id: string;
@@ -26,13 +27,21 @@ export function NotificationsPage() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.resolvedLanguage?.startsWith('am');
   const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id);
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['notifications'],
-    queryFn: async () => {
-      const res = await api.get('/notifications');
+    queryKey: ['notifications', userId],
+    queryFn: async ({ signal }) => {
+      const res = await api.get('/notifications', {
+        signal,
+        timeout: 12000,
+      });
       return (res.data.data || res.data) as Notification[];
     },
+    enabled: !!userId,
+    retry: 1,
+    retryDelay: 1000,
+    staleTime: 15000,
   });
 
   const markAsRead = useMutation({
@@ -40,7 +49,7 @@ export function NotificationsPage() {
       await api.patch(`/notifications/${id}/read`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications', userId] });
     },
   });
 
@@ -49,7 +58,7 @@ export function NotificationsPage() {
       await api.patch('/notifications/read-all');
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications', userId] });
     },
   });
 

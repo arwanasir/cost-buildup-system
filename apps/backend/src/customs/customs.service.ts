@@ -15,6 +15,9 @@ import { CreateDeclarationDto } from './dto/create-declaration.dto';
 import { DutyCalculatorService } from './duty-calculator.service';
 import Decimal from 'decimal.js';
 
+const normalizeHsCode = (value: string | null | undefined) =>
+  value?.trim().toUpperCase() || '';
+
 @Injectable()
 export class CustomsService {
   constructor(
@@ -48,9 +51,15 @@ export class CustomsService {
       if (!shipment) throw new NotFoundException('Shipment not found');
 
       // 2. Fetch tariffs for the HS codes associated with the shipment items
-      const hsCodes = shipment.items
-        .map((i: any) => i.poLine.item.defaultHsCode)
-        .filter((c: any) => !!c);
+      const getShipmentHsCode = (item: any) =>
+        (item.poLine.hsCode || item.poLine.item.defaultHsCode || '').trim();
+      const hsCodes: string[] = Array.from(
+        new Set<string>(
+          shipment.items
+            .map((item: any) => getShipmentHsCode(item))
+            .filter((code: string) => Boolean(code)),
+        ),
+      );
 
       let tariffs: any[] = [];
       if (hsCodes.length > 0) {
@@ -59,7 +68,28 @@ export class CustomsService {
         });
       }
 
-      const tariffMap = new Map(tariffs.map((t) => [t.hsCode, t]));
+      // Tariff codes entered through the admin form may contain accidental
+      // surrounding whitespace. Fall back to normalized matching so those
+      // saved records remain usable for declaration calculations.
+      const tariffMap = new Map(
+        tariffs.map((tariff) => [normalizeHsCode(tariff.hsCode), tariff]),
+      );
+      const missingCodes = hsCodes.filter(
+        (code) => !tariffMap.has(normalizeHsCode(code)),
+      );
+      if (missingCodes.length > 0) {
+        const allTariffs = await tx.query.tariffRates.findMany();
+        for (const tariff of allTariffs) {
+          const normalizedCode = normalizeHsCode(tariff.hsCode);
+          if (
+            missingCodes.some(
+              (code) => normalizeHsCode(code) === normalizedCode,
+            )
+          ) {
+            tariffMap.set(normalizedCode, tariff);
+          }
+        }
+      }
       const overridesMap = new Map(
         dto.itemOverrides?.map((o) => [o.shipmentItemId, o]) || [],
       );
@@ -75,7 +105,7 @@ export class CustomsService {
       const itemsToInsert = [];
 
       for (const shipItem of shipment.items) {
-        const hsCode = shipItem.poLine.item.defaultHsCode;
+        const hsCode = getShipmentHsCode(shipItem);
         if (!hsCode) {
           throw new BadRequestException(
             `Item ${shipItem.poLine.item.itemCode} does not have an HS Code assigned.`,
@@ -83,7 +113,7 @@ export class CustomsService {
         }
 
         const override = overridesMap.get(shipItem.id);
-        const tariff = tariffMap.get(hsCode);
+        const tariff = tariffMap.get(normalizeHsCode(hsCode));
 
         if (!tariff && !override?.isRateOverridden) {
           throw new BadRequestException(

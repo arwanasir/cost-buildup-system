@@ -4,7 +4,12 @@ import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useLcCharges, useAddLcCharge, type LetterOfCredit } from '../api';
+import {
+  useLcCharges,
+  useAddLcCharge,
+  useUpdateLcCharge,
+  type LetterOfCredit,
+} from '../api';
 import { formatAmount4 } from '@/lib/money';
 import {
   Button,
@@ -39,8 +44,10 @@ export function BankChargesPanel({ lc }: { lc: LetterOfCredit }) {
     refetch,
   } = useLcCharges(lc.id);
   const addCharge = useAddLcCharge();
+  const updateCharge = useUpdateLcCharge();
 
   const [showAddForm, setShowAddForm] = useState(false);
+  const [editingCharge, setEditingCharge] = useState<any | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const {
@@ -51,17 +58,29 @@ export function BankChargesPanel({ lc }: { lc: LetterOfCredit }) {
   } = useForm<ChargeFormData>({
     resolver: zodResolver(chargeSchema),
     defaultValues: {
+      chargeType: 'opening_fee',
+      amountEtb: undefined,
       chargeDate: new Date().toISOString().split('T')[0],
+      bankReference: '',
     },
   });
 
-  const charges = chargesData?.data || [];
+  const charges = chargesData || [];
 
   const onSubmit = async (data: ChargeFormData) => {
     setSubmitError(null);
     try {
-      await addCharge.mutateAsync({ id: lc.id, data });
+      if (editingCharge) {
+        await updateCharge.mutateAsync({
+          id: lc.id,
+          chargeId: editingCharge.id,
+          data,
+        });
+      } else {
+        await addCharge.mutateAsync({ id: lc.id, data });
+      }
       reset();
+      setEditingCharge(null);
       setShowAddForm(false);
     } catch (e: any) {
       setSubmitError(
@@ -116,6 +135,9 @@ export function BankChargesPanel({ lc }: { lc: LetterOfCredit }) {
       {showAddForm && (
         <div className="px-4 py-5 sm:px-6 bg-gray-50 border-b border-gray-200">
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <h4 className="text-sm font-semibold text-gray-900">
+              {localize(editingCharge ? 'Edit Bank Charge' : 'Record Bank Charge')}
+            </h4>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Select
                 label={localize('Charge Type *')}
@@ -148,6 +170,7 @@ export function BankChargesPanel({ lc }: { lc: LetterOfCredit }) {
                 variant="secondary"
                 onClick={() => {
                   setShowAddForm(false);
+                  setEditingCharge(null);
                   setSubmitError(null);
                   reset();
                 }}
@@ -159,10 +182,10 @@ export function BankChargesPanel({ lc }: { lc: LetterOfCredit }) {
               <Button
                 type="submit"
                 variant="primary"
-                isLoading={addCharge.isPending}
+                isLoading={addCharge.isPending || updateCharge.isPending}
               >
                 <LocalizedText
-                  text={'\n                Save Charge\n              '}
+                  text={editingCharge ? 'Save Changes' : 'Save Charge'}
                 />
               </Button>
             </div>
@@ -215,6 +238,25 @@ export function BankChargesPanel({ lc }: { lc: LetterOfCredit }) {
                     {formatAmount4(charge.amountEtb)}{' '}
                     <LocalizedText text={' ETB\n                  '} />
                   </p>
+                  <PermissionGate permission="lc:write">
+                    <button
+                      type="button"
+                      className="mt-1 text-sm font-semibold text-sky-700 hover:text-sky-900"
+                      onClick={() => {
+                        setEditingCharge(charge);
+                        reset({
+                          chargeType: charge.chargeType,
+                          amountEtb: Number(charge.amountEtb),
+                          chargeDate: String(charge.chargeDate).slice(0, 10),
+                          bankReference: charge.bankReference || '',
+                        });
+                        setSubmitError(null);
+                        setShowAddForm(true);
+                      }}
+                    >
+                      {localize('Edit')}
+                    </button>
+                  </PermissionGate>
                 </div>
               </li>
             ))}

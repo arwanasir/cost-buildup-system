@@ -365,6 +365,80 @@ export class LettersOfCreditService {
     return result.charge;
   }
 
+  async updateCharge(
+    lcId: string,
+    chargeId: string,
+    dto: import('./dto/add-bank-charge.dto').AddBankChargeDto,
+    userId: string,
+  ) {
+    const shipmentIds = await this.db.transaction(async (tx) => {
+      const charge = await tx.query.lcBankCharges.findFirst({
+        where: and(
+          eq(schema.lcBankCharges.id, chargeId),
+          eq(schema.lcBankCharges.lcId, lcId),
+        ),
+      });
+      if (!charge) throw new NotFoundException('LC bank charge not found');
+
+      const shipments = await tx.query.importShipments.findMany({
+        where: eq(schema.importShipments.lcId, lcId),
+      });
+      if (shipments.some((shipment) => shipment.isFinalised)) {
+        throw new BadRequestException(
+          'This charge cannot be edited because a linked shipment has been finalised.',
+        );
+      }
+
+      const linkedEntries = await tx.query.importCostEntries.findMany({
+        where: and(
+          eq(schema.importCostEntries.source, 'lc_bank_charge'),
+          eq(schema.importCostEntries.sourceRefId, chargeId),
+        ),
+      });
+
+      await tx
+        .update(schema.lcBankCharges)
+        .set({
+          chargeType: dto.chargeType,
+          amountEtb: dto.amountEtb.toString(),
+          chargeDate: dto.chargeDate,
+          bankReference: dto.bankReference,
+          updatedBy: userId,
+        })
+        .where(
+          and(
+            eq(schema.lcBankCharges.id, chargeId),
+            eq(schema.lcBankCharges.lcId, lcId),
+          ),
+        );
+
+      if (linkedEntries.length > 0) {
+        const splitAmount = new Decimal(dto.amountEtb)
+          .div(linkedEntries.length)
+          .toDecimalPlaces(4)
+          .toString();
+        for (const entry of linkedEntries) {
+          await tx
+            .update(schema.importCostEntries)
+            .set({ amountEtb: splitAmount, costSubcategory: dto.chargeType })
+            .where(eq(schema.importCostEntries.id, entry.id));
+        }
+      }
+
+      return [...new Set(linkedEntries.map((entry) => entry.shipmentId))];
+    });
+
+    shipmentIds.forEach((shipmentId) =>
+      this.eventEmitter.emit('cost.changed', { shipmentId }),
+    );
+    return this.db.query.lcBankCharges.findFirst({
+      where: and(
+        eq(schema.lcBankCharges.id, chargeId),
+        eq(schema.lcBankCharges.lcId, lcId),
+      ),
+    });
+  }
+
   async markDocumentReceived(lcId: string, docId: string, isReceived: boolean) {
     const [updated] = await this.db
       .update(schema.lcRequiredDocuments)

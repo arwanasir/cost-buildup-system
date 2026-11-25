@@ -3,6 +3,7 @@ import {
   Inject,
   NotFoundException,
   ConflictException,
+  BadRequestException,
 } from '@nestjs/common';
 import { CreateTariffDto } from './dto/create-tariff.dto';
 import { UpdateTariffDto } from './dto/update-tariff.dto';
@@ -15,8 +16,9 @@ export class TariffsService {
   constructor(@Inject(DRIZZLE) private readonly db: DrizzleDB) {}
 
   async create(createTariffDto: CreateTariffDto) {
+    const hsCode = createTariffDto.hsCode.trim().toUpperCase();
     const existing = await this.db.query.tariffRates.findFirst({
-      where: eq(schema.tariffRates.hsCode, createTariffDto.hsCode),
+      where: eq(schema.tariffRates.hsCode, hsCode),
     });
 
     if (existing) {
@@ -28,7 +30,7 @@ export class TariffsService {
     const [tariff] = await this.db
       .insert(schema.tariffRates)
       .values({
-        hsCode: createTariffDto.hsCode,
+        hsCode,
         description: createTariffDto.description,
         dutyStructure: createTariffDto.dutyStructure as
           'ad_valorem' | 'specific',
@@ -64,7 +66,10 @@ export class TariffsService {
   }
 
   async update(hsCode: string, updateTariffDto: UpdateTariffDto) {
-    await this.findOne(hsCode); // Ensure it exists
+    // Fetch the existing record first so the audit interceptor has a before-value
+    // to compare against. Without this the interceptor only sees the after-state
+    // because tariffRates uses hsCode (not id) as its PK (audit issue #1 fix).
+    const existing = await this.findOne(hsCode);
 
     const updateData: Partial<typeof schema.tariffRates.$inferInsert> = {};
     if (updateTariffDto.description !== undefined)
@@ -84,7 +89,7 @@ export class TariffsService {
       updateData.effectiveFrom = updateTariffDto.effectiveFrom;
 
     if (Object.keys(updateData).length === 0) {
-      return this.findOne(hsCode);
+      return existing;
     }
 
     const [updatedTariff] = await this.db
@@ -98,6 +103,19 @@ export class TariffsService {
 
   async remove(hsCode: string) {
     await this.findOne(hsCode);
+
+    // SRS has no delete requirement for tariff rates. Prevent deletion if the
+    // HS code is referenced in any customs declaration item — deleting it would
+    // orphan historical records and break audit traceability (audit issue #2 fix).
+    const inUse = await this.db.query.customsDeclarationItems.findFirst({
+      where: eq(schema.customsDeclarationItems.hsCode, hsCode),
+    });
+    if (inUse) {
+      throw new BadRequestException(
+        `HS Code ${hsCode} is referenced in existing customs declarations and cannot be deleted. ` +
+          `Update the tariff rate instead to preserve historical traceability.`,
+      );
+    }
 
     await this.db
       .delete(schema.tariffRates)

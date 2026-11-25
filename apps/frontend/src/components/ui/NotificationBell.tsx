@@ -3,19 +3,27 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api } from '@/lib/api-client';
 import { useUiText } from '@/lib/ui-text';
+import { useAuthStore } from '@/store/auth.store';
 
 export function NotificationBell() {
   const localize = useUiText();
+  const userId = useAuthStore((state) => state.user?.id);
   const { data } = useQuery({
-    queryKey: ['notifications', 'unread-count'],
-    queryFn: async () => {
-      const res = await api.get('/notifications/unread-count');
+    queryKey: ['notifications', userId, 'unread-count'],
+    queryFn: async ({ signal }) => {
+      const res = await api.get('/notifications/unread-count', {
+        signal,
+        timeout: 12000,
+      });
       const count = Number(res.data?.count ?? res.data?.unreadCount);
       if (!Number.isFinite(count) || count < 0) {
         throw new Error('Notification count response is invalid');
       }
       return count;
     },
+    enabled: !!userId,
+    retry: 1,
+    retryDelay: 1000,
     refetchInterval: 60000,
   });
 

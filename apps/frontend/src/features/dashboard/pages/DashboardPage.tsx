@@ -1,6 +1,6 @@
 import { useUiText } from '@/lib/ui-text';
 import { LocalizedText } from '@/components/ui/LocalizedText';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api } from '@/lib/api-client';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -93,36 +93,6 @@ export function DashboardPage() {
     refetchOnReconnect: true,
     refetchInterval: (query) => (query.state.status === 'error' ? 5000 : false),
   });
-  const countResponse = (response: any) => {
-    if (Array.isArray(response)) return response.length;
-    return (
-      response?.meta?.total ??
-      response?.total ??
-      (Array.isArray(response?.data) ? response.data.length : 0)
-    );
-  };
-
-  const queries = useQueries({
-    queries: [
-      {
-        queryKey: ['kpi', 'variances'],
-        queryFn: async () => {
-          const res = await api.get('/variances?status=pending_approval');
-          return countResponse(res.data);
-        },
-      },
-      {
-        queryKey: ['kpi', 'grns'],
-        queryFn: async () => {
-          const res = await api.get('/goods-receipts?status=posting_failed');
-          return countResponse(res.data);
-        },
-      },
-    ],
-  });
-
-  const [variancesQuery, grnsQuery] = queries;
-
   return (
     <div className="space-y-7">
       <section className="workflow-hero relative overflow-hidden rounded-3xl bg-[#14243a] px-6 py-7 text-white shadow-xl shadow-slate-900/10 sm:px-8 sm:py-8">
@@ -219,20 +189,20 @@ export function DashboardPage() {
 
         <DashboardCard
           title={localize('Variances Pending')}
-          value={variancesQuery.data}
+          value={summary?.pendingVariances ?? 0}
           color="text-orange-600"
-          to="/variances"
-          isLoading={variancesQuery.isLoading}
-          isError={variancesQuery.isError}
+          to={hasPermission('variance:read') ? '/variances' : undefined}
+          isLoading={summaryLoading}
+          isError={summaryError}
         />
 
         <DashboardCard
           title={localize('GRNs Posting Failed')}
-          value={grnsQuery.data}
+          value={summary?.failedGoodsReceipts ?? 0}
           color="text-red-600"
-          to="/goods-receipts"
-          isLoading={grnsQuery.isLoading}
-          isError={grnsQuery.isError}
+          to={hasPermission('grn:read') ? '/goods-receipts' : undefined}
+          isLoading={summaryLoading}
+          isError={summaryError}
         />
       </div>
     </div>

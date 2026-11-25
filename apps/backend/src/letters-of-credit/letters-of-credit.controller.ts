@@ -102,6 +102,22 @@ export class LettersOfCreditController {
     return this.lettersOfCreditService.addCharge(id, dto, req.user.userId);
   }
 
+  @Patch(':id/charges/:chargeId')
+  @RequiredPermission(Permission.LC_WRITE)
+  async updateCharge(
+    @Param('id') id: string,
+    @Param('chargeId') chargeId: string,
+    @Body() dto: AddBankChargeDto,
+    @Req() req: any,
+  ) {
+    return this.lettersOfCreditService.updateCharge(
+      id,
+      chargeId,
+      dto,
+      req.user.userId,
+    );
+  }
+
   @Patch(':id/documents/:docId')
   @RequiredPermission(Permission.LC_WRITE)
   async markDocumentReceived(
