@@ -394,7 +394,7 @@ export function PermissionCatalogPage() {
             onClick={() => setActiveTab('roles')}
             className={`border-b-2 pb-3 text-sm font-medium transition-colors ${
               activeTab === 'roles'
-                ? 'border-sky-600 text-sky-700'
+                ? 'border-teal-600 text-teal-700'
                 : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
             }`}
           >
@@ -409,7 +409,7 @@ export function PermissionCatalogPage() {
               onClick={() => setActiveTab('users')}
               className={`border-b-2 pb-3 text-sm font-medium transition-colors ${
                 activeTab === 'users'
-                  ? 'border-sky-600 text-sky-700'
+                  ? 'border-teal-600 text-teal-700'
                   : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
               }`}
             >
@@ -453,7 +453,7 @@ export function PermissionCatalogPage() {
                       }}
                       className={`cursor-pointer rounded-xl border p-3.5 transition-all ${
                         isSelected
-                          ? 'border-sky-500 bg-sky-50/70 ring-1 ring-sky-500/30'
+                          ? 'border-teal-500 bg-teal-50/70 ring-1 ring-teal-500/30'
                           : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50/60'
                       }`}
                     >
@@ -484,7 +484,7 @@ export function PermissionCatalogPage() {
                       )}
 
                       <div className="mt-2.5 flex items-center justify-between text-xs">
-                        <span className="font-medium text-sky-700">
+                        <span className="font-medium text-teal-700">
                           {isAdmin
                             ? localize('Full Access (admin:all)')
                             : `${role.permissions.length} / ${catalog.length} permissions`}
@@ -629,16 +629,16 @@ export function PermissionCatalogPage() {
                                 key={perm.code}
                                 className={`flex items-start gap-3 rounded-lg border p-3 transition-colors ${
                                   checked
-                                    ? 'border-sky-300 bg-white shadow-xs'
+                                    ? 'border-teal-300 bg-white shadow-xs'
                                     : 'border-gray-200 bg-white/70'
-                                } ${locked ? 'cursor-default opacity-80' : 'cursor-pointer hover:border-sky-300'}`}
+                                } ${locked ? 'cursor-default opacity-80' : 'cursor-pointer hover:border-teal-300'}`}
                               >
                                 <input
                                   type="checkbox"
                                   checked={checked}
                                   disabled={locked}
                                   onChange={() => togglePermission(perm.code)}
-                                  className="mt-0.5 h-4 w-4 rounded border-gray-300 text-sky-600 focus:ring-sky-500"
+                                  className="mt-0.5 h-4 w-4 rounded border-gray-300 text-teal-600 focus:ring-teal-500"
                                 />
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center justify-between gap-2">

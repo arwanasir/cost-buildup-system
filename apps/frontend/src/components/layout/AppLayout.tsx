@@ -27,7 +27,8 @@ export function AppLayout() {
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
   const displayName = user?.fullName?.trim() || user?.email || 'User';
-  const roleName = (user?.role || '').replaceAll('_', ' ');
+  const roleName =
+    user?.roleName?.trim() || (user?.role || '').replaceAll('_', ' ');
 
   const toggleSidebar = () => {
     if (window.matchMedia('(min-width: 768px)').matches) {
@@ -70,7 +71,7 @@ export function AppLayout() {
             <NotificationBell />
             <div className="mx-1 hidden h-9 border-l sm:block" />
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-sky-100 text-[11px] font-bold text-sky-800 ring-2 ring-white sm:h-9 sm:w-9 sm:text-xs">
+              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-teal-50 text-[11px] font-bold text-teal-800 ring-1 ring-teal-200 sm:h-9 sm:w-9 sm:text-xs">
                 {initials(displayName)}
               </div>
               <div className="hidden min-w-0 max-w-[150px] md:block">

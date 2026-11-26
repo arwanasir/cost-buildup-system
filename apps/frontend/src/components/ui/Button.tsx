@@ -24,19 +24,19 @@ export function Button({
 
   const variants = {
     primary:
-      'border-transparent text-white bg-sky-700 hover:bg-sky-800 focus:ring-sky-600 shadow-sm',
+      'border-transparent text-white bg-teal-700 hover:bg-teal-800 focus:ring-teal-600 shadow-sm',
     secondary:
-      'app-button-secondary border-gray-300 text-gray-700 bg-white hover:bg-gray-50 focus:ring-sky-500 shadow-sm',
+      'app-button-secondary border-slate-200 text-slate-700 bg-white hover:bg-slate-50 focus:ring-teal-600 shadow-sm',
     danger:
-      'border-transparent text-white bg-red-600 hover:bg-red-700 focus:ring-red-500',
+      'border-transparent text-white bg-rose-600 hover:bg-rose-700 focus:ring-rose-500 shadow-sm',
     success:
-      'border-transparent text-white bg-emerald-700 hover:bg-emerald-800 focus:ring-emerald-500',
+      'border-transparent text-white bg-emerald-700 hover:bg-emerald-800 focus:ring-emerald-500 shadow-sm',
     warning:
-      'border-transparent text-white bg-yellow-600 hover:bg-yellow-700 focus:ring-yellow-500',
+      'border-transparent text-white bg-amber-600 hover:bg-amber-700 focus:ring-amber-500 shadow-sm',
     outline:
-      'app-button-secondary border-gray-300 text-gray-700 bg-white hover:bg-gray-50 focus:ring-sky-500 shadow-sm',
+      'app-button-secondary border-slate-200 text-slate-700 bg-white hover:bg-slate-50 focus:ring-teal-600 shadow-sm',
     ghost:
-      'border-transparent text-gray-700 bg-transparent hover:bg-gray-100 focus:ring-gray-500 shadow-none',
+      'border-transparent text-slate-700 bg-transparent hover:bg-slate-100 focus:ring-slate-400 shadow-none',
   };
 
   return (

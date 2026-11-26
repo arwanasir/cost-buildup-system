@@ -84,7 +84,7 @@ export function LoginPage() {
           <div className="login-brand-mark mb-8 grid h-16 w-16 place-items-center rounded-[20px] text-white shadow-xl">
             <AppIcon name="layers" className="h-8 w-8" />
           </div>
-          <p className="mb-3 text-xs font-bold uppercase tracking-[.24em] text-cyan-700">
+          <p className="mb-3 text-xs font-bold uppercase tracking-[.24em] text-teal-700">
             <LocalizedText text="Import operations" />
           </p>
           <h1 className="max-w-xl text-5xl font-bold leading-[1.08] tracking-[-.045em] text-slate-950 xl:text-[58px]">
@@ -110,7 +110,7 @@ export function LoginPage() {
               ].map(([code, label], index) => (
                 <div key={`${code}-${label}`} className="login-flow-step">
                   <div className="flex items-center gap-2">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-sky-100 text-[10px] font-extrabold text-sky-800">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-teal-50 text-[10px] font-extrabold text-teal-800 ring-1 ring-teal-200">
                       {code}
                     </span>
                     {index < 3 && (
@@ -131,7 +131,7 @@ export function LoginPage() {
             <div className="login-brand-mark mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl text-white shadow-lg">
               <AppIcon name="layers" className="h-6 w-6" />
             </div>
-            <p className="text-[10px] font-bold uppercase tracking-[.2em] text-cyan-700">
+            <p className="text-[10px] font-bold uppercase tracking-[.2em] text-teal-700">
               <LocalizedText text="Import operations" />
             </p>
             <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-950">
@@ -141,7 +141,7 @@ export function LoginPage() {
 
           <div className="login-card p-6 sm:p-9">
             <div className="mb-7">
-              <p className="text-xs font-bold uppercase tracking-[.16em] text-cyan-700">
+              <p className="text-xs font-bold uppercase tracking-[.16em] text-teal-700">
                 <LocalizedText text="Welcome" />
               </p>
               <h2 className="mt-2 text-2xl font-bold tracking-[-.03em] text-slate-950 sm:text-[28px]">

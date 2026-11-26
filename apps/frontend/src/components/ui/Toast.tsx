@@ -35,10 +35,22 @@ export function Toast({
         <div className="flex justify-between items-center gap-4">
           <p className="text-sm font-medium">{localize(message)}</p>
           <button
+            type="button"
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-900 focus:outline-none"
+            aria-label={localize('Close notification')}
+            className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-900 focus:outline-none"
           >
-            <LocalizedText text={'\n            &times;\n          '} />
+            <svg
+              className="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
           </button>
         </div>
       </div>

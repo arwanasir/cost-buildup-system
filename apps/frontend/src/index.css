@@ -4,11 +4,21 @@
   /* Breakpoints */
   --breakpoint-md: 768px; /* Tablet for warehouse and logistics users */
 
+  /* Primary Brand Tokens (Maritime Teal) */
+  --color-primary-50: #f0fdfa;
+  --color-primary-100: #ccfbf1;
+  --color-primary-200: #99f6e4;
+  --color-primary-500: #14b8a6;
+  --color-primary-600: #0d9488;
+  --color-primary-700: #0f766e;
+  --color-primary-800: #115e59;
+  --color-primary-900: #134e4a;
+
   /* Status Colors */
   --color-status-success: #10b981;
   --color-status-warning: #f59e0b;
   --color-status-error: #ef4444;
-  --color-status-info: #3b82f6;
+  --color-status-info: #0284c7;
   --color-status-pending: #6b7280;
   --color-status-draft: #9ca3af;
 }
@@ -17,6 +27,7 @@ body {
   margin: 0;
   min-width: 320px;
   font-family:
+    'Plus Jakarta Sans',
     Inter,
     ui-sans-serif,
     system-ui,
@@ -30,22 +41,22 @@ body {
 
 :root {
   color-scheme: light;
-  --app-canvas: #f3f6fa;
+  --app-canvas: #f8fafc;
   --app-surface: #ffffff;
-  --app-ink: #172338;
+  --app-ink: #0f172a;
   --app-muted: #64748b;
-  --app-line: #e3e9f1;
-  --app-accent: #087eaa;
+  --app-line: #e2e8f0;
+  --app-accent: #0f766e;
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --app-canvas: #0b1220;
-  --app-surface: #111c2d;
-  --app-ink: #e6edf7;
-  --app-muted: #9aabc1;
-  --app-line: #26364b;
-  --app-accent: #38bdf8;
+  --app-canvas: #09101c;
+  --app-surface: #0f172a;
+  --app-ink: #e2e8f0;
+  --app-muted: #94a3b8;
+  --app-line: #1e293b;
+  --app-accent: #2dd4bf;
 }
 
 [data-theme='dark'] body {
@@ -165,37 +176,40 @@ body {
 .app-content button[class*='bg-blue-600'],
 .app-content button[class*='bg-blue-700'],
 .app-content button[class*='bg-indigo-600'],
-.app-content button[class*='bg-sky-700'] {
-  border-color: #087eaa;
-  background-color: #087eaa;
+.app-content button[class*='bg-sky-700'],
+.app-content button[class*='bg-teal-700'] {
+  border-color: #0f766e;
+  background-color: #0f766e;
 }
 .app-content button[class*='bg-blue-600']:hover,
 .app-content button[class*='bg-blue-700']:hover,
 .app-content button[class*='bg-indigo-600']:hover,
-.app-content button[class*='bg-sky-700']:hover {
-  background-color: #096b8d;
+.app-content button[class*='bg-sky-700']:hover,
+.app-content button[class*='bg-teal-700']:hover {
+  background-color: #115e59;
 }
 .app-content table {
   border-collapse: separate;
   border-spacing: 0;
 }
 .app-content table thead {
-  background-color: #f1f5f9;
+  background-color: #f8fafc;
 }
 .app-content table th {
-  color: #526277;
+  color: #475569;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.075em;
 }
 .app-content table td {
   border-color: var(--app-line);
+  font-variant-numeric: tabular-nums;
 }
 .app-content table tbody tr {
   transition: background-color 0.12s ease;
 }
 .app-content table tbody tr:hover {
-  background-color: #f6f9fc;
+  background-color: #f1f5f9;
 }
 .app-content [role='tablist'] {
   border-color: var(--app-line);
@@ -274,7 +288,7 @@ body {
 }
 
 .login-brand-mark {
-  background: linear-gradient(145deg, #0e7490, #0369a1 58%, #1d4ed8);
+  background: linear-gradient(145deg, #0f766e, #0d9488 58%, #0284c7);
 }
 
 .login-flow {
@@ -302,13 +316,13 @@ body {
 }
 
 .login-submit {
-  background: linear-gradient(100deg, #087eaa, #0369a1 60%, #155eaa);
-  box-shadow: 0 8px 18px rgb(8 126 170 / 0.2);
+  background: linear-gradient(100deg, #0f766e, #0d9488 60%, #0369a1);
+  box-shadow: 0 8px 18px rgb(15 118 110 / 0.22);
 }
 
 .login-submit:hover:not(:disabled) {
   filter: brightness(0.96);
-  box-shadow: 0 11px 24px rgb(8 126 170 / 0.27);
+  box-shadow: 0 11px 24px rgb(15 118 110 / 0.3);
   transform: translateY(-1px);
 }
 
@@ -565,9 +579,12 @@ body {
   background-color: var(--app-canvas);
 }
 
-code {
+code,
+.font-mono {
   font-family:
-    source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
+    'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    'Liberation Mono', 'Courier New', monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Cohesive operations workspace: consistent page tops, data surfaces and

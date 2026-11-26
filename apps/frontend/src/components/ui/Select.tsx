@@ -27,7 +27,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         <select
           id={id}
           ref={ref}
-          className={`block min-h-11 w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-3.5 pr-10 text-sm shadow-sm shadow-slate-950/[.02] focus:outline-none focus:ring-2 focus:ring-sky-600/20 focus:border-sky-600 ${error ? 'border-red-300' : ''} ${className}`}
+          className={`block min-h-11 w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-3.5 pr-10 text-sm shadow-sm shadow-slate-950/[.02] focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 ${error ? 'border-red-300' : ''} ${className}`}
           {...props}
         >
           <option value="" disabled>

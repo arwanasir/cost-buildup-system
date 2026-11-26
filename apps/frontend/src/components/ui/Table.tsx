@@ -77,21 +77,32 @@ export function Table<T>({
                   ))}
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {safeData.map((row, i) => (
-                  <tr key={i} className="hover:bg-gray-50">
-                    {safeColumns.map((col, j) => (
-                      <td
-                        key={j}
-                        className="px-5 py-4 whitespace-nowrap text-sm text-gray-900"
-                      >
-                        {typeof col.accessor === 'function'
-                          ? col.accessor(row)
-                          : (row[col.accessor as keyof T] as React.ReactNode)}
-                      </td>
-                    ))}
+              <tbody className="bg-white divide-y divide-slate-200">
+                {safeData.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={Math.max(safeColumns.length, 1)}
+                      className="px-6 py-12 text-center text-sm text-slate-500"
+                    >
+                      <LocalizedText text={'No records found.'} />
+                    </td>
                   </tr>
-                ))}
+                ) : (
+                  safeData.map((row, i) => (
+                    <tr key={i} className="hover:bg-slate-50/90 transition-colors">
+                      {safeColumns.map((col, j) => (
+                        <td
+                          key={j}
+                          className="px-5 py-3.5 whitespace-nowrap text-sm text-slate-800 tabular-nums"
+                        >
+                          {typeof col.accessor === 'function'
+                            ? col.accessor(row)
+                            : (row[col.accessor as keyof T] as React.ReactNode)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>

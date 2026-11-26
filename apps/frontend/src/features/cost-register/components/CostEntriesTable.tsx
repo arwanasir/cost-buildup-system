@@ -158,7 +158,7 @@ export function CostEntriesTable({
                         {entry.invoiceDate}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right align-top">
+                    <td className="px-4 py-3 text-right align-top tabular-nums">
                       <div className="font-semibold text-gray-700">
                         {entry.amountForeign == null
                           ? '—'
@@ -168,10 +168,10 @@ export function CostEntriesTable({
                         {entry.currency}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right align-top text-gray-600">
+                    <td className="px-4 py-3 text-right align-top text-gray-600 tabular-nums">
                       {formatFx(entry.fxRate)}
                     </td>
-                    <td className="px-4 py-3 text-right align-top font-bold text-gray-900">
+                    <td className="px-4 py-3 text-right align-top font-bold text-gray-900 tabular-nums">
                       {formatAmount4(entry.amountEtb)}
                     </td>
                     <td className="px-4 py-3 align-top">
@@ -206,8 +206,23 @@ export function CostEntriesTable({
                             title={localize(
                               'Locked (System sourced or Actualized)',
                             )}
+                            aria-label={localize(
+                              'Locked (System sourced or Actualized)',
+                            )}
+                            className="inline-flex items-center justify-center rounded-lg bg-slate-100 p-1.5 text-slate-500"
                           >
-                            &#128274;
+                            <svg
+                              className="h-4 w-4"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <rect x="3" y="11" width="18" height="11" rx="2" />
+                              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                            </svg>
                           </span>
                         )
                       ) : (

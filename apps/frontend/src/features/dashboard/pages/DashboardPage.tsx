@@ -5,11 +5,16 @@ import { Link } from 'react-router-dom';
 import { api } from '@/lib/api-client';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuthStore } from '@/store/auth.store';
+import { AppIcon } from '@/components/layout/AppIcon';
 
 function DashboardCard({
   title,
   value,
   color,
+  accentBar,
+  iconBg,
+  iconName,
+  hint,
   to,
   isLoading,
   isError,
@@ -17,17 +22,28 @@ function DashboardCard({
   title: string;
   value: number | string;
   color: string;
+  accentBar: string;
+  iconBg: string;
+  iconName: string;
+  hint: string;
   to?: string;
   isLoading: boolean;
   isError: boolean;
 }) {
+  const localize = useUiText();
+
   if (isLoading) {
-    return <Skeleton className="h-24 w-full" />;
+    return <Skeleton className="h-36 w-full rounded-2xl" />;
   }
 
   const className = isError
     ? 'group block min-h-36 rounded-2xl border border-rose-200 bg-white p-5 shadow-sm transition'
-    : `group block min-h-36 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,.035)] transition duration-150 ${to ? 'hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600' : ''}`;
+    : `group block min-h-36 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,.035)] transition duration-150 ${
+        to
+          ? 'hover:-translate-y-0.5 hover:border-teal-400/60 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600'
+          : ''
+      }`;
+
   const content = isError ? (
     <>
       <div className="mb-5 h-1 w-9 rounded-full bg-rose-400" />
@@ -37,24 +53,34 @@ function DashboardCard({
       </p>
     </>
   ) : (
-    <div>
-      <div className="mb-5 flex items-center justify-between">
-        <span className="h-1 w-9 rounded-full bg-sky-500" />
+    <div className="flex h-full flex-col justify-between">
+      <div>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <span className={`h-1.5 w-10 rounded-full ${accentBar}`} />
+          <span
+            className={`grid h-9 w-9 place-items-center rounded-xl ${iconBg}`}
+          >
+            <AppIcon name={iconName} className="h-[18px] w-[18px]" />
+          </span>
+        </div>
+        <h3 className="text-sm font-medium leading-5 text-slate-600">{title}</h3>
+        <p
+          className={`mt-2 text-[32px] font-bold leading-none tracking-tight tabular-nums ${color}`}
+        >
+          {value}
+        </p>
+      </div>
+      <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-400">
+        <span>{localize(hint)}</span>
         {to && (
           <span
             aria-hidden="true"
-            className="text-sm text-slate-300 transition group-hover:translate-x-1 group-hover:text-sky-700"
+            className="font-semibold text-teal-700 transition group-hover:translate-x-1"
           >
-            ↗
+            →
           </span>
         )}
       </div>
-      <h3 className="text-sm font-medium leading-5 text-gray-500">{title}</h3>
-      <p
-        className={`mt-2 text-[32px] font-bold leading-none tracking-tight ${color}`}
-      >
-        {value}
-      </p>
     </div>
   );
 
@@ -73,10 +99,19 @@ export function DashboardPage() {
   const localize = useUiText();
   const user = useAuthStore((state) => state.user);
   const hasPermission = useAuthStore((state) => state.hasPermission);
+
   const canReadPurchaseOrders = hasPermission('po:read');
+  const canWritePurchaseOrders = hasPermission('po:write');
   const canReadLettersOfCredit = hasPermission('lc:read');
   const canReadShipments = hasPermission('shipment:read');
+  const canWriteShipments = hasPermission('shipment:write');
+  const canReadCustoms = hasPermission('customs:read');
   const canReadCosts = hasPermission('cost:read');
+  const canReadGrn = hasPermission('grn:read');
+  const canReadVariances = hasPermission('variance:read');
+  const canManageRoles =
+    hasPermission('roles:read') || hasPermission('roles:write');
+
   const {
     data: summary,
     isLoading: summaryLoading,
@@ -93,47 +128,133 @@ export function DashboardPage() {
     refetchOnReconnect: true,
     refetchInterval: (query) => (query.state.status === 'error' ? 5000 : false),
   });
+
+  const pipelineSteps = [
+    {
+      label: 'Purchase order',
+      to: canReadPurchaseOrders ? '/purchase-orders' : undefined,
+    },
+    {
+      label: 'Letter of credit',
+      to: canReadLettersOfCredit ? '/letters-of-credit' : undefined,
+    },
+    { label: 'Shipment', to: canReadShipments ? '/shipments' : undefined },
+    { label: 'Customs', to: canReadCustoms ? '/customs' : undefined },
+    { label: 'Landed cost', to: canReadCosts ? '/landed-cost' : undefined },
+    { label: 'Goods receipt', to: canReadGrn ? '/goods-receipts' : undefined },
+  ];
+
+  const pendingAttentionCount =
+    Number(summary?.pendingPurchaseOrders ?? 0) +
+    Number(summary?.expiringLettersOfCredit ?? 0) +
+    Number(summary?.registersPendingFinalisation ?? 0) +
+    Number(summary?.pendingVariances ?? 0) +
+    Number(summary?.failedGoodsReceipts ?? 0);
+
   return (
     <div className="space-y-7">
-      <section className="workflow-hero relative overflow-hidden rounded-3xl bg-[#14243a] px-6 py-7 text-white shadow-xl shadow-slate-900/10 sm:px-8 sm:py-8">
-        <div className="pointer-events-none absolute -right-12 -top-24 h-72 w-72 rounded-full border-[38px] border-sky-400/10" />
-        <div className="pointer-events-none absolute -bottom-28 right-32 h-56 w-56 rounded-full bg-cyan-400/10 blur-2xl" />
-        <div className="relative max-w-3xl">
-          <p className="text-[10px] font-bold uppercase tracking-[.2em] text-sky-300">
-            {localize('Import operations')}
-          </p>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
-            <LocalizedText text={'Workflow Overview'} />
-          </h1>
-          <p className="mt-2 text-sm text-slate-300 sm:text-base">
-            {localize('Welcome')},{' '}
-            {user?.fullName?.trim() || user?.email || localize('User')}.{' '}
-            {localize('Monitor imports from purchase order to goods receipt.')}
-          </p>
-          <div className="mt-5 flex flex-wrap items-center gap-2 text-xs font-medium text-slate-200 sm:gap-3">
-            {[
-              'Purchase order',
-              'Letter of credit',
-              'Shipment',
-              'Customs',
-              'Landed cost',
-              'Goods receipt',
-            ].map((step, index) => (
-              <span key={step} className="inline-flex items-center gap-2">
-                <span className="grid h-6 w-6 place-items-center rounded-full border border-sky-300/30 bg-sky-300/10 text-[10px] text-sky-200">
+      <section className="workflow-hero relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0b1322] via-[#102033] to-[#0f3b3c] px-6 py-7 text-white shadow-xl shadow-slate-900/15 sm:px-8 sm:py-8">
+        <div className="pointer-events-none absolute -right-12 -top-24 h-72 w-72 rounded-full border-[38px] border-teal-400/10" />
+        <div className="pointer-events-none absolute -bottom-28 right-24 h-60 w-60 rounded-full bg-teal-400/15 blur-3xl" />
+
+        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <p className="text-[10px] font-bold uppercase tracking-[.2em] text-teal-300">
+                {localize('Import operations')}
+              </p>
+              {(user?.roleName || user?.role) && (
+                <span className="rounded-full border border-teal-400/30 bg-teal-400/15 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-teal-200">
+                  {user.roleName || user.role.replaceAll('_', ' ')}
+                </span>
+              )}
+            </div>
+            <h1 className="mt-3 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              <LocalizedText text={'Workflow Overview'} />
+            </h1>
+            <p className="mt-2 text-sm text-slate-300 sm:text-base">
+              {localize('Welcome')},{' '}
+              {user?.fullName?.trim() || user?.email || localize('User')}.{' '}
+              {localize(
+                'Monitor imports from purchase order to goods receipt.',
+              )}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {canWritePurchaseOrders && (
+              <Link
+                to="/purchase-orders"
+                className="inline-flex items-center gap-2 rounded-xl bg-teal-500 px-4 py-2.5 text-xs font-bold text-slate-950 shadow-sm transition hover:bg-teal-400"
+              >
+                <AppIcon name="orders" className="h-4 w-4" />
+                <LocalizedText text={'Purchase Orders'} />
+              </Link>
+            )}
+            {canWriteShipments && (
+              <Link
+                to="/shipments/new"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white backdrop-blur-xs transition hover:bg-white/15"
+              >
+                <AppIcon name="plus" className="h-4 w-4" />
+                <LocalizedText text={'New Shipment'} />
+              </Link>
+            )}
+            {canReadCosts && (
+              <Link
+                to="/landed-cost"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white backdrop-blur-xs transition hover:bg-white/15"
+              >
+                <AppIcon name="layers" className="h-4 w-4" />
+                <LocalizedText text={'Landed Cost'} />
+              </Link>
+            )}
+            {canManageRoles && (
+              <Link
+                to="/admin/permission-catalog"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white backdrop-blur-xs transition hover:bg-white/15"
+              >
+                <AppIcon name="shield" className="h-4 w-4" />
+                <LocalizedText text={'Permission Catalog'} />
+              </Link>
+            )}
+          </div>
+        </div>
+
+        <div className="relative mt-6 flex flex-wrap items-center gap-2 border-t border-white/10 pt-5 text-xs font-medium text-slate-200 sm:gap-3">
+          {pipelineSteps.map((step, index) => {
+            const inner = (
+              <>
+                <span className="grid h-6 w-6 place-items-center rounded-full border border-teal-300/35 bg-teal-400/15 text-[10px] font-bold text-teal-200">
                   {index + 1}
                 </span>
-                <span className="hidden sm:inline">{localize(step)}</span>
-                {index < 5 && (
+                <span className="hidden sm:inline">{localize(step.label)}</span>
+              </>
+            );
+            return (
+              <span key={step.label} className="inline-flex items-center gap-2">
+                {step.to ? (
+                  <Link
+                    to={step.to}
+                    className="inline-flex items-center gap-2 rounded-lg px-1.5 py-1 transition hover:bg-white/10"
+                  >
+                    {inner}
+                  </Link>
+                ) : (
+                  <span className="inline-flex items-center gap-2 px-1.5 py-1 opacity-75">
+                    {inner}
+                  </span>
+                )}
+                {index < pipelineSteps.length - 1 && (
                   <span className="hidden text-slate-500 sm:inline">›</span>
                 )}
               </span>
-            ))}
-          </div>
+            );
+          })}
         </div>
       </section>
 
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-slate-900">
             {localize('Operations at a glance')}
@@ -142,15 +263,37 @@ export function DashboardPage() {
             {localize('Current workload and items that may need attention.')}
           </p>
         </div>
-        <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 sm:inline-flex">
-          ● {localize('Live overview')}
-        </span>
+        <div className="flex items-center gap-2">
+          {!summaryLoading && !summaryError && (
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold ${
+                pendingAttentionCount > 0
+                  ? 'border-amber-200 bg-amber-50 text-amber-800'
+                  : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  pendingAttentionCount > 0 ? 'bg-amber-500' : 'bg-emerald-500'
+                }`}
+              />
+              {pendingAttentionCount > 0
+                ? `${pendingAttentionCount} ${localize('action items active')}`
+                : localize('All queues clear')}
+            </span>
+          )}
+        </div>
       </div>
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <DashboardCard
           title={localize('POs Pending Approval')}
           value={summary?.pendingPurchaseOrders ?? 0}
-          color="text-yellow-600"
+          color="text-amber-600"
+          accentBar="bg-amber-500"
+          iconBg="bg-amber-50 text-amber-700"
+          iconName="orders"
+          hint="Awaiting tier sign-off"
           to={
             canReadPurchaseOrders
               ? '/purchase-orders?status=pending_approval'
@@ -163,7 +306,11 @@ export function DashboardPage() {
         <DashboardCard
           title={localize('LCs Expiring (30 days)')}
           value={summary?.expiringLettersOfCredit ?? 0}
-          color="text-red-600"
+          color="text-rose-600"
+          accentBar="bg-rose-500"
+          iconBg="bg-rose-50 text-rose-700"
+          iconName="bank"
+          hint="Requires amendment or settlement"
           to={canReadLettersOfCredit ? '/letters-of-credit' : undefined}
           isLoading={summaryLoading}
           isError={summaryError}
@@ -172,7 +319,11 @@ export function DashboardPage() {
         <DashboardCard
           title={localize('Shipments at Customs')}
           value={summary?.shipmentsAtCustoms ?? 0}
-          color="text-blue-600"
+          color="text-teal-700"
+          accentBar="bg-teal-500"
+          iconBg="bg-teal-50 text-teal-700"
+          iconName="ship"
+          hint="Pending assessment or release"
           to={canReadShipments ? '/shipments' : undefined}
           isLoading={summaryLoading}
           isError={summaryError}
@@ -181,7 +332,11 @@ export function DashboardPage() {
         <DashboardCard
           title={localize('Registers Pending Finalisation')}
           value={summary?.registersPendingFinalisation ?? 0}
-          color="text-purple-600"
+          color="text-sky-700"
+          accentBar="bg-sky-500"
+          iconBg="bg-sky-50 text-sky-700"
+          iconName="layers"
+          hint="Ready for landed cost lock"
           to={canReadCosts ? '/landed-cost' : undefined}
           isLoading={summaryLoading}
           isError={summaryError}
@@ -191,7 +346,11 @@ export function DashboardPage() {
           title={localize('Variances Pending')}
           value={summary?.pendingVariances ?? 0}
           color="text-orange-600"
-          to={hasPermission('variance:read') ? '/variances' : undefined}
+          accentBar="bg-orange-500"
+          iconBg="bg-orange-50 text-orange-700"
+          iconName="variance"
+          hint="Above tolerance threshold"
+          to={canReadVariances ? '/variances' : undefined}
           isLoading={summaryLoading}
           isError={summaryError}
         />
@@ -199,8 +358,12 @@ export function DashboardPage() {
         <DashboardCard
           title={localize('GRNs Posting Failed')}
           value={summary?.failedGoodsReceipts ?? 0}
-          color="text-red-600"
-          to={hasPermission('grn:read') ? '/goods-receipts' : undefined}
+          color="text-rose-600"
+          accentBar="bg-rose-500"
+          iconBg="bg-rose-50 text-rose-700"
+          iconName="receipt"
+          hint="Needs ERP sync retry"
+          to={canReadGrn ? '/goods-receipts' : undefined}
           isLoading={summaryLoading}
           isError={summaryError}
         />
