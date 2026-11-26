@@ -137,14 +137,14 @@ export class AuthService {
       clientIp,
     );
 
-    const [roleRecord, rolePerms] = await Promise.all([
-      this.db.query.roles?.findFirst?.({
-        where: eq(schema.roles.code, user.role),
-      }) ?? Promise.resolve(undefined),
-      this.db.query.rolePermissions.findMany({
-        where: eq(schema.rolePermissions.roleCode, user.role),
-      }),
-    ]);
+    const roleRecord = this.db.query.roles?.findFirst
+      ? await this.db.query.roles.findFirst({
+          where: eq(schema.roles.code, user.role),
+        })
+      : undefined;
+    const rolePerms = await this.db.query.rolePermissions.findMany({
+      where: eq(schema.rolePermissions.roleCode, user.role),
+    });
     const permissions = rolePerms.map((rp) => rp.permissionCode);
     const userWithPermissions = {
       ...user,
@@ -263,14 +263,14 @@ export class AuthService {
       throw new UnauthorizedException('User not found or inactive');
     }
 
-    const [roleRecord, rolePerms] = await Promise.all([
-      this.db.query.roles?.findFirst?.({
-        where: eq(schema.roles.code, user.role),
-      }) ?? Promise.resolve(undefined),
-      this.db.query.rolePermissions.findMany({
-        where: eq(schema.rolePermissions.roleCode, user.role),
-      }),
-    ]);
+    const roleRecord = this.db.query.roles?.findFirst
+      ? await this.db.query.roles.findFirst({
+          where: eq(schema.roles.code, user.role),
+        })
+      : undefined;
+    const rolePerms = await this.db.query.rolePermissions.findMany({
+      where: eq(schema.rolePermissions.roleCode, user.role),
+    });
     const permissions = rolePerms.map((rp) => rp.permissionCode);
 
     return {
