@@ -52,6 +52,7 @@ export function AppLayout() {
               className="app-icon-button -ml-1"
               onClick={toggleSidebar}
               aria-label={localize('Toggle navigation')}
+              title={localize('Toggle navigation')}
               aria-controls="main-navigation"
             >
               <AppIcon name="menu" className="h-5 w-5" />

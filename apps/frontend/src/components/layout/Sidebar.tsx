@@ -3,6 +3,7 @@ import { AppIcon } from './AppIcon';
 import { PermissionGate } from '@/components/auth/PermissionGate';
 import { NavLink } from 'react-router-dom';
 import { useAuthStore } from '@/store/auth.store';
+import { useUiText } from '@/lib/ui-text';
 
 interface SidebarProps {
   isMobileOpen: boolean;
@@ -25,8 +26,12 @@ const REPORT_PERMISSIONS = [
 
 const linkBase =
   'group flex items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] font-medium transition-all duration-150';
-const navClass = ({ isActive }: { isActive: boolean }) =>
+const getNavClass = (isDesktopOpen: boolean) => ({ isActive }: { isActive: boolean }) =>
   `${linkBase} ${
+    isDesktopOpen
+      ? ''
+      : 'md:mx-auto md:h-10 md:w-10 md:justify-center md:gap-0 md:px-0 md:py-0'
+  } ${
     isActive
       ? 'bg-teal-500/15 text-teal-200 ring-1 ring-inset ring-teal-400/25 shadow-xs'
       : 'text-slate-300/90 hover:bg-white/[0.06] hover:text-white'
@@ -39,7 +44,10 @@ export function Sidebar({
 }: SidebarProps) {
   const hasPermission = useAuthStore((state) => state.hasPermission);
   const user = useAuthStore((state) => state.user);
+  const localize = useUiText();
   const close = () => setIsMobileOpen(false);
+  const isCompact = !isDesktopOpen;
+  const navClass = getNavClass(isDesktopOpen);
 
   const hasAny = (perms: string[]) => perms.some((p) => hasPermission(p));
 
@@ -66,23 +74,49 @@ export function Sidebar({
     'audit:read',
   ]);
 
-  const item = (path: string, label: string, icon: string, end = false) => (
-    <NavLink to={path} end={end} className={navClass} onClick={close}>
-      <AppIcon
-        name={icon}
-        className="h-[17px] w-[17px] shrink-0 opacity-85 transition-opacity group-hover:opacity-100"
-      />
-      <span className="truncate">
+  const item = (path: string, label: string, icon: string, end = false) => {
+    const localizedLabel = localize(label);
+    return (
+      <NavLink
+        to={path}
+        end={end}
+        className={navClass}
+        onClick={close}
+        title={localizedLabel}
+        aria-label={localizedLabel}
+      >
+        <AppIcon
+          name={icon}
+          className="h-[18px] w-[18px] shrink-0 opacity-85 transition-opacity group-hover:opacity-100"
+        />
+        <span className={isCompact ? 'truncate md:hidden' : 'truncate'}>
+          <LocalizedText text={label} />
+        </span>
+      </NavLink>
+    );
+  };
+
+  const sectionLabel = (label: string, withCompactDivider = true) => (
+    <>
+      {isCompact && withCompactDivider && (
+        <div
+          className="mx-auto mb-2 hidden w-6 border-t border-white/10 md:block"
+          aria-hidden="true"
+        />
+      )}
+      <p
+        className={`mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[.16em] text-slate-400/80 ${
+          isCompact ? 'md:hidden' : ''
+        }`}
+      >
         <LocalizedText text={label} />
-      </span>
-    </NavLink>
+      </p>
+    </>
   );
 
-  const sectionLabel = (label: string) => (
-    <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[.16em] text-slate-400/80">
-      <LocalizedText text={label} />
-    </p>
-  );
+  const workspaceSummary = user?.roleName
+    ? `${localize('Active workspace')} · ${user.roleName}`
+    : localize('Active workspace');
 
   return (
     <>
@@ -95,14 +129,19 @@ export function Sidebar({
       )}
       <aside
         id="main-navigation"
-        className={`fixed inset-y-0 left-0 z-40 flex w-[268px] flex-col overflow-hidden border-r border-white/10 bg-[#0b1322] text-white shadow-2xl transition-[width,transform] duration-300 md:relative md:z-auto md:translate-x-0 md:shadow-none ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'} ${isDesktopOpen ? 'md:w-[268px]' : 'md:w-0 md:border-r-0'}`}
+        data-collapsed={isCompact ? 'true' : 'false'}
+        className={`fixed inset-y-0 left-0 z-40 flex w-[268px] flex-col overflow-hidden border-r border-white/10 bg-[#0b1322] text-white shadow-2xl transition-[width,transform] duration-300 md:relative md:z-auto md:translate-x-0 md:shadow-none ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'} ${isDesktopOpen ? 'md:w-[268px]' : 'md:w-[76px]'}`}
       >
-        <div className="flex h-[76px] shrink-0 items-center justify-between border-b border-white/10 bg-gradient-to-r from-white/[0.03] to-transparent px-5">
+        <div
+          className={`flex h-[76px] shrink-0 items-center justify-between border-b border-white/10 bg-gradient-to-r from-white/[0.03] to-transparent px-5 ${
+            isCompact ? 'md:justify-center md:px-0' : ''
+          }`}
+        >
           <div className="flex min-w-0 items-center gap-3">
             <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-500 text-slate-950 shadow-lg shadow-teal-950/40 ring-1 ring-teal-300/40">
               <AppIcon name="ship" className="h-5 w-5" />
             </div>
-            <div className="min-w-0">
+            <div className={`min-w-0 ${isCompact ? 'md:hidden' : ''}`}>
               <p className="truncate text-sm font-bold tracking-tight text-white">
                 <LocalizedText text="Cost Buildup" />
               </p>
@@ -122,10 +161,12 @@ export function Sidebar({
 
         <nav
           aria-label="Main navigation"
-          className="flex-1 space-y-5 overflow-y-auto px-3 py-5"
+          className={`sidebar-scroll flex-1 space-y-5 overflow-y-auto overflow-x-hidden px-3 py-5 ${
+            isCompact ? 'md:space-y-3 md:px-2 md:py-4' : ''
+          }`}
         >
           <div className="space-y-1">
-            {sectionLabel('Overview')}
+            {sectionLabel('Overview', false)}
             {item('/', 'Dashboard', 'dashboard', true)}
           </div>
 
@@ -179,8 +220,12 @@ export function Sidebar({
           )}
 
           {canSeeAdmin && (
-            <div className="space-y-1 border-t border-white/10 pt-4">
-              {sectionLabel('Administration')}
+            <div
+              className={`space-y-1 border-t border-white/10 pt-4 ${
+                isCompact ? 'md:pt-3' : ''
+              }`}
+            >
+              {sectionLabel('Administration', false)}
               <PermissionGate permission="users:read">
                 {item('/admin/users', 'Users', 'users')}
               </PermissionGate>
@@ -204,19 +249,34 @@ export function Sidebar({
           )}
         </nav>
 
-        <div className="mx-3 mb-3 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-3 text-xs text-slate-400">
-          <div className="mb-1.5 flex items-center justify-between gap-2">
+        <div
+          title={workspaceSummary}
+          className={`mx-3 mb-3 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-3 text-xs text-slate-400 ${
+            isCompact
+              ? 'md:mx-auto md:mb-3 md:flex md:h-10 md:w-10 md:items-center md:justify-center md:p-0'
+              : ''
+          }`}
+        >
+          <div className="mb-1.5 flex items-center justify-between gap-2 md:mb-0">
             <span className="flex items-center gap-2 font-semibold text-slate-200">
               <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-              <LocalizedText text="Active workspace" />
+              <span className={isCompact ? 'md:hidden' : ''}>
+                <LocalizedText text="Active workspace" />
+              </span>
             </span>
             {user?.roleName && (
-              <span className="truncate rounded bg-teal-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-teal-300">
+              <span
+                className={`truncate rounded bg-teal-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-teal-300 ${
+                  isCompact ? 'md:hidden' : ''
+                }`}
+              >
                 {user.roleName}
               </span>
             )}
           </div>
-          <LocalizedText text="End-to-end import tracking & landed cost ledger." />
+          <span className={`block mt-1.5 ${isCompact ? 'md:hidden' : ''}`}>
+            <LocalizedText text="End-to-end import tracking & landed cost ledger." />
+          </span>
         </div>
       </aside>
     </>
