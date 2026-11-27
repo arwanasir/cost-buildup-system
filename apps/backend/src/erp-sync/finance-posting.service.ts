@@ -189,6 +189,103 @@ export class FinancePostingService {
     }
   }
 
+  async postQueuedJournalLog(logId: string) {
+    const [log] = await this.db
+      .select()
+      .from(schema.erpSyncLog)
+      .where(eq(schema.erpSyncLog.id, logId));
+    if (!log) throw new Error('Sync log not found');
+
+    const payload = (log.payload ?? {}) as Record<string, any>;
+    if (payload.source_id && (!payload.source_type || payload.source_type === 'grn')) {
+      return this.postGrnJournal(payload.source_id, log.id);
+    }
+
+    try {
+      let journalId = log.entityId;
+      let sourceId = payload.sourceId || payload.source_id || log.entityId;
+      let lines: any[] = Array.isArray(payload.lines) ? payload.lines : [];
+      let journalRecordId: string | null = null;
+
+      if (payload.journal_type === 'DUTY_PAYMENT') {
+        const amount = new Decimal(String(payload.amount || 0)).toFixed(4);
+        const currency = String(payload.currency || 'ETB');
+        lines = [
+          {
+            account_code: '5100-DUTY',
+            account_name: payload.debitAccount || 'Customs Duty Expense',
+            debit: amount,
+            credit: '0.0000',
+            currency,
+          },
+          {
+            account_code: '1010-BANK',
+            account_name: payload.creditAccount || 'Bank Account',
+            debit: '0.0000',
+            credit: amount,
+            currency,
+          },
+        ];
+      } else {
+        const [journal] = await this.db
+          .select()
+          .from(schema.journalEntries)
+          .where(eq(schema.journalEntries.id, log.entityId));
+        if (!journal) {
+          throw new Error(`Journal entry ${log.entityId} not found`);
+        }
+        journalRecordId = journal.id;
+        journalId = journal.id;
+        sourceId = journal.sourceId || journal.id;
+        lines = Array.isArray(journal.lines) ? journal.lines : lines;
+      }
+
+      const responseJson = await this.financeClient.postJournalEntry(
+        journalId,
+        sourceId,
+        lines,
+      );
+
+      await this.db
+        .update(schema.erpSyncLog)
+        .set({
+          status: 'success',
+          response: responseJson,
+          attempts: log.attempts + 1,
+          sentAt: new Date().toISOString(),
+          lastError: null,
+        })
+        .where(eq(schema.erpSyncLog.id, log.id));
+
+      if (journalRecordId) {
+        await this.db
+          .update(schema.journalEntries)
+          .set({ posted: true })
+          .where(eq(schema.journalEntries.id, journalRecordId));
+      }
+
+      return { status: 'success', response: responseJson };
+    } catch (error: any) {
+      const nextAttempts = log.attempts + 1;
+      const exhausted = nextAttempts >= 3;
+      this.logger.error(
+        `Failed to sync queued journal log ${log.id} to ERP: ${error.message}`,
+      );
+
+      await this.db
+        .update(schema.erpSyncLog)
+        .set({
+          status: exhausted ? 'failed' : 'pending',
+          attempts: nextAttempts,
+          lastError: error.message,
+          sentAt: new Date().toISOString(),
+        })
+        .where(eq(schema.erpSyncLog.id, log.id));
+
+      throw error;
+    }
+  }
+
   async getPendingGrnAdjustment(grnId: string) {
     const [grn] = await this.db
       .select()
