@@ -272,12 +272,25 @@ export class AllocationService {
         allocationMethod: schema.costAllocations.allocationMethod,
         allocatedEtb: schema.costAllocations.allocatedEtb,
         isResidualHolder: schema.costAllocations.isResidualHolder,
+        itemName: schema.items.name,
+        itemCode: schema.items.itemCode,
+        costCategoryName: schema.costCategories.name,
+        costSubcategory: schema.importCostEntries.costSubcategory,
         itemDetail: schema.shipmentItems,
       })
       .from(schema.costAllocations)
       .innerJoin(
         schema.shipmentItems,
         eq(schema.costAllocations.shipmentItemId, schema.shipmentItems.id),
+      )
+      .leftJoin(schema.items, eq(schema.shipmentItems.itemId, schema.items.id))
+      .leftJoin(
+        schema.importCostEntries,
+        eq(schema.costAllocations.costEntryId, schema.importCostEntries.id),
+      )
+      .leftJoin(
+        schema.costCategories,
+        eq(schema.importCostEntries.costCategoryId, schema.costCategories.id),
       )
       .where(and(...conditions));
 

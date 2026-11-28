@@ -47,6 +47,8 @@ export interface CostSummary {
   itemPreviews: {
     shipmentItemId: string;
     itemId: string;
+    itemName?: string | null;
+    itemCode?: string | null;
     ciValueEtb: string;
     allocatedDraftCostsEtb: string;
     totalItemLandedCostEtb: string;

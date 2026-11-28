@@ -332,7 +332,16 @@ export function GoodsReceiptDetailPage() {
                 {items.map((item: any) => (
                   <tr key={item.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 text-sm font-medium text-gray-900">
-                      {item.shipmentItemId.slice(0, 8)}
+                      <div>
+                        {item.itemName ||
+                          item.item?.name ||
+                          item.shipmentItemId.slice(0, 8)}
+                      </div>
+                      {item.itemCode && (
+                        <div className="text-[11px] font-normal text-gray-500">
+                          {item.itemCode}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-sm text-right text-gray-600">
                       {parseFloat(item.receivedQuantity).toLocaleString()}

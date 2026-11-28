@@ -121,10 +121,15 @@ export function StackedBarChart({ data }: { data: LandedCostResult[] }) {
             <div key={item.id} className="group">
               <div className="flex justify-between text-xs mb-1">
                 <span
-                  className="font-semibold text-gray-700 truncate w-48"
-                  title={item.itemId}
+                  className="font-semibold text-gray-700 truncate w-56"
+                  title={
+                    item.itemCode && item.itemName
+                      ? `${item.itemName} (${item.itemCode})`
+                      : item.itemName || item.itemId
+                  }
                 >
-                  {item.itemId}
+                  {item.itemName || item.itemId}
+                  {item.itemCode ? ` (${item.itemCode})` : ''}
                 </span>
                 <span className="font-bold text-gray-900">
                   <LocalizedText text={'\n                  ETB'} />

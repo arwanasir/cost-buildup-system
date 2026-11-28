@@ -51,8 +51,13 @@ export function ItemDrilldownDrawer({
           {/* Header Info */}
           <div className="bg-white p-4 rounded-md shadow-sm border border-gray-200">
             <h3 className="text-lg font-bold text-gray-800 mb-2">
-              <LocalizedText text={'\n              Item: '} />
-              {item.itemId}
+              <LocalizedText text={'Item: '} />
+              {item.itemName || lineageData?.poLine?.itemName || item.itemId}
+              {(item.itemCode || lineageData?.poLine?.itemCode) && (
+                <span className="ml-2 text-xs font-medium text-gray-500">
+                  ({item.itemCode || lineageData?.poLine?.itemCode})
+                </span>
+              )}
             </h3>
             <div className="flex justify-between text-sm">
               <span className="text-gray-600">
@@ -115,13 +120,10 @@ export function ItemDrilldownDrawer({
                       />
                     </h4>
                     <p className="text-xs text-gray-500">
-                      <LocalizedText
-                        text={'\n                      PO Ref: '}
-                      />
-                      {lineageData.poLine?.id.slice(0, 8)}
-                      <LocalizedText
-                        text={'... | Ordered\n                      Qty: '}
-                      />
+                      <LocalizedText text={'PO Ref: '} />
+                      {lineageData.poLine?.poNumber ||
+                        `${lineageData.poLine?.id.slice(0, 8)}...`}
+                      <LocalizedText text={' | Ordered Qty: '} />
                       {lineageData.poLine?.quantity}
                     </p>
                   </div>
@@ -279,11 +281,19 @@ export function ItemDrilldownDrawer({
                     {itemAllocations.map((alloc) => (
                       <tr key={alloc.id} className="hover:bg-gray-50">
                         <td className="px-3 py-2 text-sm text-gray-800 font-medium">
-                          {/* Note: since we query just costAllocations, we don't have the category name nested natively unless populated by backend. We show ID slice if missing. */}
-                          <LocalizedText
-                            text={'\n                          Cost Entry ['}
-                          />
-                          {alloc.costEntryId.slice(0, 6)}]
+                          {alloc.costCategoryName ? (
+                            <span>
+                              {alloc.costCategoryName}
+                              {alloc.costSubcategory
+                                ? ` (${alloc.costSubcategory})`
+                                : ''}
+                            </span>
+                          ) : (
+                            <>
+                              <LocalizedText text={'Cost Entry ['} />
+                              {alloc.costEntryId.slice(0, 6)}]
+                            </>
+                          )}
                           {alloc.isResidualHolder && (
                             <Badge
                               variant="warning"

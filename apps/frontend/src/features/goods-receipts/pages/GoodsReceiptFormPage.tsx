@@ -266,10 +266,17 @@ export function GoodsReceiptFormPage() {
                     <div className="flex-1 space-y-3">
                       <div className="flex items-center gap-2">
                         <h4 className="font-bold text-gray-800">
-                          <LocalizedText
-                            text={'\n                          Item: '}
-                          />
-                          {item.itemId || item.id.slice(0, 8)}
+                          <LocalizedText text={'Item: '} />
+                          {item.item?.name ||
+                            item.itemName ||
+                            item.poLine?.item?.name ||
+                            item.itemId ||
+                            item.id.slice(0, 8)}
+                          {(item.item?.itemCode || item.itemCode) && (
+                            <span className="ml-2 text-xs font-normal text-gray-500">
+                              ({item.item?.itemCode || item.itemCode})
+                            </span>
+                          )}
                         </h4>
                         {isDiscrepant ? (
                           <Badge

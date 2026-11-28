@@ -5,6 +5,9 @@ export interface LandedCostResult {
   id: string;
   shipmentId: string;
   itemId: string;
+  itemName?: string | null;
+  itemCode?: string | null;
+  hsCode?: string | null;
   poLineId: string;
   shipmentItemId: string;
   quantityReceived: string;

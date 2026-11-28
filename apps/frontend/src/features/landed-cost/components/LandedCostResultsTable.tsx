@@ -18,7 +18,7 @@ export function LandedCostResultsTable({ data }: { data: LandedCostResult[] }) {
         <thead>
           <tr className="bg-gray-50 border-b">
             <th className="px-3 py-3 text-left text-xs font-semibold text-gray-600 uppercase">
-              <LocalizedText text={'\n              Item ID\n            '} />
+              <LocalizedText text={'Item'} />
             </th>
             <th className="px-3 py-3 text-right text-xs font-semibold text-gray-600 uppercase">
               <LocalizedText text={'\n              Qty Recv\n            '} />
@@ -85,7 +85,14 @@ export function LandedCostResultsTable({ data }: { data: LandedCostResult[] }) {
           {data.map((item) => (
             <tr key={item.id} className="hover:bg-gray-50">
               <td className="px-3 py-2 text-sm font-semibold text-gray-800">
-                {item.itemId}
+                <div>{item.itemName || item.itemId}</div>
+                {(item.itemCode || item.hsCode) && (
+                  <div className="mt-0.5 text-[11px] font-normal text-gray-500">
+                    {[item.itemCode, item.hsCode ? `HS ${item.hsCode}` : null]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </div>
+                )}
               </td>
               <td className="px-3 py-2 text-sm text-right text-gray-600">
                 {parseFloat(item.quantityReceived).toLocaleString()}

@@ -1,7 +1,7 @@
 import { Injectable, Inject, NotFoundException } from '@nestjs/common';
 import { DRIZZLE } from '@/db/db.token';
 import * as schema from '@/db/schema';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import Decimal from 'decimal.js';
 
 @Injectable()
@@ -94,6 +94,21 @@ export class CostSummaryService {
         totalAdditionalChargesEtb,
       );
 
+      const itemMetaMap = new Map<string, any>();
+      if (tx.query?.items?.findMany && items.length > 0) {
+        const uniqueItemIds = Array.from(
+          new Set(items.map((item: any) => item.itemId).filter(Boolean)),
+        ) as string[];
+        if (uniqueItemIds.length > 0) {
+          const itemRecords = await tx.query.items.findMany({
+            where: inArray(schema.items.id, uniqueItemIds),
+          });
+          for (const rec of itemRecords) {
+            itemMetaMap.set(rec.id, rec);
+          }
+        }
+      }
+
       // 6. Draft Per-Unit Landed Cost Preview (Allocation by Value)
       const itemPreviews = items.map((item: any) => {
         const itemValue = new Decimal(item.ciValueEtb);
@@ -111,9 +126,12 @@ export class CostSummaryService {
           ? new Decimal(0)
           : totalItemLandedCost.dividedBy(qty);
 
+        const itemMeta = itemMetaMap.get(item.itemId);
         return {
           shipmentItemId: item.id,
           itemId: item.itemId,
+          itemName: itemMeta?.name ?? null,
+          itemCode: itemMeta?.itemCode ?? null,
           ciValueEtb: itemValue.toFixed(4),
           allocatedDraftCostsEtb: allocatedCosts.toFixed(4),
           totalItemLandedCostEtb: totalItemLandedCost.toFixed(4),

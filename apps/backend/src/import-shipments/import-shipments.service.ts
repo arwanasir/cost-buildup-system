@@ -272,7 +272,11 @@ export class ImportShipmentsService {
   async findOne(id: string) {
     const shipment = await this.db.query.importShipments.findFirst({
       where: eq(schema.importShipments.id, id),
-      with: { items: true, costEntries: true, commercialInvoices: true },
+      with: {
+        items: { with: { item: true, poLine: true } },
+        costEntries: true,
+        commercialInvoices: true,
+      },
     });
 
     if (!shipment) {

@@ -169,7 +169,7 @@ export function CostSummaryBar({ summary }: { summary: CostSummary }) {
               <thead>
                 <tr>
                   <th className="px-3 py-2 text-left text-xs">
-                    <LocalizedText text={'Item ID'} />
+                    <LocalizedText text={'Item'} />
                   </th>
                   <th className="px-3 py-2 text-right text-xs">
                     <LocalizedText
@@ -198,7 +198,12 @@ export function CostSummaryBar({ summary }: { summary: CostSummary }) {
                 {summary.itemPreviews.map((item, idx) => (
                   <tr key={idx}>
                     <td className="px-3 py-2 text-sm font-medium">
-                      {item.itemId}
+                      <div>{item.itemName || item.itemId}</div>
+                      {item.itemCode && (
+                        <div className="text-[11px] font-normal text-gray-500">
+                          {item.itemCode}
+                        </div>
+                      )}
                     </td>
                     <td className="px-3 py-2 text-sm text-right text-gray-500">
                       {formatAmount4(item.ciValueEtb)}

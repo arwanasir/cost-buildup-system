@@ -20,17 +20,24 @@ export function AllocationDrawer({
 
   if (!isOpen) return null;
 
-  // Group allocations by Item
+  // Group allocations by Shipment Item while displaying human-readable item names
   const groupedByItem = (allocations || []).reduce((acc: any, alloc: any) => {
-    const itemId = alloc.itemDetail?.itemId || 'Unknown Item';
-    if (!acc[itemId])
-      acc[itemId] = {
+    const groupKey =
+      alloc.shipmentItemId || alloc.itemDetail?.itemId || 'Unknown Item';
+    if (!acc[groupKey])
+      acc[groupKey] = {
+        itemName:
+          alloc.itemName ||
+          alloc.itemDetail?.item?.name ||
+          alloc.itemDetail?.itemId ||
+          'Unknown Item',
+        itemCode: alloc.itemCode || alloc.itemDetail?.item?.itemCode || null,
         itemDetail: alloc.itemDetail,
         allocations: [],
         totalAllocated: 0,
       };
-    acc[itemId].allocations.push(alloc);
-    acc[itemId].totalAllocated += parseFloat(alloc.allocatedEtb || 0);
+    acc[groupKey].allocations.push(alloc);
+    acc[groupKey].totalAllocated += parseFloat(alloc.allocatedEtb || 0);
     return acc;
   }, {});
 
@@ -69,46 +76,47 @@ export function AllocationDrawer({
           ) : (
             <div className="space-y-6">
               {Object.entries(groupedByItem).map(
-                ([itemId, group]: [string, any]) => (
+                ([groupKey, group]: [string, any]) => (
                   <div
-                    key={itemId}
+                    key={groupKey}
                     className="bg-white border rounded-md shadow-sm overflow-hidden"
                   >
                     <div className="p-3 bg-gray-100 border-b flex justify-between items-center">
                       <div>
-                        <h4 className="font-bold text-gray-800">{itemId}</h4>
+                        <h4 className="font-bold text-gray-800">
+                          {group.itemName}
+                          {group.itemCode && (
+                            <span className="ml-2 text-xs font-normal text-gray-500">
+                              ({group.itemCode})
+                            </span>
+                          )}
+                        </h4>
                         <div className="text-xs text-gray-500 mt-1 flex space-x-3">
                           <span>
-                            <LocalizedText
-                              text={'\n                            CI:'}
-                            />
-                            <LocalizedText text={' '} />
-                            {formatAmount4(group.itemDetail.ciValueEtb)}
-                            <LocalizedText text={' '} />
-                            <LocalizedText
-                              text={
-                                '\n                            ETB\n                          '
-                              }
-                            />
+                            <LocalizedText text={'CI:'} />{' '}
+                            {formatAmount4(group.itemDetail?.ciValueEtb)}{' '}
+                            <LocalizedText text={'ETB'} />
                           </span>
-                          {group.itemDetail.weightKg && (
+                          {group.itemDetail?.weightKg && (
                             <span>
                               <LocalizedText text={'Wt: '} />
                               {group.itemDetail.weightKg}{' '}
                               <LocalizedText text={' kg'} />
                             </span>
                           )}
-                          {group.itemDetail.volumeCbm && (
+                          {group.itemDetail?.volumeCbm && (
                             <span>
                               <LocalizedText text={'Vol: '} />
                               {group.itemDetail.volumeCbm}{' '}
                               <LocalizedText text={' cbm'} />
                             </span>
                           )}
-                          {group.itemDetail.quantity && (
+                          {(group.itemDetail?.shippedQuantity ||
+                            group.itemDetail?.quantity) && (
                             <span>
                               <LocalizedText text={'Qty: '} />
-                              {group.itemDetail.quantity}
+                              {group.itemDetail.shippedQuantity ??
+                                group.itemDetail.quantity}
                             </span>
                           )}
                         </div>
@@ -166,6 +174,7 @@ export function AllocationDrawer({
                             (e) => e.id === alloc.costEntryId,
                           );
                           const categoryName =
+                            alloc.costCategoryName ||
                             entry?.costCategory?.name ||
                             categories?.find(
                               (category) =>

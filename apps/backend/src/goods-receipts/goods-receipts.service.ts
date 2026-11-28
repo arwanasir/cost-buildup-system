@@ -442,8 +442,28 @@ export class GoodsReceiptsService {
       .where(eq(schema.goodsReceipts.id, id));
     if (!grn) throw new NotFoundException('GRN not found');
     const items = await this.db
-      .select()
+      .select({
+        id: schema.goodsReceiptItems.id,
+        grnId: schema.goodsReceiptItems.grnId,
+        shipmentItemId: schema.goodsReceiptItems.shipmentItemId,
+        itemId: schema.shipmentItems.itemId,
+        itemName: schema.items.name,
+        itemCode: schema.items.itemCode,
+        receivedQuantity: schema.goodsReceiptItems.receivedQuantity,
+        acceptedQuantity: schema.goodsReceiptItems.acceptedQuantity,
+        rejectedQuantity: schema.goodsReceiptItems.rejectedQuantity,
+        inspectionResult: schema.goodsReceiptItems.inspectionResult,
+        rejectionReason: schema.goodsReceiptItems.rejectionReason,
+        quarantineFlag: schema.goodsReceiptItems.quarantineFlag,
+        perUnitLandedCostEtb: schema.goodsReceiptItems.perUnitLandedCostEtb,
+        lineValueEtb: schema.goodsReceiptItems.lineValueEtb,
+      })
       .from(schema.goodsReceiptItems)
+      .leftJoin(
+        schema.shipmentItems,
+        eq(schema.goodsReceiptItems.shipmentItemId, schema.shipmentItems.id),
+      )
+      .leftJoin(schema.items, eq(schema.shipmentItems.itemId, schema.items.id))
       .where(eq(schema.goodsReceiptItems.grnId, id));
     return { grn, items };
   }
