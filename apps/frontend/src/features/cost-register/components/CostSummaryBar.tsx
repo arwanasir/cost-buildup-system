@@ -169,22 +169,27 @@ export function CostSummaryBar({ summary }: { summary: CostSummary }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y bg-white">
-                  {(summary.chargesByCategory || []).map((cat, idx) => (
-                    <tr key={cat.categoryId || cat.categoryName || idx}>
-                      <td className="px-3 py-2 text-sm font-medium text-slate-800">
-                        {cat.categoryName || cat.category || 'Uncategorized'}
-                      </td>
-                      <td className="px-3 py-2 text-right text-sm text-slate-500 tabular-nums">
-                        {safeAmount4(cat.estimatedAmountEtb)}
-                      </td>
-                      <td className="px-3 py-2 text-right text-sm font-medium text-slate-700 tabular-nums">
-                        {safeAmount4(cat.actualAmountEtb)}
-                      </td>
-                      <td className="px-3 py-2 text-right text-sm font-bold text-slate-900 tabular-nums">
-                        {safeAmount4(cat.totalAmountEtb ?? cat.amountEtb)}
-                      </td>
-                    </tr>
-                  ))}
+                  {(summary.chargesByCategory || []).map((cat, idx) => {
+                    const hasBreakdown =
+                      cat.estimatedAmountEtb !== undefined ||
+                      cat.actualAmountEtb !== undefined;
+                    return (
+                      <tr key={cat.categoryId || cat.categoryName || idx}>
+                        <td className="px-3 py-2 text-sm font-medium text-slate-800">
+                          {cat.categoryName || cat.category || 'Uncategorized'}
+                        </td>
+                        <td className="px-3 py-2 text-right text-sm text-slate-500 tabular-nums">
+                          {hasBreakdown ? safeAmount4(cat.estimatedAmountEtb) : '—'}
+                        </td>
+                        <td className="px-3 py-2 text-right text-sm font-medium text-slate-700 tabular-nums">
+                          {hasBreakdown ? safeAmount4(cat.actualAmountEtb) : '—'}
+                        </td>
+                        <td className="px-3 py-2 text-right text-sm font-bold text-slate-900 tabular-nums">
+                          {safeAmount4(cat.totalAmountEtb ?? cat.amountEtb)}
+                        </td>
+                      </tr>
+                    );
+                  })}
                   {(!summary.chargesByCategory ||
                     summary.chargesByCategory.length === 0) && (
                     <tr>

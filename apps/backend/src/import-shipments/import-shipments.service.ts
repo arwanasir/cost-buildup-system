@@ -413,7 +413,8 @@ export class ImportShipmentsService {
           providerName: dto.provider,
           invoiceNumber: dto.invoiceNumber,
           invoiceDate: dto.date,
-          amountForeign: dto.amount.toString(),
+          amountForeign:
+            dto.currency.toUpperCase() === 'ETB' ? null : dto.amount.toString(),
           currency: dto.currency,
           fxRate: dto.fxRate.toString(),
           amountEtb,
@@ -469,7 +470,8 @@ export class ImportShipmentsService {
           providerName: dto.provider,
           invoiceNumber: dto.invoiceNumber,
           invoiceDate: dto.date,
-          amountForeign: dto.amount.toString(),
+          amountForeign:
+            dto.currency.toUpperCase() === 'ETB' ? null : dto.amount.toString(),
           currency: dto.currency,
           fxRate: dto.fxRate.toString(),
           amountEtb,
@@ -495,9 +497,36 @@ export class ImportShipmentsService {
       conditions.push(eq(schema.importCostEntries.isEstimated, isEstimated));
     }
 
-    return this.db.query.importCostEntries.findMany({
+    const entries = await this.db.query.importCostEntries.findMany({
       where: and(...conditions),
       with: { costCategory: true },
     });
+
+    if (entries.length > 0 && this.db.query?.shipmentItems?.findMany) {
+      const shipmentItemIds = Array.from(
+        new Set(entries.map((e: any) => e.shipmentItemId).filter(Boolean)),
+      ) as string[];
+      if (shipmentItemIds.length > 0) {
+        const shipmentItems = await this.db.query.shipmentItems.findMany({
+          where: inArray(schema.shipmentItems.id, shipmentItemIds),
+          with: { item: true },
+        });
+        const itemMap = new Map<string, any>(
+          shipmentItems.map((si: any) => [si.id, si.item]),
+        );
+        return entries.map((entry: any) => {
+          const item = entry.shipmentItemId
+            ? itemMap.get(entry.shipmentItemId)
+            : undefined;
+          return {
+            ...entry,
+            itemName: item?.name ?? null,
+            itemCode: item?.itemCode ?? null,
+          };
+        });
+      }
+    }
+
+    return entries;
   }
 }

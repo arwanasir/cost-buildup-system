@@ -65,11 +65,20 @@ export class CostEntriesService {
         tx,
       );
 
-      // 4. Compute Amount ETB
+      // 4. Compute Amount ETB & foreign amount (ETB entries are local currency)
+      const isEtb = dto.currency.toUpperCase() === 'ETB';
       let amountEtb: string;
-      if (dto.currency.toUpperCase() === 'ETB' && dto.amountEtb !== undefined) {
-        amountEtb = new Decimal(dto.amountEtb).toString();
+      let storedAmountForeign: string | null = null;
+      let storedFxRate = dto.fxRate.toString();
+
+      if (isEtb) {
+        const etbSource =
+          dto.amountEtb !== undefined ? dto.amountEtb : dto.amountForeign;
+        amountEtb = new Decimal(etbSource).toString();
+        storedAmountForeign = null;
+        storedFxRate = '1.000000';
       } else {
+        storedAmountForeign = new Decimal(dto.amountForeign).toString();
         amountEtb = new Decimal(dto.amountForeign).times(dto.fxRate).toString();
       }
 
@@ -94,9 +103,9 @@ export class CostEntriesService {
           providerName: dto.providerName,
           invoiceNumber: dto.invoiceNumber,
           invoiceDate: dto.invoiceDate,
-          amountForeign: dto.amountForeign.toString(),
+          amountForeign: storedAmountForeign,
           currency: dto.currency.toUpperCase(),
-          fxRate: dto.fxRate.toString(),
+          fxRate: storedFxRate,
           amountEtb,
           allocationMethod:
             dto.allocationMethod || category.defaultAllocationMethod,
@@ -158,14 +167,13 @@ export class CostEntriesService {
         const currentFx = new Decimal(entry.fxRate);
 
         if (entry.currency.toUpperCase() === 'ETB') {
-          // If ETB, Foreign and ETB are the same
+          // If ETB, local amount lives in amountEtb; keep amountForeign null
           if (dto.amountEtb !== undefined) {
             newAmountEtb = new Decimal(dto.amountEtb).toString();
-            newAmountForeign = newAmountEtb;
           } else if (dto.amountForeign !== undefined) {
-            newAmountForeign = new Decimal(dto.amountForeign).toString();
-            newAmountEtb = newAmountForeign;
+            newAmountEtb = new Decimal(dto.amountForeign).toString();
           }
+          newAmountForeign = null;
         } else {
           // If not ETB, derive ETB from foreign via immutable FX rate
           if (dto.amountForeign !== undefined) {
@@ -244,16 +252,15 @@ export class CostEntriesService {
       // 4. Calculate new amounts using the natively locked immutable FX rate
       const currentFx = new Decimal(entry.fxRate);
       let newAmountEtb: string;
-      let newAmountForeign: string;
+      let newAmountForeign: string | null;
 
       if (entry.currency.toUpperCase() === 'ETB') {
         if (dto.amountEtb !== undefined) {
           newAmountEtb = new Decimal(dto.amountEtb).toString();
-          newAmountForeign = newAmountEtb;
         } else {
-          newAmountForeign = new Decimal(dto.amountForeign).toString();
-          newAmountEtb = newAmountForeign;
+          newAmountEtb = new Decimal(dto.amountForeign).toString();
         }
+        newAmountForeign = null;
       } else {
         newAmountForeign = new Decimal(dto.amountForeign).toString();
         newAmountEtb = new Decimal(dto.amountForeign)
@@ -308,9 +315,10 @@ export class CostEntriesService {
       }
 
       // 4. Calculate negative mirrored amounts
-      const negativeAmountForeign = new Decimal(entry.amountForeign)
-        .negated()
-        .toString();
+      const negativeAmountForeign =
+        entry.amountForeign != null
+          ? new Decimal(entry.amountForeign).negated().toString()
+          : null;
       const negativeAmountEtb = new Decimal(entry.amountEtb)
         .negated()
         .toString();

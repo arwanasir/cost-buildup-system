@@ -55,30 +55,26 @@ export function CostBuildupPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={localize('Costing & Valuation')}
-        title={localize('Cost Buildup & Register')}
-        description={localize(
-          'Record all import charges per shipment, allocate shared costs across items, and preview landed unit costs.',
+        title="Cost Buildup & Register"
+        description="Record all import charges per shipment, allocate shared costs across items, and preview landed unit costs."
+      >
+        {selectedShipment && (
+          <>
+            <Link to={`/shipments/${encodeURIComponent(selectedShipment.id)}`}>
+              <Button type="button" variant="outline">
+                <LocalizedText text={'Shipment Details'} />
+              </Button>
+            </Link>
+            <Link
+              to={`/landed-cost?shipmentId=${encodeURIComponent(selectedShipment.id)}`}
+            >
+              <Button type="button" variant="primary">
+                <LocalizedText text={'Go to Landed Cost →'} />
+              </Button>
+            </Link>
+          </>
         )}
-        actions={
-          selectedShipment ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Link to={`/shipments/${encodeURIComponent(selectedShipment.id)}`}>
-                <Button type="button" variant="outline">
-                  <LocalizedText text={'Shipment Details'} />
-                </Button>
-              </Link>
-              <Link
-                to={`/landed-cost?shipmentId=${encodeURIComponent(selectedShipment.id)}`}
-              >
-                <Button type="button" variant="primary">
-                  <LocalizedText text={'Go to Landed Cost →'} />
-                </Button>
-              </Link>
-            </div>
-          ) : undefined
-        }
-      />
+      </PageHeader>
 
       {/* Shipment Switcher & Active Context Strip */}
       <Card className="border border-slate-200/90 bg-white p-4 shadow-sm">

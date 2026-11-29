@@ -209,7 +209,9 @@ export function AddCostEntryForm({
             error={form.formState.errors.currency?.message}
           />
           <Input
-            label={localize('Foreign Amount *')}
+            label={localize(
+              currency === 'ETB' ? 'Amount (ETB) *' : 'Foreign Amount *',
+            )}
             type="number"
             step="0.01"
             {...form.register('amountForeign', { valueAsNumber: true })}
@@ -224,6 +226,11 @@ export function AddCostEntryForm({
               error={form.formState.errors.fxRate?.message}
               disabled={currency === 'ETB'}
             />
+            {currency === 'ETB' && (
+              <p className="mt-1 text-xs text-slate-500">
+                <LocalizedText text={'Local currency (1:1 ETB)'} />
+              </p>
+            )}
             {showFxWarning && (
               <p className="mt-1 text-xs text-rose-600">
                 <LocalizedText

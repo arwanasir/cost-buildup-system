@@ -8,20 +8,37 @@ export interface CostEntry {
   shipmentId: string;
   costCategoryId: string;
   costSubcategory: string | null;
-  providerName: string;
-  invoiceNumber: string;
-  invoiceDate: string;
+  providerName: string | null;
+  invoiceNumber: string | null;
+  invoiceDate: string | null;
   amountForeign: string | null;
   currency: string;
   fxRate: string;
   amountEtb: string;
   isEstimated: boolean;
-  status: 'draft' | 'actual' | 'reversed';
-  source: 'manual' | 'system';
+  isItemSpecific?: boolean;
+  shipmentItemId?: string | null;
+  itemName?: string | null;
+  itemCode?: string | null;
+  status?: 'draft' | 'actual' | 'reversed';
+  source:
+    | 'manual'
+    | 'system'
+    | 'customs'
+    | 'lc_bank_charge'
+    | 'po_estimate'
+    | 'commercial_invoice'
+    | string;
   allocationMethod: string;
-  attachment: string | null;
+  attachment?: string | null;
+  attachmentKey?: string | null;
+  reversedByEntryId?: string | null;
+  reversesEntryId?: string | null;
+  reversalReason?: string | null;
+  hasFxWarning?: boolean;
+  fxWarningMessage?: string | null;
   createdAt: string;
-  updatedAt: string;
+  updatedAt?: string;
   // Related
   costCategory?: any;
 }
@@ -227,13 +244,13 @@ export const useDeleteCostEntry = () => {
   });
 };
 
-export const useCostEntryAttachment = (id: string) => {
+export const useCostEntryAttachment = (id: string, hasAttachment = true) => {
   return useQuery({
     queryKey: ['cost-entry-attachment', id],
     queryFn: () =>
       api
         .get<{ url: string }>(`/cost-entries/${id}/attachment`)
         .then((res) => res.data),
-    enabled: !!id,
+    enabled: !!id && hasAttachment,
   });
 };
