@@ -186,4 +186,39 @@ describe('SupplierFormModal', () => {
     const bankingHeading = screen.getByText(/Manage Banking Instructions/i);
     expect(bankingHeading.closest('div.hidden')).not.toBeNull();
   });
+
+  it('clears the duplicate TIN server error immediately when the user edits the TIN', async () => {
+    server.use(
+      http.post(`${API_URL}/suppliers`, () => {
+        return HttpResponse.json(
+          { message: 'Supplier with this TIN already exists' },
+          { status: 409 },
+        );
+      }),
+    );
+
+    renderWithProviders(
+      <SupplierFormModal isOpen={true} onClose={vi.fn()} supplier={null} />,
+    );
+
+    const nameInput = screen.getByLabelText(/Supplier Name \*/i);
+    const tinInput = screen.getByLabelText(/^TIN$/i);
+
+    fireEvent.change(nameInput, { target: { value: 'New Vendor' } });
+    fireEvent.change(tinInput, { target: { value: 'TEST-TIN-001' } });
+    fireEvent.click(screen.getByRole('button', { name: /Create Supplier/i }));
+
+    expect(
+      await screen.findByText(/Supplier with this TIN already exists/i),
+    ).toBeInTheDocument();
+
+    // Typing a new TIN must clear the server error banner immediately
+    fireEvent.change(tinInput, { target: { value: 'TEST-TIN-002' } });
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText(/Supplier with this TIN already exists/i),
+      ).not.toBeInTheDocument();
+    });
+  });
 });

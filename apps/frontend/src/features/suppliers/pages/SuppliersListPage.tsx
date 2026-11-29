@@ -246,11 +246,17 @@ export function SuppliersListPage({
         </div>
       )}
 
-      <SupplierFormModal
-        isOpen={isFormOpen}
-        onClose={() => setIsFormOpen(false)}
-        supplier={editingSupplier}
-      />
+      {isFormOpen && (
+        <SupplierFormModal
+          key={editingSupplier?.id || 'new'}
+          isOpen={isFormOpen}
+          onClose={() => {
+            setIsFormOpen(false);
+            setEditingSupplier(null);
+          }}
+          supplier={editingSupplier}
+        />
+      )}
 
       {deactivateSupplier && (
         <ConfirmDialog

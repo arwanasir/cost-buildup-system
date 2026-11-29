@@ -14,6 +14,11 @@ export function SupplierDetailPage() {
   const [activeTab, setActiveTab] = useState('profile');
   const [poPage, setPoPage] = useState(1);
 
+  React.useEffect(() => {
+    setActiveTab('profile');
+    setPoPage(1);
+  }, [id]);
+
   const {
     data: supplier,
     isLoading: isSupplierLoading,

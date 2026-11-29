@@ -1,6 +1,6 @@
 import { useUiText } from '@/lib/ui-text';
 import { LocalizedText } from '@/components/ui/LocalizedText';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useForm, useFieldArray, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
@@ -68,7 +68,23 @@ export function SupplierFormModal({ isOpen, onClose, supplier }: Props) {
   const [activeTab, setActiveTab] = useState<'details' | 'banking'>('details');
   const [submitError, setSubmitError] = useState<unknown>(null);
   const loadedAccountIdsRef = useRef<string[]>([]);
+  const createdSupplierIdRef = useRef<string | null>(null);
   const isDirtyRef = useRef(false);
+
+  const clearSubmissionErrors = useCallback(() => {
+    setSubmitError(null);
+    createMutation.reset();
+    updateMutation.reset();
+    addBankMutation.reset();
+    updateBankMutation.reset();
+    removeBankMutation.reset();
+  }, [
+    createMutation,
+    updateMutation,
+    addBankMutation,
+    updateBankMutation,
+    removeBankMutation,
+  ]);
 
   const {
     register,
@@ -93,7 +109,8 @@ export function SupplierFormModal({ isOpen, onClose, supplier }: Props) {
 
   const handleClose = () => {
     setActiveTab('details');
-    setSubmitError(null);
+    createdSupplierIdRef.current = null;
+    clearSubmissionErrors();
     onClose();
   };
 
@@ -101,12 +118,14 @@ export function SupplierFormModal({ isOpen, onClose, supplier }: Props) {
   useEffect(() => {
     if (!isOpen) {
       setActiveTab('details');
-      setSubmitError(null);
+      createdSupplierIdRef.current = null;
+      clearSubmissionErrors();
       return;
     }
 
     setActiveTab('details');
-    setSubmitError(null);
+    createdSupplierIdRef.current = supplier?.id || null;
+    clearSubmissionErrors();
 
     if (!supplier) {
       loadedAccountIdsRef.current = [];
@@ -223,7 +242,7 @@ export function SupplierFormModal({ isOpen, onClose, supplier }: Props) {
     };
 
     try {
-      let supplierId = supplier?.id;
+      let supplierId = supplier?.id || createdSupplierIdRef.current || undefined;
 
       // 1. Save Core Details
       if (supplierId) {
@@ -231,6 +250,7 @@ export function SupplierFormModal({ isOpen, onClose, supplier }: Props) {
       } else {
         const res = await createMutation.mutateAsync(coreData);
         supplierId = res.data.id;
+        createdSupplierIdRef.current = supplierId || null;
       }
 
       // 2. Sync Bank Accounts
@@ -322,7 +342,11 @@ export function SupplierFormModal({ isOpen, onClose, supplier }: Props) {
         </nav>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4">
+      <form
+        onSubmit={handleSubmit(onSubmit, onInvalid)}
+        onChange={clearSubmissionErrors}
+        className="space-y-4"
+      >
         <FormError
           error={
             submitError ||
