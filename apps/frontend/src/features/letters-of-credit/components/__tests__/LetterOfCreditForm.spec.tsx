@@ -118,7 +118,7 @@ describe('LetterOfCreditForm', () => {
   };
 
   const selectSupplier = () => {
-    const supplierInput = screen.getByLabelText(/Supplier/i);
+    const supplierInput = screen.getByLabelText(/^Supplier\b/i);
     fireEvent.change(supplierInput, { target: { value: 'sup-1' } });
   };
 
@@ -248,5 +248,30 @@ describe('LetterOfCreditForm', () => {
     expect(
       screen.queryByText(/Unexpected Application Error/i),
     ).not.toBeInTheDocument();
+  });
+
+  it('uses dropdowns for supplier and incoterm and shows computed LC Amount in ETB', async () => {
+    renderForm();
+
+    const supplierSelect = screen.getByLabelText(/Supplier \*/i) as HTMLSelectElement;
+    expect(supplierSelect.tagName).toBe('SELECT');
+    expect(
+      screen.getByRole('option', { name: 'Global Tech' }),
+    ).toBeInTheDocument();
+
+    const incotermSelect = screen.getByLabelText(/^Incoterm$/i) as HTMLSelectElement;
+    expect(incotermSelect.tagName).toBe('SELECT');
+    expect(
+      Array.from(incotermSelect.options).some((opt) => opt.value === 'CIP'),
+    ).toBe(true);
+
+    selectSupplier();
+    await screen.findByText('PO-001');
+    fireEvent.click(screen.getAllByRole('checkbox')[0]);
+
+    // Latest rate mock is 120.5, PO-001 is 1000 -> ETB 120,500.0000
+    expect(
+      await screen.findByText(/ETB 120,500\.0000/),
+    ).toBeInTheDocument();
   });
 });

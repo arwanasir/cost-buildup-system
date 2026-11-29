@@ -10,7 +10,14 @@ import {
   UseGuards,
   Get,
   Query,
+  UseInterceptors,
+  UploadedFile,
+  ParseFilePipe,
+  MaxFileSizeValidator,
+  FileTypeValidator,
+  BadRequestException,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { LettersOfCreditService } from './letters-of-credit.service';
 import { LcStatusService } from './lc-status.service';
 import { LcAlertScheduler } from './lc-alert.scheduler';
@@ -52,9 +59,15 @@ export class LettersOfCreditController {
   async transitionStatus(
     @Param('id') id: string,
     @Body('status') status: string,
+    @Body('remarks') remarks: string | undefined,
     @Req() req: any,
   ) {
-    return this.lcStatusService.transition(id, status, req.user.userId);
+    return this.lcStatusService.transition(
+      id,
+      status,
+      req.user.userId,
+      remarks,
+    );
   }
   @Get()
   @RequiredPermission(Permission.LC_READ)
@@ -129,6 +142,36 @@ export class LettersOfCreditController {
       id,
       docId,
       dto.isReceived,
+    );
+  }
+
+  @Post(':id/documents/:docId/upload')
+  @RequiredPermission(Permission.LC_WRITE)
+  @UseInterceptors(FileInterceptor('file'))
+  async uploadDocument(
+    @Param('id') id: string,
+    @Param('docId') docId: string,
+    @Req() req: any,
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }),
+          new FileTypeValidator({
+            fileType: /^(application\/pdf|image\/jpeg|image\/png)$/,
+          }),
+        ],
+      }),
+    )
+    file: Express.Multer.File,
+  ) {
+    if (!file) {
+      throw new BadRequestException('Document file is required.');
+    }
+    return this.lettersOfCreditService.uploadDocument(
+      id,
+      docId,
+      file,
+      req.user.userId,
     );
   }
 

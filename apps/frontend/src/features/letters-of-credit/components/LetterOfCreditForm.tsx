@@ -11,13 +11,26 @@ import {
   Select,
   DatePicker,
   FxInput,
-  Combobox,
 } from '@/components/ui';
 import { useSuppliers } from '@/features/suppliers/api';
 import { usePurchaseOrders } from '@/features/purchase-orders/api';
 import { useLatestExchangeRate } from '@/features/exchange-rates/api';
 import { useCreateLetterOfCredit } from '../api';
 import { formatAmount4 } from '@/lib/money';
+
+const INCOTERMS = [
+  { label: 'EXW - Ex Works', value: 'EXW' },
+  { label: 'FCA - Free Carrier', value: 'FCA' },
+  { label: 'FAS - Free Alongside Ship', value: 'FAS' },
+  { label: 'FOB - Free On Board', value: 'FOB' },
+  { label: 'CFR - Cost and Freight', value: 'CFR' },
+  { label: 'CIF - Cost, Insurance & Freight', value: 'CIF' },
+  { label: 'CPT - Carriage Paid To', value: 'CPT' },
+  { label: 'CIP - Carriage & Insurance Paid To', value: 'CIP' },
+  { label: 'DAP - Delivered at Place', value: 'DAP' },
+  { label: 'DPU - Delivered at Place Unloaded', value: 'DPU' },
+  { label: 'DDP - Delivered Duty Paid', value: 'DDP' },
+];
 
 const DOC_TYPES = [
   { id: 'bl', label: 'Bill of Lading' },
@@ -116,6 +129,7 @@ export function LetterOfCreditForm() {
   const watchCurrency = watch('currency');
   const watchPoIds = watch('poIds') || [];
   const watchAmountForeign = watch('amountForeign');
+  const watchFxRate = watch('fxRate');
 
   // Fetch approved POs for the selected supplier
   const { data: poData, isLoading: isLoadingPos } = usePurchaseOrders({
@@ -127,10 +141,13 @@ export function LetterOfCreditForm() {
   const { data: latestRate } = useLatestExchangeRate(watchCurrency);
 
   useEffect(() => {
-    if (latestRate?.rate) {
+    const normalized = watchCurrency?.trim().toUpperCase();
+    if (normalized === 'ETB') {
+      setValue('fxRate', 1, { shouldValidate: true });
+    } else if (latestRate?.rate) {
       setValue('fxRate', parseFloat(latestRate.rate), { shouldValidate: true });
     }
-  }, [latestRate, setValue]);
+  }, [latestRate, watchCurrency, setValue]);
 
   // BR08: Only show POs that DO NOT have an LC attached yet
   const availablePos = useMemo(
@@ -138,7 +155,31 @@ export function LetterOfCreditForm() {
     [poData?.data],
   );
 
-  // Auto-calculate amountForeign when POs are selected
+  // Sync supplier default currency & selected PO currency, and auto-calculate amountForeign
+  useEffect(() => {
+    if (!watchSupplierId) return;
+    const selectedSupplier = activeSuppliers?.data?.find(
+      (s) => s.id === watchSupplierId,
+    );
+    if (watchPoIds.length > 0) {
+      const firstPo = availablePos.find((p) => p.id === watchPoIds[0]);
+      if (firstPo?.currency && firstPo.currency !== watchCurrency) {
+        setValue('currency', firstPo.currency, { shouldValidate: true });
+      }
+    } else if (selectedSupplier?.defaultCurrency) {
+      setValue('currency', selectedSupplier.defaultCurrency, {
+        shouldValidate: true,
+      });
+    }
+  }, [
+    watchSupplierId,
+    watchPoIds,
+    availablePos,
+    activeSuppliers?.data,
+    watchCurrency,
+    setValue,
+  ]);
+
   useEffect(() => {
     let total = 0;
     watchPoIds.forEach((id) => {
@@ -150,6 +191,12 @@ export function LetterOfCreditForm() {
       setValue('amountForeign', total, { shouldValidate: true });
     }
   }, [watchPoIds, availablePos, watchAmountForeign, setValue]);
+
+  const computedAmountEtb = useMemo(() => {
+    const fgn = Number(watchAmountForeign) || 0;
+    const fx = Number(watchFxRate) || 1;
+    return fgn * fx;
+  }, [watchAmountForeign, watchFxRate]);
 
   const supplierOptions = (activeSuppliers?.data || []).map((s) => ({
     label: s.name,
@@ -235,12 +282,19 @@ export function LetterOfCreditForm() {
                 name="supplierId"
                 control={control}
                 render={({ field }) => (
-                  <Combobox
-                    label="Supplier *"
-                    options={supplierOptions}
-                    value={field.value}
-                    onChange={(val) => {
-                      field.onChange(val);
+                  <Select
+                    label={localize('Supplier *')}
+                    options={[
+                      {
+                        label: localize('-- Select a Supplier --'),
+                        value: '',
+                        translate: false,
+                      },
+                      ...supplierOptions,
+                    ]}
+                    value={field.value || ''}
+                    onChange={(e) => {
+                      field.onChange(e.target.value);
                       setValue('poIds', []); // Reset POs when supplier changes
                     }}
                     error={errors.supplierId?.message}
@@ -388,7 +442,7 @@ export function LetterOfCreditForm() {
             </div>
             <div className="sm:col-span-2">
               <Input
-                label={localize('Currency')}
+                label={localize('Currency (Supplier)')}
                 {...register('currency')}
                 error={errors.currency?.message}
               />
@@ -410,20 +464,42 @@ export function LetterOfCreditForm() {
                   />
                 )}
               />
+              {latestRate?.rate && watchCurrency !== 'ETB' && (
+                <p className="mt-1 text-xs text-slate-500">
+                  <LocalizedText text={'Latest NBE rate'} /> (
+                  {latestRate.rateDate}): {latestRate.rate}
+                </p>
+              )}
             </div>
 
-            <div className="sm:col-span-3">
+            <div className="sm:col-span-2">
               <Input
-                label={localize('Total LC Amount (Foreign) *')}
+                label={`${localize('Total LC Amount (Foreign)')} (${watchCurrency}) *`}
                 type="number"
                 step="0.01"
                 {...register('amountForeign', { valueAsNumber: true })}
                 error={errors.amountForeign?.message}
               />
             </div>
-            <div className="sm:col-span-3">
-              <Input
+            <div className="sm:col-span-2">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+                <LocalizedText text={'LC Amount (ETB)'} />
+              </label>
+              <div className="flex min-h-11 items-center rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 tabular-nums">
+                ETB {formatAmount4(computedAmountEtb.toFixed(4))}
+              </div>
+            </div>
+            <div className="sm:col-span-2">
+              <Select
                 label={localize('Incoterm')}
+                options={[
+                  {
+                    label: localize('-- Select Incoterm --'),
+                    value: '',
+                    translate: false,
+                  },
+                  ...INCOTERMS,
+                ]}
                 {...register('incoterm')}
                 error={errors.incoterm?.message}
               />

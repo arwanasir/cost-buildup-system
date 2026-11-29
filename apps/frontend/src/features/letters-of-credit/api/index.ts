@@ -8,8 +8,31 @@ export type LcStatus =
   | 'approved'
   | 'rejected'
   | 'opened'
+  | 'advised'
   | 'amended'
+  | 'docs_submitted'
+  | 'docs_received'
+  | 'docs_checked'
+  | 'discrepancies_found'
+  | 'accepted'
+  | 'payment_authorised'
+  | 'settled'
   | 'closed';
+
+export interface LcRequiredDocument {
+  id: string;
+  lcId: string;
+  documentType: string;
+  isRequired: boolean;
+  isReceived: boolean;
+  notes?: string | null;
+  objectKey?: string | null;
+  fileName?: string | null;
+  mimeType?: string | null;
+  sizeBytes?: number | null;
+  uploadedAt?: string | null;
+  url?: string;
+}
 
 export interface LetterOfCredit {
   id: string;
@@ -29,13 +52,15 @@ export interface LetterOfCredit {
   presentationPeriodDays: number | null;
   incoterm: string | null;
   partialShipmentAllowed: boolean | null;
+  specialConditions?: string | null;
+  discrepancyNotes?: string | null;
   status: LcStatus;
   marginDepositEtb: string | null;
   openingChargeEtb: string | null;
-  supplier?: { name: string; country?: string };
-  pos?: { poNumber: string }[];
+  supplier?: { name: string; country?: string; defaultCurrency?: string };
+  pos?: { id?: string; poNumber: string; currency?: string }[];
   gmApprovedBy?: string | null;
-  documents?: any[];
+  documents?: LcRequiredDocument[];
   amendments?: any[];
 }
 
@@ -122,8 +147,14 @@ export const useAmendLc = () => {
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: any }) =>
       api.post(`/letters-of-credit/${id}/amendments`, data),
-    onSuccess: (_, { id }) =>
-      queryClient.invalidateQueries({ queryKey: ['lettersOfCredit', id] }),
+    onSuccess: (_, { id }) => {
+      queryClient.invalidateQueries({ queryKey: ['lettersOfCredit', id] });
+      queryClient.invalidateQueries({
+        queryKey: ['lettersOfCredit', id, 'charges'],
+      });
+      queryClient.invalidateQueries({ queryKey: ['cost-entries'] });
+      queryClient.invalidateQueries({ queryKey: ['shipments'] });
+    },
   });
 };
 
@@ -162,6 +193,33 @@ export const useMarkDocumentReceived = () => {
   });
 };
 
+export const useUploadLcDocument = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      docId,
+      file,
+    }: {
+      id: string;
+      docId: string;
+      file: File;
+    }) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      return api.post(
+        `/letters-of-credit/${id}/documents/${docId}/upload`,
+        formData,
+        {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        },
+      );
+    },
+    onSuccess: (_, { id }) =>
+      queryClient.invalidateQueries({ queryKey: ['lettersOfCredit', id] }),
+  });
+};
+
 export const useAddLcCharge = () => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -172,6 +230,8 @@ export const useAddLcCharge = () => {
         queryKey: ['lettersOfCredit', id, 'charges'],
       });
       queryClient.invalidateQueries({ queryKey: ['lettersOfCredit', id] });
+      queryClient.invalidateQueries({ queryKey: ['cost-entries'] });
+      queryClient.invalidateQueries({ queryKey: ['shipments'] });
     },
   });
 };
@@ -193,6 +253,8 @@ export const useUpdateLcCharge = () => {
         queryKey: ['lettersOfCredit', id, 'charges'],
       });
       queryClient.invalidateQueries({ queryKey: ['lettersOfCredit', id] });
+      queryClient.invalidateQueries({ queryKey: ['cost-entries'] });
+      queryClient.invalidateQueries({ queryKey: ['shipments'] });
     },
   });
 };

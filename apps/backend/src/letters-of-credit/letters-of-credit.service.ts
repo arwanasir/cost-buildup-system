@@ -3,21 +3,26 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { DRIZZLE } from '@/db/db.token';
 import { DrizzleDB } from '@/db/db.token';
 import { CreateLcDto } from './dto/create-lc.dto';
 import { AmendLcDto } from './dto/amend-lc.dto';
+import { LcChargeType } from './dto/add-bank-charge.dto';
 import * as schema from '@/db/schema';
 import { inArray, eq, and, lte } from 'drizzle-orm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import Decimal from 'decimal.js';
+import { StorageService } from '@/storage/storage.service';
+import { v4 as uuidv4 } from 'uuid';
 
 @Injectable()
 export class LettersOfCreditService {
   constructor(
     @Inject(DRIZZLE) private readonly db: DrizzleDB,
     private readonly eventEmitter: EventEmitter2,
+    @Optional() private readonly storageService?: StorageService,
   ) {}
 
   async create(createLcDto: CreateLcDto, userId: string) {
@@ -156,6 +161,16 @@ export class LettersOfCreditService {
         throw new BadRequestException(`Cannot amend LC in ${lc.status} status`);
       }
 
+      if (
+        amendLcDto.amendmentFeeEtb === undefined ||
+        amendLcDto.amendmentFeeEtb === null ||
+        Number(amendLcDto.amendmentFeeEtb) <= 0
+      ) {
+        throw new BadRequestException(
+          'Amendment fee (ETB) is strictly required when amending an LC.',
+        );
+      }
+
       const existingAmendments = await tx.query.lcAmendments.findMany({
         where: eq(schema.lcAmendments.lcId, lcId),
       });
@@ -289,12 +304,36 @@ export class LettersOfCreditService {
   async findOne(lcId: string) {
     const lc = await this.db.query.lettersOfCredit.findFirst({
       where: eq(schema.lettersOfCredit.id, lcId),
+      with: {
+        supplier: {
+          columns: { id: true, name: true, country: true, defaultCurrency: true },
+        },
+        pos: {
+          columns: { id: true, poNumber: true, currency: true },
+        },
+      },
     });
     if (!lc) throw new NotFoundException(`LC ${lcId} not found`);
 
-    const documents = await this.db.query.lcRequiredDocuments.findMany({
+    const rawDocuments = await this.db.query.lcRequiredDocuments.findMany({
       where: eq(schema.lcRequiredDocuments.lcId, lcId),
     });
+    const documents = await Promise.all(
+      rawDocuments.map(async (doc) => {
+        if (doc.objectKey && this.storageService) {
+          try {
+            const url = await this.storageService.getSignedUrl(
+              doc.objectKey,
+              900,
+            );
+            return { ...doc, url };
+          } catch {
+            return doc;
+          }
+        }
+        return doc;
+      }),
+    );
     const charges = await this.db.query.lcBankCharges.findMany({
       where: eq(schema.lcBankCharges.lcId, lcId),
     });
@@ -331,6 +370,12 @@ export class LettersOfCreditService {
     dto: import('./dto/add-bank-charge.dto').AddBankChargeDto,
     userId: string,
   ) {
+    if (dto.chargeType === LcChargeType.AMENDMENT_FEE) {
+      throw new BadRequestException(
+        'Amendment fees must be recorded using the Amend LC action.',
+      );
+    }
+
     const result = await this.db.transaction(async (tx) => {
       const lc = await tx.query.lettersOfCredit.findFirst({
         where: eq(schema.lettersOfCredit.id, lcId),
@@ -439,7 +484,79 @@ export class LettersOfCreditService {
     });
   }
 
+  async uploadDocument(
+    lcId: string,
+    docId: string,
+    file: Express.Multer.File,
+    userId: string,
+  ) {
+    if (!this.storageService) {
+      throw new BadRequestException('Document storage service is unavailable.');
+    }
+
+    const existingDoc = await this.db.query.lcRequiredDocuments.findFirst({
+      where: (and as any)(
+        eq(schema.lcRequiredDocuments.id, docId),
+        eq(schema.lcRequiredDocuments.lcId, lcId),
+      ),
+    });
+
+    if (!existingDoc) {
+      throw new NotFoundException(`Document ${docId} not found on LC ${lcId}`);
+    }
+
+    const cleanFileName = file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_');
+    const objectKey = `letters-of-credit/${lcId}/${existingDoc.documentType}/${uuidv4()}-${cleanFileName}`;
+
+    await this.storageService.upload(file.buffer, objectKey, file.mimetype);
+
+    const [updated] = await this.db
+      .update(schema.lcRequiredDocuments)
+      .set({
+        objectKey,
+        fileName: file.originalname,
+        mimeType: file.mimetype,
+        sizeBytes: file.size,
+        uploadedAt: new Date().toISOString(),
+        uploadedBy: userId,
+        isReceived: true,
+      })
+      .where(
+        (and as any)(
+          eq(schema.lcRequiredDocuments.id, docId),
+          eq(schema.lcRequiredDocuments.lcId, lcId),
+        ),
+      )
+      .returning();
+
+    let url: string | undefined;
+    try {
+      url = await this.storageService.getSignedUrl(objectKey, 900);
+    } catch {
+      url = undefined;
+    }
+
+    return { ...updated, url };
+  }
+
   async markDocumentReceived(lcId: string, docId: string, isReceived: boolean) {
+    const existingDoc = await this.db.query.lcRequiredDocuments.findFirst({
+      where: (and as any)(
+        eq(schema.lcRequiredDocuments.id, docId),
+        eq(schema.lcRequiredDocuments.lcId, lcId),
+      ),
+    });
+
+    if (!existingDoc) {
+      throw new NotFoundException(`Document ${docId} not found on LC ${lcId}`);
+    }
+
+    if (isReceived && !existingDoc.objectKey) {
+      throw new BadRequestException(
+        'Please upload the document file before marking it as received.',
+      );
+    }
+
     const [updated] = await this.db
       .update(schema.lcRequiredDocuments)
       .set({ isReceived })
@@ -451,8 +568,6 @@ export class LettersOfCreditService {
       )
       .returning();
 
-    if (!updated)
-      throw new NotFoundException(`Document ${docId} not found on LC ${lcId}`);
     return updated;
   }
 }

@@ -91,18 +91,18 @@ export function BankChargesPanel({ lc }: { lc: LetterOfCredit }) {
     }
   };
 
-  // Determine allowed charge types based on LC type
+  // Recordable bank charges & fees (Amendment Fee is recorded exclusively via Amend LC)
   const allowedChargeTypes = [
     { label: 'Opening Fee', value: 'opening_fee' },
-    { label: 'Amendment Fee', value: 'amendment_fee' },
     { label: 'Advising/Confirmation Fee', value: 'advising_confirmation_fee' },
+    { label: 'Acceptance Commission', value: 'acceptance_commission' },
     { label: 'SWIFT Charge', value: 'swift' },
   ];
 
-  if (lc.lcType === 'usance' || lc.lcType === 'deferred_payment') {
+  if (editingCharge?.chargeType === 'amendment_fee') {
     allowedChargeTypes.push({
-      label: 'Acceptance Commission',
-      value: 'acceptance_commission',
+      label: 'Amendment Fee',
+      value: 'amendment_fee',
     });
   }
 
@@ -219,11 +219,7 @@ export function BankChargesPanel({ lc }: { lc: LetterOfCredit }) {
                     </p>
                     {charge.registerEntryId && (
                       <Badge variant="success" className="text-xs">
-                        <LocalizedText
-                          text={
-                            '\n                        Linked to Accounting\n                      '
-                          }
-                        />
+                        <LocalizedText text={'Synced to Cost Register'} />
                       </Badge>
                     )}
                   </div>

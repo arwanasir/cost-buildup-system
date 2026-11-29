@@ -258,10 +258,12 @@ export class ImportShipmentsService {
         .set({ status: 'shipped' })
         .where(eq(schema.importPurchaseOrders.id, po.id));
 
-      // Emit event so LcChargeSyncListener catches it
+      return { shipment, poLcId: po.lcId };
+    }).then(({ shipment, poLcId }) => {
+      // Emit after transaction commits so LcChargeSyncListener sees the new shipment row
       this.eventEmitter.emit('shipment.created', {
         shipmentId: shipment.id,
-        lcId: po.lcId,
+        lcId: poLcId,
         createdBy: userId,
       });
 

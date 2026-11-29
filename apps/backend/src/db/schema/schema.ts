@@ -325,6 +325,7 @@ export const lettersOfCredit = pgTable(
       .notNull()
       .default(false),
     specialConditions: text('special_conditions'),
+    discrepancyNotes: text('discrepancy_notes'),
 
     status: lcStatusEnum('status').notNull().default('applied'),
     gmApprovedBy: uuid('gm_approved_by').references(() => users.id, {
@@ -351,6 +352,12 @@ export const lcRequiredDocuments = pgTable(
     isRequired: boolean('is_required').notNull().default(true),
     isReceived: boolean('is_received').notNull().default(false),
     notes: text('notes'),
+    objectKey: varchar('object_key', { length: 500 }),
+    fileName: varchar('file_name', { length: 255 }),
+    mimeType: varchar('mime_type', { length: 100 }),
+    sizeBytes: integer('size_bytes'),
+    uploadedAt: timestamp('uploaded_at', { mode: 'string', withTimezone: true }),
+    uploadedBy: uuid('uploaded_by'),
   },
   (table) => [index('idx_lc_req_docs_lc_id').on(table.lcId)],
 );
