@@ -52,9 +52,9 @@ export class CostSummaryService {
         {
           categoryId: string;
           categoryName: string;
-          estimated: Decimal;
-          actual: Decimal;
-          total: Decimal;
+          estimated: InstanceType<typeof Decimal>;
+          actual: InstanceType<typeof Decimal>;
+          total: InstanceType<typeof Decimal>;
         }
       >();
 
