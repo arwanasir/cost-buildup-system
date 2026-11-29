@@ -6,7 +6,12 @@ import { useUiText } from '@/lib/ui-text';
 interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   label?: string;
   error?: string;
-  options: { label: string; value: string | number; translate?: boolean }[];
+  options: {
+    label: string;
+    value: string | number;
+    translate?: boolean;
+    disabled?: boolean;
+  }[];
 }
 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(
@@ -38,7 +43,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             </option>
           )}
           {options.map((opt) => (
-            <option key={opt.value} value={opt.value}>
+            <option key={opt.value} value={opt.value} disabled={opt.disabled}>
               {opt.translate === false ? opt.label : localize(opt.label)}
             </option>
           ))}

@@ -208,6 +208,115 @@ describe('CostEntries & Summary Services', () => {
     );
   });
 
+  it('rejects adding a category that is already synced from LC or Customs', async () => {
+    dbMock.select.mockReturnValue({
+      from: jest.fn((table) => {
+        if (table === schema.importShipments) {
+          return {
+            where: jest
+              .fn()
+              .mockResolvedValue([{ id: 'ship-1', isFinalised: false }]),
+          };
+        }
+        if (table === schema.costCategories) {
+          return {
+            where: jest.fn().mockResolvedValue([
+              { id: 'cat-bank', code: 'BANK_CHARGES', name: 'Bank & LC Charges' },
+            ]),
+          };
+        }
+        if (table === schema.importCostEntries) {
+          return {
+            where: jest.fn().mockResolvedValue([
+              {
+                id: 'ce-1',
+                shipmentId: 'ship-1',
+                costCategoryId: 'cat-bank',
+                source: 'lc_bank_charge',
+                isEstimated: false,
+                reversedByEntryId: null,
+                reversesEntryId: null,
+              },
+            ]),
+          };
+        }
+        return { where: jest.fn().mockResolvedValue([]) };
+      }),
+    });
+
+    await expect(
+      costEntriesService.create(
+        {
+          shipmentId: 'ship-1',
+          costCategoryId: 'cat-bank',
+          providerName: 'CBE',
+          invoiceNumber: 'INV-1',
+          invoiceDate: '2026-11-29',
+          amountForeign: 500,
+          currency: 'ETB',
+          fxRate: 1,
+          isEstimated: false,
+        } as any,
+        'user-1',
+      ),
+    ).rejects.toThrow(/already synced from the linked Letter of Credit/i);
+  });
+
+  it('rejects duplicate manual actual cost entries in the same category', async () => {
+    dbMock.select.mockReturnValue({
+      from: jest.fn((table) => {
+        if (table === schema.importShipments) {
+          return {
+            where: jest
+              .fn()
+              .mockResolvedValue([{ id: 'ship-1', isFinalised: false }]),
+          };
+        }
+        if (table === schema.costCategories) {
+          return {
+            where: jest.fn().mockResolvedValue([
+              { id: 'cat-clr', code: 'CLEARING', name: 'Clearing Fee' },
+            ]),
+          };
+        }
+        if (table === schema.importCostEntries) {
+          return {
+            where: jest.fn().mockResolvedValue([
+              {
+                id: 'ce-1',
+                shipmentId: 'ship-1',
+                costCategoryId: 'cat-clr',
+                source: 'manual',
+                invoiceNumber: 'CLR-001',
+                isEstimated: false,
+                reversedByEntryId: null,
+                reversesEntryId: null,
+              },
+            ]),
+          };
+        }
+        return { where: jest.fn().mockResolvedValue([]) };
+      }),
+    });
+
+    await expect(
+      costEntriesService.create(
+        {
+          shipmentId: 'ship-1',
+          costCategoryId: 'cat-clr',
+          providerName: 'Clearing Agent',
+          invoiceNumber: 'CLR-002',
+          invoiceDate: '2026-11-29',
+          amountForeign: 1000,
+          currency: 'ETB',
+          fxRate: 1,
+          isEstimated: false,
+        } as any,
+        'user-1',
+      ),
+    ).rejects.toThrow(/already been recorded for this shipment/i);
+  });
+
   it('summary totals match a hand-computed example (FR-06.3)', async () => {
     dbMock.select.mockReturnValue({
       from: jest.fn((table) => {

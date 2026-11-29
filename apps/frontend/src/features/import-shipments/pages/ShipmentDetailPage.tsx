@@ -49,6 +49,27 @@ export function ShipmentDetailPage() {
   const nextStatus = STATUS_PIPELINE[currentIndex + 1] as
     Shipment['status'] | undefined;
 
+  const itemWeightSum = (shipment.items || []).reduce(
+    (sum, item) => sum + (Number(item.weightKg) || 0),
+    0,
+  );
+  const itemVolumeSum = (shipment.items || []).reduce(
+    (sum, item) => sum + (Number(item.volumeCbm) || 0),
+    0,
+  );
+  const resolvedTotalWeightKg =
+    shipment.totalWeightKg && Number(shipment.totalWeightKg) > 0
+      ? shipment.totalWeightKg
+      : itemWeightSum > 0
+        ? itemWeightSum.toFixed(4)
+        : null;
+  const resolvedTotalVolumeCbm =
+    shipment.totalVolumeCbm && Number(shipment.totalVolumeCbm) > 0
+      ? shipment.totalVolumeCbm
+      : itemVolumeSum > 0
+        ? itemVolumeSum.toFixed(4)
+        : null;
+
   return (
     <div className="max-w-7xl mx-auto py-8 space-y-6">
       <BackButton to="/shipments" label="Back to shipments" />
@@ -228,8 +249,8 @@ export function ShipmentDetailPage() {
                   <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
                     <LocalizedText
                       text={
-                        shipment.totalWeightKg
-                          ? `${shipment.totalWeightKg} KG`
+                        resolvedTotalWeightKg
+                          ? `${resolvedTotalWeightKg} KG`
                           : 'Unknown KG'
                       }
                     />
@@ -237,8 +258,8 @@ export function ShipmentDetailPage() {
                     /<LocalizedText text={' '} />
                     <LocalizedText
                       text={
-                        shipment.totalVolumeCbm
-                          ? `${shipment.totalVolumeCbm} CBM`
+                        resolvedTotalVolumeCbm
+                          ? `${resolvedTotalVolumeCbm} CBM`
                           : 'Unknown CBM'
                       }
                     />
@@ -290,6 +311,18 @@ export function ShipmentDetailPage() {
                         }
                       />
                     </th>
+                    <th
+                      scope="col"
+                      className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase"
+                    >
+                      <LocalizedText text={'Weight (KG)'} />
+                    </th>
+                    <th
+                      scope="col"
+                      className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase"
+                    >
+                      <LocalizedText text={'Volume (CBM)'} />
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
@@ -311,6 +344,12 @@ export function ShipmentDetailPage() {
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-mono">
                           {item.ciUnitPrice}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-mono">
+                          {item.weightKg ?? '—'}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-mono">
+                          {item.volumeCbm ?? '—'}
                         </td>
                       </tr>
                     );

@@ -6,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import Decimal from 'decimal.js';
 import { Modal, Input, Button, Select } from '@/components/ui';
-import { useCreateCostEntry } from '../api';
+import { useCreateCostEntry, type CostEntry } from '../api';
 import { useCostCategories } from '@/features/cost-categories/api';
 import { useLatestExchangeRate } from '@/features/exchange-rates/api';
 
@@ -30,10 +30,12 @@ export function AddCostEntryForm({
   isOpen,
   onClose,
   shipmentId,
+  existingEntries = [],
 }: {
   isOpen: boolean;
   onClose: () => void;
   shipmentId: string;
+  existingEntries?: CostEntry[];
 }) {
   const localize = useUiText();
   const { data: categories } = useCostCategories();
@@ -108,8 +110,59 @@ export function AddCostEntryForm({
     }
   }, [amountForeign, fxRate]);
 
+  const activeEntries = useMemo(
+    () =>
+      existingEntries.filter(
+        (e) => !e.reversedByEntryId && !e.reversesEntryId,
+      ),
+    [existingEntries],
+  );
+
+  const blockedCategoryReasonById = useMemo(() => {
+    const map = new Map<string, string>();
+    const catCodeById = new Map(
+      (categories || []).map((c) => [c.id, c.code]),
+    );
+    activeEntries.forEach((e) => {
+      const code = e.costCategory?.code || catCodeById.get(e.costCategoryId);
+      if (e.source === 'lc_bank_charge') {
+        map.set(e.costCategoryId, 'Synced from LC');
+      } else if (e.source === 'customs') {
+        map.set(e.costCategoryId, 'Synced from Customs');
+      } else if (!e.isEstimated && code !== 'OTHER') {
+        map.set(e.costCategoryId, 'Already Added');
+      }
+    });
+    return map;
+  }, [activeEntries, categories]);
+
   const onSubmit = async (data: FormData) => {
     setSubmitError(null);
+    const blockedReason = blockedCategoryReasonById.get(data.costCategoryId);
+    if (blockedReason) {
+      setSubmitError(
+        localize(
+          `This cost category cannot be added twice (${blockedReason}).`,
+        ),
+      );
+      return;
+    }
+
+    const normInv = data.invoiceNumber.trim().toLowerCase();
+    const dupInvoice = activeEntries.some(
+      (e) =>
+        e.costCategoryId === data.costCategoryId &&
+        (e.invoiceNumber || '').trim().toLowerCase() === normInv,
+    );
+    if (dupInvoice) {
+      setSubmitError(
+        localize(
+          'A cost entry with this category and invoice number already exists for this shipment.',
+        ),
+      );
+      return;
+    }
+
     try {
       await createMutation.mutateAsync({
         id: shipmentId,
@@ -141,11 +194,22 @@ export function AddCostEntryForm({
         <div className="grid grid-cols-2 gap-4">
           <Select
             label={localize('Cost Category *')}
-            options={
-              categories
+            options={[
+              { label: '-- Select Cost Category --', value: '' },
+              ...(categories
                 ?.filter((c) => c.code !== 'FOB' && c.isActive !== false)
-                .map((c) => ({ label: localize(c.name), value: c.id })) || []
-            }
+                .map((c) => {
+                  const reason = blockedCategoryReasonById.get(c.id);
+                  return {
+                    label: reason
+                      ? `${localize(c.name)} (${localize(reason)})`
+                      : localize(c.name),
+                    value: c.id,
+                    disabled: Boolean(reason),
+                    translate: false,
+                  };
+                }) || []),
+            ]}
             {...form.register('costCategoryId')}
             error={form.formState.errors.costCategoryId?.message}
           />

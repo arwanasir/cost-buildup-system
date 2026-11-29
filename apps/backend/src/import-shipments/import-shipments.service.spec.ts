@@ -250,4 +250,69 @@ describe('Import Shipments Services', () => {
       );
     });
   });
+
+  describe('Shipment Weight & Volume Rollup', () => {
+    it('auto-sums item weights and volumes in create() when header totals are omitted', async () => {
+      mockTx.query.importPurchaseOrders.findFirst.mockResolvedValue({
+        id: 'po-1',
+        status: 'approved',
+        fxRate: '100',
+        supplierId: 'sup-1',
+      });
+      mockTx.query.poLines.findMany.mockResolvedValue([
+        {
+          id: 'line-1',
+          itemId: 'item-1',
+          quantity: '10',
+          shippedQuantity: '0',
+          unitPrice: '100',
+        },
+      ]);
+      mockTx.query.users.findFirst.mockResolvedValue({
+        id: 'user-1',
+        role: 'procurement_manager',
+      });
+      mockTx.query.costCategories.findMany.mockResolvedValue([]);
+
+      await shipmentsService.create(
+        {
+          poId: 'po-1',
+          items: [
+            {
+              poLineId: 'line-1',
+              shippedQuantity: 5,
+              ciUnitPrice: 100,
+              weightKg: 12.5,
+              volumeCbm: 1.25,
+            },
+          ],
+        } as any,
+        'user-1',
+      );
+
+      expect(valuesMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          totalWeightKg: '12.5',
+          totalVolumeCbm: '1.25',
+        }),
+      );
+    });
+
+    it('falls back to summed item weightKg and volumeCbm in findOne() when header fields are null', async () => {
+      mockDb.query.importShipments.findFirst.mockResolvedValueOnce({
+        id: 'shp-1',
+        shipmentNumber: 'SHP-00014',
+        totalWeightKg: null,
+        totalVolumeCbm: null,
+        items: [
+          { id: 'si-1', weightKg: '2.5000', volumeCbm: '0.0200' },
+          { id: 'si-2', weightKg: '2.5000', volumeCbm: '0.0300' },
+        ],
+      });
+
+      const shipment = await shipmentsService.findOne('shp-1');
+      expect(shipment.totalWeightKg).toBe('5.0000');
+      expect(shipment.totalVolumeCbm).toBe('0.0500');
+    });
+  });
 });

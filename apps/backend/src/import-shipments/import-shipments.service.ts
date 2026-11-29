@@ -53,7 +53,29 @@ export class ImportShipmentsService {
       const shipmentNumber =
         await this.numberingService.generateNextNumber('shipment');
 
-      // 4. Insert Shipment header
+      // 4. Insert Shipment header (auto-sum item weights/volumes if header totals are omitted)
+      const computedWeightKg = createDto.items.reduce(
+        (sum, item) => sum.plus(item.weightKg || 0),
+        new Decimal(0),
+      );
+      const computedVolumeCbm = createDto.items.reduce(
+        (sum, item) => sum.plus(item.volumeCbm || 0),
+        new Decimal(0),
+      );
+
+      const resolvedTotalWeightKg =
+        createDto.totalWeightKg !== undefined
+          ? new Decimal(createDto.totalWeightKg).toString()
+          : computedWeightKg.greaterThan(0)
+            ? computedWeightKg.toString()
+            : undefined;
+      const resolvedTotalVolumeCbm =
+        createDto.totalVolumeCbm !== undefined
+          ? new Decimal(createDto.totalVolumeCbm).toString()
+          : computedVolumeCbm.greaterThan(0)
+            ? computedVolumeCbm.toString()
+            : undefined;
+
       const [shipment] = await tx
         .insert(schema.importShipments)
         .values({
@@ -70,14 +92,8 @@ export class ImportShipmentsService {
           carrier: createDto.carrier,
           containerNumbers: createDto.containerNumbers,
           eta: createDto.eta,
-          totalWeightKg:
-            createDto.totalWeightKg === undefined
-              ? undefined
-              : new Decimal(createDto.totalWeightKg).toString(),
-          totalVolumeCbm:
-            createDto.totalVolumeCbm === undefined
-              ? undefined
-              : new Decimal(createDto.totalVolumeCbm).toString(),
+          totalWeightKg: resolvedTotalWeightKg,
+          totalVolumeCbm: resolvedTotalVolumeCbm,
           status: 'ordered' as any,
           createdBy: userId,
           updatedBy: userId,
@@ -285,7 +301,25 @@ export class ImportShipmentsService {
       throw new NotFoundException(`Shipment ${id} not found`);
     }
 
-    return shipment;
+    const items = (shipment.items as any[]) || [];
+    const itemsWeightSum = items.reduce(
+      (sum: any, item: any) => sum.plus(item.weightKg || 0),
+      new Decimal(0),
+    );
+    const itemsVolumeSum = items.reduce(
+      (sum: any, item: any) => sum.plus(item.volumeCbm || 0),
+      new Decimal(0),
+    );
+
+    return {
+      ...shipment,
+      totalWeightKg:
+        shipment.totalWeightKg ??
+        (itemsWeightSum.greaterThan(0) ? itemsWeightSum.toFixed(4) : null),
+      totalVolumeCbm:
+        shipment.totalVolumeCbm ??
+        (itemsVolumeSum.greaterThan(0) ? itemsVolumeSum.toFixed(4) : null),
+    };
   }
 
   async findAll(filters: {

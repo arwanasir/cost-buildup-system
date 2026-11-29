@@ -70,6 +70,24 @@ export function CostRegister({
   );
   const [reverseEntry, setReverseEntry] = useState<CostEntry | null>(null);
 
+  const activeEntries = (entries || []).filter(
+    (e) => !e.reversedByEntryId && !e.reversesEntryId,
+  );
+  const blockedCategoryCodes = new Set(
+    activeEntries
+      .filter(
+        (e) =>
+          e.source === 'customs' ||
+          e.source === 'lc_bank_charge' ||
+          !e.isEstimated,
+      )
+      .map((e) => e.costCategory?.code)
+      .filter((code): code is string => Boolean(code) && code !== 'OTHER'),
+  );
+  const hasClearing = blockedCategoryCodes.has('CLEARING');
+  const hasPort = blockedCategoryCodes.has('PORT_HANDLING');
+  const hasStorage = blockedCategoryCodes.has('STORAGE');
+
   if (loadingEntries || loadingSummary) {
     return (
       <Card className="p-8 text-center text-sm text-slate-500">
@@ -134,26 +152,40 @@ export function CostRegister({
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={isFinalised}
+                  disabled={isFinalised || hasClearing}
                   onClick={() => setActiveForm('clearing')}
                 >
-                  <LocalizedText text={'+ Clearing Invoice'} />
+                  <LocalizedText
+                    text={
+                      hasClearing
+                        ? '+ Clearing Invoice (Added)'
+                        : '+ Clearing Invoice'
+                    }
+                  />
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={isFinalised}
+                  disabled={isFinalised || hasPort}
                   onClick={() => setActiveForm('port')}
                 >
-                  <LocalizedText text={'+ Port Charges'} />
+                  <LocalizedText
+                    text={hasPort ? '+ Port Charges (Added)' : '+ Port Charges'}
+                  />
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={isFinalised}
+                  disabled={isFinalised || hasStorage}
                   onClick={() => setActiveForm('storage')}
                 >
-                  <LocalizedText text={'+ Storage Charges'} />
+                  <LocalizedText
+                    text={
+                      hasStorage
+                        ? '+ Storage Charges (Added)'
+                        : '+ Storage Charges'
+                    }
+                  />
                 </Button>
               </div>
             </PermissionGate>
@@ -214,21 +246,25 @@ export function CostRegister({
         isOpen={activeForm === 'clearing'}
         onClose={() => setActiveForm(null)}
         shipmentId={shipmentId}
+        existingEntries={activeEntries}
       />
       <PortChargesForm
         isOpen={activeForm === 'port'}
         onClose={() => setActiveForm(null)}
         shipmentId={shipmentId}
+        existingEntries={activeEntries}
       />
       <StorageChargesForm
         isOpen={activeForm === 'storage'}
         onClose={() => setActiveForm(null)}
         shipmentId={shipmentId}
+        existingEntries={activeEntries}
       />
       <AddCostEntryForm
         isOpen={activeForm === 'general'}
         onClose={() => setActiveForm(null)}
         shipmentId={shipmentId}
+        existingEntries={activeEntries}
       />
       <MarkActualModal
         entry={markActualEntry}

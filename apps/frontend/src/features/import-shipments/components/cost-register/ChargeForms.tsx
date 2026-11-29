@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Modal, Input, Button } from '@/components/ui';
-import { useCreateCostEntry } from '@/features/cost-register/api';
+import { useCreateCostEntry, type CostEntry } from '@/features/cost-register/api';
 import { useCostCategories } from '@/features/cost-categories/api';
 
 const chargeSchema = z.object({
@@ -26,6 +26,7 @@ interface BaseChargeFormProps {
   fallbackCategoryCode?: string;
   costSubcategory?: string;
   title: string;
+  existingEntries?: CostEntry[];
 }
 
 function GenericChargeForm({
@@ -36,6 +37,7 @@ function GenericChargeForm({
   fallbackCategoryCode,
   costSubcategory,
   title,
+  existingEntries = [],
 }: BaseChargeFormProps) {
   const localize = useUiText();
   const { data: categories } = useCostCategories();
@@ -75,8 +77,29 @@ function GenericChargeForm({
     }
   }, [isOpen, form]);
 
+  const duplicateExisting = useMemo(() => {
+    if (!category) return undefined;
+    return existingEntries.find(
+      (e) =>
+        !e.reversedByEntryId &&
+        !e.reversesEntryId &&
+        e.costCategoryId === category.id &&
+        (e.source === 'customs' ||
+          e.source === 'lc_bank_charge' ||
+          !e.isEstimated),
+    );
+  }, [category, existingEntries]);
+
   const onSubmit = async (data: ChargeFormData) => {
     if (!category) return;
+    if (duplicateExisting) {
+      setSubmitError(
+        localize(
+          `A charge for "${category.name}" is already recorded or synced on this shipment.`,
+        ),
+      );
+      return;
+    }
     setSubmitError(null);
     try {
       await createMutation.mutateAsync({
