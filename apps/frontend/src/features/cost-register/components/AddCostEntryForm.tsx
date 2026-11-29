@@ -1,9 +1,10 @@
 import { useUiText } from '@/lib/ui-text';
 import { LocalizedText } from '@/components/ui/LocalizedText';
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import Decimal from 'decimal.js';
 import { Modal, Input, Button, Select } from '@/components/ui';
 import { useCreateCostEntry } from '../api';
 import { useCostCategories } from '@/features/cost-categories/api';
@@ -16,8 +17,8 @@ const formSchema = z.object({
   invoiceNumber: z.string().min(1, 'Invoice number is required'),
   invoiceDate: z.string().min(1, 'Invoice date is required'),
   currency: z.string().min(1, 'Currency is required'),
-  amountForeign: z.number().min(0, 'Amount must be positive'),
-  fxRate: z.number().min(0, 'FX Rate must be positive'),
+  amountForeign: z.number().positive('Amount must be greater than zero'),
+  fxRate: z.number().positive('FX Rate must be greater than zero'),
   allocationMethod: z.string().min(1, 'Allocation method is required'),
   isEstimated: z.boolean(),
   attachment: z.string().optional(),
@@ -37,6 +38,7 @@ export function AddCostEntryForm({
   const localize = useUiText();
   const { data: categories } = useCostCategories();
   const createMutation = useCreateCostEntry();
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -54,6 +56,12 @@ export function AddCostEntryForm({
       attachment: '',
     },
   });
+
+  useEffect(() => {
+    if (isOpen) {
+      setSubmitError(null);
+    }
+  }, [isOpen]);
 
   const selectedCategoryId = form.watch('costCategoryId');
   const currency = form.watch('currency');
@@ -89,12 +97,19 @@ export function AddCostEntryForm({
     return diffPercent > 0.05; // >5% variance
   }, [fxRate, nbeRate, currency]);
 
-  // Computed ETB
+  // Computed ETB using exact Decimal math
   const computedEtb = useMemo(() => {
-    return (amountForeign || 0) * (fxRate || 1);
+    try {
+      return new Decimal(amountForeign || 0)
+        .times(new Decimal(fxRate || 1))
+        .toNumber();
+    } catch {
+      return 0;
+    }
   }, [amountForeign, fxRate]);
 
   const onSubmit = async (data: FormData) => {
+    setSubmitError(null);
     try {
       await createMutation.mutateAsync({
         id: shipmentId,
@@ -105,14 +120,24 @@ export function AddCostEntryForm({
       });
       form.reset();
       onClose();
-    } catch (e) {
-      console.error(e);
+    } catch (e: any) {
+      const msg =
+        e.response?.data?.message || e.message || 'Failed to save cost entry';
+      setSubmitError(Array.isArray(msg) ? msg.join(', ') : msg);
     }
   };
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={localize('Add Cost Entry')}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        {submitError && (
+          <div
+            role="alert"
+            className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
+          >
+            {submitError}
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-4">
           <Select
             label={localize('Cost Category *')}
@@ -143,7 +168,7 @@ export function AddCostEntryForm({
               { label: 'By Weight', value: 'by_weight' },
               { label: 'By Volume', value: 'by_volume' },
               { label: 'By Quantity', value: 'by_quantity' },
-              { label: 'Manual/Direct', value: 'manual' },
+              { label: 'Equal Split', value: 'equal_split' },
             ]}
             {...form.register('allocationMethod')}
             error={form.formState.errors.allocationMethod?.message}
@@ -164,9 +189,9 @@ export function AddCostEntryForm({
           />
         </div>
 
-        <div className="grid grid-cols-3 gap-4 p-4 border rounded-md bg-gray-50">
-          <div className="col-span-3 pb-2 mb-2 border-b">
-            <h4 className="text-sm font-semibold text-gray-700">
+        <div className="grid grid-cols-3 gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+          <div className="col-span-3 mb-1 border-b border-slate-200 pb-2">
+            <h4 className="text-sm font-semibold text-slate-700">
               <LocalizedText text={'Financials'} />
             </h4>
           </div>
@@ -200,10 +225,10 @@ export function AddCostEntryForm({
               disabled={currency === 'ETB'}
             />
             {showFxWarning && (
-              <p className="text-xs text-red-600 mt-1">
+              <p className="mt-1 text-xs text-rose-600">
                 <LocalizedText
                   text={
-                    '\n                Warning: Rate differs by &gt;5% from official NBE rate (\n                '
+                    'Warning: Rate differs by >5% from official NBE rate ('
                   }
                 />
                 {nbeRate?.rate})
@@ -212,15 +237,12 @@ export function AddCostEntryForm({
           </div>
         </div>
 
-        <div className="flex items-center justify-between p-4 bg-blue-50 border border-blue-100 rounded-md">
-          <span className="text-sm text-blue-800 font-medium">
-            <LocalizedText
-              text={'\n            Computed ETB Value:\n          '}
-            />
+        <div className="flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50/70 p-4">
+          <span className="text-sm font-medium text-teal-900">
+            <LocalizedText text={'Computed ETB Value:'} />
           </span>
-          <span className="text-xl font-bold text-blue-900">
-            <LocalizedText text={'\n            ETB'} />
-            <LocalizedText text={' '} />
+          <span className="text-xl font-bold text-teal-900 tabular-nums">
+            ETB{' '}
             {computedEtb.toLocaleString(undefined, {
               minimumFractionDigits: 4,
               maximumFractionDigits: 4,

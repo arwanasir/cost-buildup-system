@@ -32,11 +32,13 @@ export interface CostSummary {
   totalAdditionalChargesEtb: string;
   grandTotalEtb: string;
   chargesByCategory: {
-    categoryId: string;
-    categoryName: string;
-    totalAmountEtb: string;
-    estimatedAmountEtb: string;
-    actualAmountEtb: string;
+    categoryId?: string;
+    categoryName?: string;
+    category?: string;
+    totalAmountEtb?: string;
+    amountEtb?: string;
+    estimatedAmountEtb?: string;
+    actualAmountEtb?: string;
   }[];
   variance: {
     estimatedTotalEtb: string;

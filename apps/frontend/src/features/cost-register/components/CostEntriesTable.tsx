@@ -107,16 +107,29 @@ export function CostEntriesTable({
           </tr>
         </thead>
         <tbody className="divide-y bg-white">
-          {Object.entries(grouped).map(([categoryName, catEntries]) => (
-            <React.Fragment key={categoryName}>
-              {/* Group Header Row */}
-              <tr className="bg-gray-100">
-                <td colSpan={8} className="px-4 py-2 font-bold text-gray-700">
-                  {categoryName}
-                </td>
-              </tr>
-              {/* Group Items */}
-              {catEntries.map((entry) => {
+          {Object.entries(grouped).map(([categoryName, catEntries]) => {
+            const categorySubtotal = catEntries.reduce((sum, entry) => {
+              if ((entry as any).reversedByEntryId) return sum;
+              return sum + (parseFloat(entry.amountEtb || '0') || 0);
+            }, 0);
+
+            return (
+              <React.Fragment key={categoryName}>
+                {/* Group Header Row */}
+                <tr className="bg-slate-100/90">
+                  <td colSpan={4} className="px-4 py-2.5 font-bold text-slate-800">
+                    <span>{categoryName}</span>
+                    <span className="ml-2 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-500 ring-1 ring-slate-200">
+                      {catEntries.length}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2.5 text-right text-xs font-bold text-teal-800 tabular-nums">
+                    ETB {formatAmount4(categorySubtotal.toFixed(4))}
+                  </td>
+                  <td colSpan={3} />
+                </tr>
+                {/* Group Items */}
+                {catEntries.map((entry) => {
                 const isLocked =
                   isFinalised ||
                   entry.source === 'system' ||
@@ -258,7 +271,8 @@ export function CostEntriesTable({
                 );
               })}
             </React.Fragment>
-          ))}
+            );
+          })}
           {entries.length === 0 && (
             <tr>
               <td colSpan={8} className="px-4 py-8 text-center text-gray-500">

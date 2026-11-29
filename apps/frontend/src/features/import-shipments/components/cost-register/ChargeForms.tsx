@@ -1,6 +1,6 @@
 import { useUiText } from '@/lib/ui-text';
 import { LocalizedText } from '@/components/ui/LocalizedText';
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -23,6 +23,7 @@ interface BaseChargeFormProps {
   onClose: () => void;
   shipmentId: string;
   categoryCode: string;
+  fallbackCategoryCode?: string;
   costSubcategory?: string;
   title: string;
 }
@@ -32,16 +33,23 @@ function GenericChargeForm({
   onClose,
   shipmentId,
   categoryCode,
+  fallbackCategoryCode,
   costSubcategory,
   title,
 }: BaseChargeFormProps) {
   const localize = useUiText();
   const { data: categories } = useCostCategories();
   const createMutation = useCreateCostEntry();
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const category = useMemo(() => {
-    return categories?.find((c) => c.code === categoryCode);
-  }, [categories, categoryCode]);
+    return (
+      categories?.find((c) => c.code === categoryCode) ||
+      (fallbackCategoryCode
+        ? categories?.find((c) => c.code === fallbackCategoryCode)
+        : undefined)
+    );
+  }, [categories, categoryCode, fallbackCategoryCode]);
 
   const form = useForm<ChargeFormData>({
     resolver: zodResolver(chargeSchema),
@@ -56,6 +64,7 @@ function GenericChargeForm({
 
   useEffect(() => {
     if (isOpen) {
+      setSubmitError(null);
       form.reset({
         providerName: '',
         invoiceNumber: '',
@@ -68,6 +77,7 @@ function GenericChargeForm({
 
   const onSubmit = async (data: ChargeFormData) => {
     if (!category) return;
+    setSubmitError(null);
     try {
       await createMutation.mutateAsync({
         id: shipmentId,
@@ -78,7 +88,7 @@ function GenericChargeForm({
           providerName: data.providerName,
           invoiceNumber: data.invoiceNumber,
           invoiceDate: data.invoiceDate,
-          amountForeign: data.amountEtb, // Since it's an ETB local charge, foreign=ETB and fxRate=1
+          amountForeign: data.amountEtb,
           amountEtb: data.amountEtb,
           currency: 'ETB',
           fxRate: 1,
@@ -87,21 +97,31 @@ function GenericChargeForm({
         },
       });
       onClose();
-    } catch (e) {
-      console.error(e);
+    } catch (e: any) {
+      const msg =
+        e.response?.data?.message || e.message || 'Failed to record charge entry';
+      setSubmitError(Array.isArray(msg) ? msg.join(', ') : msg);
     }
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={title}>
+    <Modal isOpen={isOpen} onClose={onClose} title={localize(title)}>
       {!category ? (
-        <div className="text-red-500 p-4">
-          <LocalizedText text={'\n          Error: Cost category "'} />
+        <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+          <LocalizedText text={'Error: Cost category "'} />
           {categoryCode}
-          <LocalizedText text={'" not found in system.\n        '} />
+          <LocalizedText text={'" not found in system.'} />
         </div>
       ) : (
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          {submitError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
+            >
+              {submitError}
+            </div>
+          )}
           <Input
             label={localize('Provider Name *')}
             {...form.register('providerName')}
@@ -182,12 +202,13 @@ export const PortChargesForm = (
 export const StorageChargesForm = (
   props: Omit<
     BaseChargeFormProps,
-    'categoryCode' | 'costSubcategory' | 'title'
+    'categoryCode' | 'fallbackCategoryCode' | 'costSubcategory' | 'title'
   >,
 ) => (
   <GenericChargeForm
     {...props}
-    categoryCode="PORT_HANDLING"
+    categoryCode="STORAGE"
+    fallbackCategoryCode="PORT_HANDLING"
     costSubcategory="Demurrage/Storage"
     title="Record Warehouse/Storage Charges"
   />

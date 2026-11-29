@@ -28,6 +28,7 @@ export function MarkActualModal({
 }) {
   const localize = useUiText();
   const markActualMutation = useMarkCostEntryActual();
+  const [submitError, setSubmitError] = React.useState<string | null>(null);
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -61,6 +62,7 @@ export function MarkActualModal({
 
   const onSubmit = async (data: FormData) => {
     if (!entry) return;
+    setSubmitError(null);
     try {
       await markActualMutation.mutateAsync({
         id: entry.id,
@@ -70,8 +72,12 @@ export function MarkActualModal({
         },
       });
       onClose();
-    } catch (e) {
-      console.error(e);
+    } catch (e: any) {
+      const msg =
+        e.response?.data?.message ||
+        e.message ||
+        'Failed to convert estimate to actual';
+      setSubmitError(Array.isArray(msg) ? msg.join(', ') : msg);
     }
   };
 
@@ -95,6 +101,14 @@ export function MarkActualModal({
       </div>
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        {submitError && (
+          <div
+            role="alert"
+            className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
+          >
+            {submitError}
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-4">
           <Input
             label={localize('Actual Invoice Number *')}

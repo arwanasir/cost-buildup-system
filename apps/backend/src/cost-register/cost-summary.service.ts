@@ -47,7 +47,16 @@ export class CostSummaryService {
       let actualTotal = new Decimal(0);
       let totalAdditionalChargesEtb = new Decimal(0);
 
-      const chargesByCategory = new Map();
+      const chargesByCategory = new Map<
+        string,
+        {
+          categoryId: string;
+          categoryName: string;
+          estimated: Decimal;
+          actual: Decimal;
+          total: Decimal;
+        }
+      >();
 
       for (const entry of costEntries) {
         // Exclude reversed entries to avoid double counting
@@ -57,10 +66,24 @@ export class CostSummaryService {
         totalAdditionalChargesEtb = totalAdditionalChargesEtb.plus(amountEtb);
 
         // Group by category
-        const catName =
-          categoryMap.get(entry.costCategoryId) || 'Unknown Category';
-        const currentSum = chargesByCategory.get(catName) || new Decimal(0);
-        chargesByCategory.set(catName, currentSum.plus(amountEtb));
+        const catId = String(entry.costCategoryId || 'unknown');
+        const catName = String(
+          categoryMap.get(entry.costCategoryId) || 'Unknown Category',
+        );
+        const current = chargesByCategory.get(catId) || {
+          categoryId: catId,
+          categoryName: catName,
+          estimated: new Decimal(0),
+          actual: new Decimal(0),
+          total: new Decimal(0),
+        };
+        current.total = current.total.plus(amountEtb);
+        if (entry.isEstimated) {
+          current.estimated = current.estimated.plus(amountEtb);
+        } else {
+          current.actual = current.actual.plus(amountEtb);
+        }
+        chargesByCategory.set(catId, current);
 
         // Estimate vs Actual
         if (entry.isEstimated) {
@@ -76,10 +99,15 @@ export class CostSummaryService {
 
       // Format charges by category
       const chargesByCategoryFormatted = Array.from(
-        chargesByCategory.entries(),
-      ).map(([category, amount]) => ({
-        category,
-        amountEtb: amount.toFixed(4),
+        chargesByCategory.values(),
+      ).map((cat) => ({
+        categoryId: cat.categoryId,
+        categoryName: cat.categoryName,
+        category: cat.categoryName,
+        estimatedAmountEtb: cat.estimated.toFixed(4),
+        actualAmountEtb: cat.actual.toFixed(4),
+        totalAmountEtb: cat.total.toFixed(4),
+        amountEtb: cat.total.toFixed(4),
       }));
 
       // Variance Math: (Actual - Estimated)

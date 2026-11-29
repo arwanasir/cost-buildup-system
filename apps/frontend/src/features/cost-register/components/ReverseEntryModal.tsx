@@ -30,6 +30,7 @@ export function ReverseEntryModal({
 }) {
   const localize = useUiText();
   const reverseMutation = useReverseCostEntry();
+  const [submitError, setSubmitError] = React.useState<string | null>(null);
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -39,19 +40,25 @@ export function ReverseEntryModal({
   });
 
   React.useEffect(() => {
-    if (isOpen) form.reset();
+    if (isOpen) {
+      setSubmitError(null);
+      form.reset();
+    }
   }, [isOpen, form]);
 
   const onSubmit = async (data: FormData) => {
     if (!entry) return;
+    setSubmitError(null);
     try {
       await reverseMutation.mutateAsync({
         id: entry.id,
         data: { reason: data.reason },
       });
       onClose();
-    } catch (e) {
-      console.error(e);
+    } catch (e: any) {
+      const msg =
+        e.response?.data?.message || e.message || 'Failed to reverse cost entry';
+      setSubmitError(Array.isArray(msg) ? msg.join(', ') : msg);
     }
   };
 
@@ -83,6 +90,14 @@ export function ReverseEntryModal({
       </div>
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        {submitError && (
+          <div
+            role="alert"
+            className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
+          >
+            {submitError}
+          </div>
+        )}
         <Input
           label={localize('Reversal Reason (Audit Trail) *')}
           {...form.register('reason')}
