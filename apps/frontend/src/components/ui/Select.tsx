@@ -30,11 +30,13 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           className={`block min-h-11 w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-3.5 pr-10 text-sm shadow-sm shadow-slate-950/[.02] focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 ${error ? 'border-red-300' : ''} ${className}`}
           {...props}
         >
-          <option value="" disabled>
-            <LocalizedText
-              text={'\n            Select an option\n          '}
-            />
-          </option>
+          {!options.some((opt) => opt.value === '') && (
+            <option value="" disabled>
+              <LocalizedText
+                text={'\n            Select an option\n          '}
+              />
+            </option>
+          )}
           {options.map((opt) => (
             <option key={opt.value} value={opt.value}>
               {opt.translate === false ? opt.label : localize(opt.label)}

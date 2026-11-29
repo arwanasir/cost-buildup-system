@@ -18,11 +18,17 @@ export function Stepper({ steps, currentStepIndex = 0 }: StepperProps) {
     <nav aria-label={localize('Progress')}>
       <ol className="flex items-center">
         {steps.map((step, index) => {
-          const isCompleted = index < currentStepIndex;
-          const isCurrent = index === currentStepIndex;
+          const hasExplicitStatus = Boolean(step.status);
+          const isCompleted = hasExplicitStatus
+            ? step.status === 'complete'
+            : index < currentStepIndex;
+          const isCurrent = hasExplicitStatus
+            ? step.status === 'current'
+            : index === currentStepIndex;
           return (
             <li
               key={step.id}
+              aria-current={isCurrent ? 'step' : undefined}
               className={`relative ${index !== steps.length - 1 ? 'pr-8 sm:pr-20' : ''}`}
             >
               <div className="flex items-center">
@@ -62,8 +68,16 @@ export function Stepper({ steps, currentStepIndex = 0 }: StepperProps) {
                   />
                 )}
               </div>
-              <div className="mt-2 text-xs font-medium text-gray-500 uppercase tracking-wide">
-                {step.label}
+              <div
+                className={`mt-2 text-xs uppercase tracking-wide ${
+                  isCurrent
+                    ? 'font-semibold text-blue-600'
+                    : isCompleted
+                      ? 'font-medium text-gray-800'
+                      : 'font-medium text-gray-500'
+                }`}
+              >
+                {localize(step.label)}
               </div>
             </li>
           );

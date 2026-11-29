@@ -17,7 +17,18 @@ export function mapPurchaseOrderStatusFilter(status?: string) {
   return status === 'processing' ? 'lc_applied' : status;
 }
 
-export type Incoterm = 'FOB' | 'CIF' | 'EXW' | 'CFR' | 'CPT' | 'DAP';
+export type Incoterm =
+  | 'EXW'
+  | 'FCA'
+  | 'FAS'
+  | 'FOB'
+  | 'CFR'
+  | 'CIF'
+  | 'CPT'
+  | 'CIP'
+  | 'DAP'
+  | 'DPU'
+  | 'DDP';
 
 export interface PurchaseOrderLine {
   id: string;

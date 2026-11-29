@@ -24,18 +24,18 @@ export function getShipmentEligiblePurchaseOrders(
 }
 
 const INCOTERMS = [
-  'EXW',
-  'FCA',
-  'FAS',
-  'FOB',
-  'CFR',
-  'CIF',
-  'CPT',
-  'CIP',
-  'DAP',
-  'DPU',
-  'DDP',
-].map((val) => ({ label: val, value: val }));
+  { label: 'EXW - Ex Works', value: 'EXW' },
+  { label: 'FCA - Free Carrier', value: 'FCA' },
+  { label: 'FAS - Free Alongside Ship', value: 'FAS' },
+  { label: 'FOB - Free On Board', value: 'FOB' },
+  { label: 'CFR - Cost and Freight', value: 'CFR' },
+  { label: 'CIF - Cost, Insurance & Freight', value: 'CIF' },
+  { label: 'CPT - Carriage Paid To', value: 'CPT' },
+  { label: 'CIP - Carriage & Insurance Paid To', value: 'CIP' },
+  { label: 'DAP - Delivered at Place', value: 'DAP' },
+  { label: 'DPU - Delivered at Place Unloaded', value: 'DPU' },
+  { label: 'DDP - Delivered Duty Paid', value: 'DDP' },
+];
 
 const fullSchema = z.object({
   poId: z.string().min(1, 'Purchase Order is required'),
