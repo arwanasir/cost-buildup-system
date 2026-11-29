@@ -79,7 +79,7 @@ export interface BankAccount {
   ibanOrAccount: string;
   currency: string;
   isDefault: boolean;
-  isActive: boolean;
+  isActive?: boolean;
 }
 
 export const useAddBankAccount = () => {

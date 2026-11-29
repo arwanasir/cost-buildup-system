@@ -222,7 +222,9 @@ export function SupplierDetailPage() {
             </h4>
             <Table
               columns={bankColumns}
-              data={(supplier.bankAccounts || []).filter((b) => b.isActive)}
+              data={(supplier.bankAccounts || []).filter(
+                (b) => b.isActive !== false,
+              )}
             />
           </div>
         )}
