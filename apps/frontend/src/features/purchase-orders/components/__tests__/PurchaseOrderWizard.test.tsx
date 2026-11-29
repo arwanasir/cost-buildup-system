@@ -191,4 +191,39 @@ describe('PurchaseOrderWizard', () => {
     expect(await screen.findByText('Supplier is required')).toBeInTheDocument();
     expect(screen.getByText('PO Header')).toBeInTheDocument();
   });
+
+  it('warns immediately and blocks advancing when the same item is selected on two lines', async () => {
+    renderWithProviders(
+      <PurchaseOrderWizard isOpen={true} onClose={() => {}} />,
+    );
+
+    const supplierSelect = (await screen.findByLabelText(/Supplier \*/i)) as HTMLSelectElement;
+    fireEvent.change(supplierSelect, { target: { value: 'sup-1' } });
+    fireEvent.click(screen.getByRole('button', { name: /Next Step/i }));
+
+    const firstItemSelect = (await screen.findByLabelText(/Item \*/i)) as HTMLSelectElement;
+    fireEvent.change(firstItemSelect, { target: { value: 'item-1' } });
+    fireEvent.change(screen.getAllByLabelText(/Quantity/i)[0], {
+      target: { value: '5' },
+    });
+    fireEvent.change(screen.getAllByLabelText(/Unit Price/i)[0], {
+      target: { value: '10' },
+    });
+
+    // Add a second line item and select the same item
+    fireEvent.click(screen.getByRole('button', { name: /\+ Add Line Item/i }));
+    const itemSelects = screen.getAllByLabelText(/Item \*/i) as HTMLSelectElement[];
+    fireEvent.change(itemSelects[1], { target: { value: 'item-1' } });
+
+    expect(
+      await screen.findByText(/This item is already selected on line 1/i),
+    ).toBeInTheDocument();
+
+    // Trying to advance to Step 3 must remain blocked on Step 2
+    fireEvent.click(screen.getByRole('button', { name: /Next Step/i }));
+    expect(
+      await screen.findByText(/Please complete the required fields/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Estimated Logistics Costs/i)).not.toBeInTheDocument();
+  });
 });

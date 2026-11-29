@@ -45,11 +45,17 @@ export class PurchaseOrdersService {
         );
       }
 
-      // 1. Generate PO Number
+      // 1. Validate unique items across lines & generate PO Number
+      const itemIds = createPoDto.lines.map((l) => l.itemId);
+      if (new Set(itemIds).size !== itemIds.length) {
+        throw new BadRequestException(
+          'Duplicate item detected in PO lines. Each item can only be added once per Purchase Order.',
+        );
+      }
+
       const poNumber = await this.numberingService.generateNextNumber('po');
 
       // 2. Fetch items to get defaultHsCodes
-      const itemIds = createPoDto.lines.map((l) => l.itemId);
       const itemsList = await tx.query.items.findMany({
         where: inArray(schema.items.id, itemIds),
       });
@@ -352,6 +358,12 @@ export class PurchaseOrdersService {
       if (!po) throw new NotFoundException(`PO ${poId} not found`);
       if (po.status !== 'draft')
         throw new BadRequestException('Can only add lines in draft status');
+
+      if ((po.poLines as any[]).some((line) => line.itemId === dto.itemId)) {
+        throw new BadRequestException(
+          'This item is already in the Purchase Order. Please update the existing line quantity instead.',
+        );
+      }
 
       const nextLineNo = (po.poLines as any[]).length + 1;
 

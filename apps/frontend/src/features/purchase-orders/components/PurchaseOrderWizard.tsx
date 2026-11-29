@@ -61,7 +61,23 @@ const poWizardSchema = z.object({
         estimatedDutyRate: z.number().min(0).optional(),
       }),
     )
-    .min(1, 'At least one line item is required'),
+    .min(1, 'At least one line item is required')
+    .superRefine((lines, ctx) => {
+      const firstIndexByItem = new Map<string, number>();
+      lines.forEach((line, index) => {
+        if (!line.itemId) return;
+        const existingIndex = firstIndexByItem.get(line.itemId);
+        if (existingIndex !== undefined) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [index, 'itemId'],
+            message: `This item is already selected on line ${existingIndex + 1}. Please adjust its quantity instead.`,
+          });
+        } else {
+          firstIndexByItem.set(line.itemId, index);
+        }
+      });
+    }),
 
   estimatedFreightEtb: z.number().min(0).optional(),
   estimatedInsuranceEtb: z.number().min(0).optional(),
@@ -216,6 +232,11 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
       shouldValidate: true,
       shouldDirty: true,
     });
+
+    if (lines.length > 1) {
+      void trigger('lines');
+    }
+
     const item = itemsList.find((i) => i.id === itemId);
     if (!item) return;
 
@@ -601,11 +622,30 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
                   .mul(new Decimal(watch(`lines.${index}.unitPrice`) || 0))
                   .toFixed(4);
 
-                const itemOptions = itemsList.map((item) => ({
-                  label: `${item.itemCode} - ${item.name}`,
-                  value: item.id,
-                  translate: false,
-                }));
+                const duplicateOfLineIndex = selectedItemId
+                  ? lines.findIndex(
+                      (l, idx) => idx !== index && l.itemId === selectedItemId,
+                    )
+                  : -1;
+                const duplicateItemMessage =
+                  duplicateOfLineIndex !== -1
+                    ? `${localize('This item is already selected on line')} ${duplicateOfLineIndex + 1}. ${localize('Please adjust its quantity instead.')}`
+                    : undefined;
+
+                const itemOptions = itemsList.map((item) => {
+                  const usedOnLineIndex = lines.findIndex(
+                    (l, idx) => idx !== index && l.itemId === item.id,
+                  );
+                  const baseLabel = `${item.itemCode} - ${item.name}`;
+                  return {
+                    label:
+                      usedOnLineIndex !== -1
+                        ? `${baseLabel} (${localize('Already on line')} ${usedOnLineIndex + 1})`
+                        : baseLabel,
+                    value: item.id,
+                    translate: false,
+                  };
+                });
 
                 const tariffCodes = Array.from(
                   new Set([
@@ -650,7 +690,10 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
                           onChange={(e) =>
                             handleSelectItem(index, e.target.value)
                           }
-                          error={errors.lines?.[index]?.itemId?.message}
+                          error={
+                            errors.lines?.[index]?.itemId?.message ||
+                            duplicateItemMessage
+                          }
                           disabled={isLoadingItems}
                         />
                       </div>
