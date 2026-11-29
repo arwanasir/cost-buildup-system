@@ -157,8 +157,36 @@ export class LettersOfCreditService {
         throw new NotFoundException(`LC ${lcId} not found`);
       }
 
-      if (lc.status === 'settled') {
-        throw new BadRequestException(`Cannot amend LC in ${lc.status} status`);
+      if (!['opened', 'advised'].includes(lc.status)) {
+        throw new BadRequestException(
+          lc.status === 'amended'
+            ? 'This LC has already been amended and cannot be amended again.'
+            : `Cannot amend LC in ${lc.status} status`,
+        );
+      }
+
+      const existingAmendments = await tx.query.lcAmendments.findMany({
+        where: eq(schema.lcAmendments.lcId, lcId),
+      });
+      if (existingAmendments.length > 0) {
+        throw new BadRequestException(
+          'This LC has already been amended and cannot be amended again.',
+        );
+      }
+
+      if (tx.query?.lcBankCharges?.findMany) {
+        const existingCharges = await tx.query.lcBankCharges.findMany({
+          where: eq(schema.lcBankCharges.lcId, lcId),
+        });
+        const hasExistingAmendmentFee = existingCharges.some(
+          (c: any) =>
+            c.chargeType === 'amendment_fee' && Number(c.amountEtb) > 0,
+        );
+        if (hasExistingAmendmentFee) {
+          throw new BadRequestException(
+            'An amendment fee has already been recorded for this LC.',
+          );
+        }
       }
 
       if (
@@ -171,9 +199,6 @@ export class LettersOfCreditService {
         );
       }
 
-      const existingAmendments = await tx.query.lcAmendments.findMany({
-        where: eq(schema.lcAmendments.lcId, lcId),
-      });
       const amendmentNo = existingAmendments.length + 1;
 
       if (amendLcDto.newExpiryDate && amendLcDto.newLastShipmentDate) {

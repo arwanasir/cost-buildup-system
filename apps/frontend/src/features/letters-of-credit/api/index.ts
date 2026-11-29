@@ -61,6 +61,7 @@ export interface LetterOfCredit {
   pos?: { id?: string; poNumber: string; currency?: string }[];
   gmApprovedBy?: string | null;
   documents?: LcRequiredDocument[];
+  charges?: any[];
   amendments?: any[];
 }
 

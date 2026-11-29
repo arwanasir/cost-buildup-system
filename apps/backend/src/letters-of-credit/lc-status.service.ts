@@ -19,7 +19,7 @@ export class LcStatusService {
     applied: ['opened'],
     opened: ['advised', 'amended'],
     advised: ['docs_submitted', 'amended'],
-    amended: ['advised', 'docs_submitted'],
+    amended: ['docs_submitted'],
     docs_submitted: ['docs_received'],
     docs_received: ['docs_checked'],
     docs_checked: ['accepted', 'discrepancies_found'],

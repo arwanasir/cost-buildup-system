@@ -34,7 +34,7 @@ const ALLOWED_TRANSITIONS: Record<string, string[]> = {
   applied: ['opened'],
   opened: ['advised', 'amended'],
   advised: ['docs_submitted', 'amended'],
-  amended: ['advised', 'docs_submitted'],
+  amended: ['docs_submitted'],
   docs_submitted: ['docs_received'],
   docs_received: ['docs_checked'],
   docs_checked: ['accepted', 'discrepancies_found'],
@@ -120,6 +120,15 @@ export function LetterOfCreditDetailPage() {
     lc.status === 'applied' ? !needsGmApproval || !!lc.gmApprovedBy : true;
 
   const allowedNext = ALLOWED_TRANSITIONS[lc.status] || [];
+  const alreadyAmended =
+    lc.status === 'amended' ||
+    (lc.amendments?.length ?? 0) > 0 ||
+    (lc.charges || []).some(
+      (c: any) => c.chargeType === 'amendment_fee' && Number(c.amountEtb) > 0,
+    );
+  const visibleNext = allowedNext.filter(
+    (next) => !(next === 'amended' && alreadyAmended),
+  );
   const requiredDocs = (lc.documents || []).filter(
     (d) => d.isRequired !== false,
   );
@@ -131,7 +140,7 @@ export function LetterOfCreditDetailPage() {
   ).length;
   const docsAllReady =
     docsMissingUploadCount === 0 && docsNotReceivedCount === 0;
-  const hasDocGatedNext = allowedNext.some((next) =>
+  const hasDocGatedNext = visibleNext.some((next) =>
     DOC_GATED_TARGETS.has(next),
   );
 
@@ -173,6 +182,7 @@ export function LetterOfCreditDetailPage() {
   };
 
   const handleAmendSubmit = async (data: AmendFormData) => {
+    if (amendLc.isPending || alreadyAmended) return;
     setActionError(null);
     amendLc.reset();
     try {
@@ -261,7 +271,7 @@ export function LetterOfCreditDetailPage() {
 
           {/* Advance Status Dropdown or Buttons */}
           {canAdvance &&
-            allowedNext.map((next) =>
+            visibleNext.map((next) =>
               next === 'amended' ? (
                 <PermissionGate permission="lc:write" key={next}>
                   <Button

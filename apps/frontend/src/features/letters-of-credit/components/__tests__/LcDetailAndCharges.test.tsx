@@ -1,12 +1,33 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/server';
 import { renderWithProviders } from '@/test/utils';
 import { BankChargesPanel } from '../BankChargesPanel';
 import { RequiredDocumentsChecklist } from '../RequiredDocumentsChecklist';
+import { LetterOfCreditDetailPage } from '../../pages/LetterOfCreditDetailPage';
 import type { LetterOfCredit } from '../../api';
 import { useAuthStore } from '@/store/auth.store';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+
+const renderDetailRoute = () => {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <MemoryRouter initialEntries={['/letters-of-credit/lc-1']}>
+      <QueryClientProvider client={queryClient}>
+        <Routes>
+          <Route
+            path="/letters-of-credit/:id"
+            element={<LetterOfCreditDetailPage />}
+          />
+        </Routes>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+};
 
 const API_URL = 'http://localhost:3000/api/v1';
 
@@ -126,5 +147,82 @@ describe('LC BankChargesPanel & RequiredDocumentsChecklist', () => {
     await waitFor(() => {
       expect(uploadCalled).toBe(true);
     });
+  });
+
+  it('hides Advance to advised after amending and hides Amend LC once an amendment or amendment fee exists', async () => {
+    server.use(
+      http.get(`${API_URL}/settings`, () => HttpResponse.json([])),
+      http.get(`${API_URL}/letters-of-credit/lc-1/charges`, () =>
+        HttpResponse.json([]),
+      ),
+      http.get(`${API_URL}/letters-of-credit/lc-1`, () =>
+        HttpResponse.json({
+          ...baseLc,
+          status: 'amended',
+          amendments: [
+            {
+              id: 'amd-1',
+              amendmentNo: 1,
+              description: 'Extend shipment',
+              amountDelta: '0.0000',
+              createdAt: '2026-11-29T00:00:00Z',
+            },
+          ],
+          charges: [
+            {
+              id: 'chg-1',
+              chargeType: 'amendment_fee',
+              amountEtb: '1500.0000',
+              chargeDate: '2026-11-29',
+            },
+          ],
+        }),
+      ),
+    );
+
+    renderDetailRoute();
+
+    await screen.findByText('LC-2026-01');
+    expect(
+      screen.getByRole('button', { name: /Advance to docs submitted/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Advance to advised/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Amend LC/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('hides Amend LC even in advised status if an amendment was already recorded', async () => {
+    server.use(
+      http.get(`${API_URL}/settings`, () => HttpResponse.json([])),
+      http.get(`${API_URL}/letters-of-credit/lc-1/charges`, () =>
+        HttpResponse.json([]),
+      ),
+      http.get(`${API_URL}/letters-of-credit/lc-1`, () =>
+        HttpResponse.json({
+          ...baseLc,
+          status: 'advised',
+          amendments: [
+            {
+              id: 'amd-1',
+              amendmentNo: 1,
+              description: 'Already amended',
+              amountDelta: '0.0000',
+              createdAt: '2026-11-29T00:00:00Z',
+            },
+          ],
+          charges: [],
+        }),
+      ),
+    );
+
+    renderDetailRoute();
+
+    await screen.findByText('LC-2026-01');
+    expect(
+      screen.queryByRole('button', { name: /Amend LC/i }),
+    ).not.toBeInTheDocument();
   });
 });
