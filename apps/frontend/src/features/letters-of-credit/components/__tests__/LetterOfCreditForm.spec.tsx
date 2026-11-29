@@ -84,6 +84,8 @@ describe('LetterOfCreditForm', () => {
                 poNumber: 'PO-001',
                 totalAmount: '1000',
                 currency: 'USD',
+                incoterm: 'CIP',
+                estimatedShipmentDate: '2026-12-15',
                 lcId: null,
               },
               {
@@ -268,6 +270,15 @@ describe('LetterOfCreditForm', () => {
     selectSupplier();
     await screen.findByText('PO-001');
     fireEvent.click(screen.getAllByRole('checkbox')[0]);
+
+    // Auto-fills incoterm & latest shipment date from PO-001
+    await waitFor(() => {
+      expect(incotermSelect.value).toBe('CIP');
+      expect(
+        (screen.getByLabelText(/Latest Shipment Date/i) as HTMLInputElement)
+          .value,
+      ).toBe('2026-12-15');
+    });
 
     // Latest rate mock is 120.5, PO-001 is 1000 -> ETB 120,500.0000
     expect(

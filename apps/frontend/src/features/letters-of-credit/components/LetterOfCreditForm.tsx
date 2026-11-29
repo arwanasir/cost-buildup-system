@@ -1,6 +1,6 @@
 import { useUiText } from '@/lib/ui-text';
 import { LocalizedText } from '@/components/ui/LocalizedText';
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -155,21 +155,40 @@ export function LetterOfCreditForm() {
     [poData?.data],
   );
 
-  // Sync supplier default currency & selected PO currency, and auto-calculate amountForeign
+  const lastSyncedPoSelectionRef = useRef<string>('');
+
+  // Sync supplier default currency & selected PO fields (currency, incoterm, latest shipment date), and auto-calculate amountForeign
   useEffect(() => {
     if (!watchSupplierId) return;
     const selectedSupplier = activeSuppliers?.data?.find(
       (s) => s.id === watchSupplierId,
     );
+    const poSelectionKey = watchPoIds.join(',');
     if (watchPoIds.length > 0) {
       const firstPo = availablePos.find((p) => p.id === watchPoIds[0]);
-      if (firstPo?.currency && firstPo.currency !== watchCurrency) {
-        setValue('currency', firstPo.currency, { shouldValidate: true });
+      if (firstPo && lastSyncedPoSelectionRef.current !== poSelectionKey) {
+        lastSyncedPoSelectionRef.current = poSelectionKey;
+        if (firstPo.currency && firstPo.currency !== watchCurrency) {
+          setValue('currency', firstPo.currency, { shouldValidate: true });
+        }
+        if (firstPo.incoterm) {
+          setValue('incoterm', firstPo.incoterm, { shouldValidate: true });
+        }
+        if (firstPo.estimatedShipmentDate) {
+          setValue(
+            'lastShipmentDate',
+            String(firstPo.estimatedShipmentDate).slice(0, 10),
+            { shouldValidate: true },
+          );
+        }
       }
-    } else if (selectedSupplier?.defaultCurrency) {
-      setValue('currency', selectedSupplier.defaultCurrency, {
-        shouldValidate: true,
-      });
+    } else {
+      lastSyncedPoSelectionRef.current = '';
+      if (selectedSupplier?.defaultCurrency) {
+        setValue('currency', selectedSupplier.defaultCurrency, {
+          shouldValidate: true,
+        });
+      }
     }
   }, [
     watchSupplierId,

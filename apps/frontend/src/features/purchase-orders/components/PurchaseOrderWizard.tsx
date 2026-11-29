@@ -210,8 +210,9 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
         setValue('currency', selectedSupplier.defaultCurrency, {
           shouldValidate: true,
         });
-        if (selectedSupplier.country)
-          setValue('countryOfOrigin', selectedSupplier.country);
+      }
+      if (selectedSupplier?.country) {
+        setValue('countryOfOrigin', selectedSupplier.country);
       }
     }
   }, [watchSupplierId, activeSuppliers, setValue]);
