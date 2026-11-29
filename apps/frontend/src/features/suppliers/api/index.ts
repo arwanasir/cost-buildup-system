@@ -67,7 +67,7 @@ export const useUpdateSupplier = () => {
 export const useDeactivateSupplier = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => api.delete(`/suppliers/${id}`),
+    mutationFn: (id: string) => api.delete(`/suppliers/${id}/deactivate`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['suppliers'] }),
   });
 };

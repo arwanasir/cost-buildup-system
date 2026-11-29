@@ -14,6 +14,7 @@ import {
   ErrorState,
   Badge,
   PermissionGate,
+  FormError,
 } from '@/components/ui';
 
 export function SuppliersListPage({
@@ -109,6 +110,7 @@ export function SuppliersListPage({
         <div className="flex gap-2">
           <PermissionGate permission="suppliers:write">
             <button
+              type="button"
               onClick={() => openEdit(row)}
               className="text-blue-600 hover:text-blue-900 font-medium text-sm"
             >
@@ -118,7 +120,11 @@ export function SuppliersListPage({
           {row.isActive && (
             <PermissionGate permission="suppliers:write">
               <button
-                onClick={() => setDeactivateSupplier(row)}
+                type="button"
+                onClick={() => {
+                  deactivateMutation.reset();
+                  setDeactivateSupplier(row);
+                }}
                 className="text-red-600 hover:text-red-900 font-medium text-sm"
               >
                 <LocalizedText
@@ -271,8 +277,13 @@ export function SuppliersListPage({
               onSuccess: () => setDeactivateSupplier(null),
             })
           }
-          onClose={() => setDeactivateSupplier(null)}
-        />
+          onClose={() => {
+            deactivateMutation.reset();
+            setDeactivateSupplier(null);
+          }}
+        >
+          <FormError error={deactivateMutation.error} />
+        </ConfirmDialog>
       )}
     </div>
   );
