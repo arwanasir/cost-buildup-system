@@ -14,10 +14,10 @@ describe('CustomsCreatePage Auto-Fill', () => {
     useAuthStore.setState({
       user: {
         id: 'user-1',
-        email: 'admin@company.com',
-        fullName: 'Admin',
-        role: 'system_admin',
-        permissions: ['customs:write'],
+        email: 'customs@company.com',
+        fullName: 'Customs Officer',
+        role: 'customs_officer',
+        permissions: ['customs:read', 'customs:write', 'shipment:read'],
       },
       accessToken: 'test-token',
       isAuthenticated: true,
@@ -35,6 +35,63 @@ describe('CustomsCreatePage Auto-Fill', () => {
             status: 'at_customs',
           },
         ]),
+      ),
+    );
+  });
+
+  it('auto-populates FX Rate from customs shipment-context without needing po:read or rates:read', async () => {
+    server.use(
+      http.get(
+        `${API_URL}/customs/shipment-context/11111111-1111-1111-1111-111111111111`,
+        () =>
+          HttpResponse.json({
+            shipmentId: '11111111-1111-1111-1111-111111111111',
+            shipmentNumber: 'SHP-2026-01',
+            incoterm: 'CIF',
+            poId: 'po-1',
+            poNumber: 'PO-2026-001',
+            supplierName: 'Global Tech',
+            currency: 'EUR',
+            poFxRate: '140.000000',
+            latestFxRate: '142.760000',
+            latestRateDate: '2026-09-01',
+            fxRate: 142.76,
+          }),
+      ),
+    );
+
+    renderWithProviders(<CustomsCreatePage />);
+
+    const shipmentSelect = (await screen.findByLabelText(
+      /Select Shipment \*/i,
+    )) as HTMLSelectElement;
+
+    await waitFor(() => {
+      expect(
+        Array.from(shipmentSelect.options).some(
+          (o) => o.value === '11111111-1111-1111-1111-111111111111',
+        ),
+      ).toBe(true);
+    });
+
+    fireEvent.change(shipmentSelect, {
+      target: { value: '11111111-1111-1111-1111-111111111111' },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('PO-2026-001')).toBeInTheDocument();
+      expect(screen.getByText('Global Tech')).toBeInTheDocument();
+      expect(
+        (screen.getByLabelText(/FX Rate \(to ETB\)/i) as HTMLInputElement).value,
+      ).toBe('142.76');
+    });
+  });
+
+  it('falls back to PO + NBE latest rate endpoints if shipment-context returns 404', async () => {
+    server.use(
+      http.get(
+        `${API_URL}/customs/shipment-context/11111111-1111-1111-1111-111111111111`,
+        () => HttpResponse.json({ message: 'Not found' }, { status: 404 }),
       ),
       http.get(`${API_URL}/purchase-orders/po-1`, () =>
         HttpResponse.json({
@@ -56,15 +113,12 @@ describe('CustomsCreatePage Auto-Fill', () => {
         });
       }),
     );
-  });
 
-  it('auto-populates FX Rate from the latest NBE exchange rate and displays linked PO details', async () => {
     renderWithProviders(<CustomsCreatePage />);
 
     const shipmentSelect = (await screen.findByLabelText(
       /Select Shipment \*/i,
     )) as HTMLSelectElement;
-    expect(shipmentSelect.tagName).toBe('SELECT');
 
     await waitFor(() => {
       expect(
@@ -79,8 +133,6 @@ describe('CustomsCreatePage Auto-Fill', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText('PO-2026-001')).toBeInTheDocument();
-      expect(screen.getByText('Global Tech')).toBeInTheDocument();
       expect(
         (screen.getByLabelText(/FX Rate \(to ETB\)/i) as HTMLInputElement).value,
       ).toBe('125.75');

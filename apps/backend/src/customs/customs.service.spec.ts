@@ -306,5 +306,63 @@ describe('CustomsService', () => {
         releaseReference: 'REL-001',
       });
     });
+
+    it('returns shipment context with linked PO currency and latest NBE exchange rate', async () => {
+      mockDb.query = {
+        importShipments: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'shp-1',
+            shipmentNumber: 'SHP-001',
+            incoterm: 'CIF',
+            poId: 'po-1',
+            po: {
+              poNumber: 'PO-001',
+              currency: 'EUR',
+              fxRate: '140.000000',
+              incoterm: 'CIF',
+              suppliers: { id: 'sup-1', name: 'Euro Supplier' },
+            },
+          }),
+        },
+        nbeExchangeRates: {
+          findFirst: jest.fn().mockResolvedValue({
+            currency: 'EUR',
+            rate: '142.760000',
+            rateDate: '2026-09-01',
+          }),
+        },
+      };
+
+      const ctx = await service.getShipmentContext('shp-1');
+      expect(ctx).toEqual({
+        shipmentId: 'shp-1',
+        shipmentNumber: 'SHP-001',
+        incoterm: 'CIF',
+        poId: 'po-1',
+        poNumber: 'PO-001',
+        supplierName: 'Euro Supplier',
+        currency: 'EUR',
+        poFxRate: '140.000000',
+        latestFxRate: '142.760000',
+        latestRateDate: '2026-09-01',
+        fxRate: 142.76,
+      });
+    });
+
+    it('uses db.query relations in findOne when available so item names and currency load', async () => {
+      const detailedDecl = {
+        id: 'decl-1',
+        shipment: { po: { currency: 'USD' } },
+        items: [{ id: 'item-1', shipmentItem: { poLine: { item: { name: 'Steel' } } } }],
+        payments: [],
+      };
+      mockDb.query = {
+        customsDeclarations: {
+          findFirst: jest.fn().mockResolvedValue(detailedDecl),
+        },
+      };
+
+      await expect(service.findOne('decl-1')).resolves.toEqual(detailedDecl);
+    });
   });
 });

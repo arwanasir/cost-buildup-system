@@ -5,7 +5,11 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useCreateDeclaration, type CreateDeclarationDto } from '../api';
+import {
+  useCreateDeclaration,
+  useCustomsShipmentContext,
+  type CreateDeclarationDto,
+} from '../api';
 import { useShipments } from '@/features/import-shipments/api';
 import { usePurchaseOrder } from '@/features/purchase-orders/api';
 import { useLatestExchangeRate } from '@/features/exchange-rates/api';
@@ -45,25 +49,57 @@ export function CustomsCreatePage() {
 
   const selectedShipmentId = form.watch('shipmentId');
   const selectedShipment = shipments.find((s) => s.id === selectedShipmentId);
-  const { data: linkedPo } = usePurchaseOrder(selectedShipment?.poId || '');
-  const linkedCurrency = linkedPo?.currency || 'USD';
-  const { data: latestRate } = useLatestExchangeRate(linkedCurrency);
+  const { data: shipmentContext, isLoading: loadingContext } =
+    useCustomsShipmentContext(selectedShipmentId || '');
+  const { data: linkedPo } = usePurchaseOrder(
+    loadingContext || shipmentContext?.poId ? '' : selectedShipment?.poId || '',
+  );
+  const linkedCurrency =
+    shipmentContext?.currency ||
+    (selectedShipment as any)?.po?.currency ||
+    linkedPo?.currency ||
+    '';
+  const { data: latestRate } = useLatestExchangeRate(
+    shipmentContext?.latestFxRate ? '' : linkedCurrency,
+  );
 
   useEffect(() => {
     if (!selectedShipmentId) return;
+    if (shipmentContext?.fxRate && shipmentContext.fxRate > 0) {
+      form.setValue('fxRate', shipmentContext.fxRate, {
+        shouldValidate: true,
+      });
+      return;
+    }
     const normalizedCurrency = linkedCurrency.trim().toUpperCase();
+    if (!normalizedCurrency) return;
     if (normalizedCurrency === 'ETB') {
       form.setValue('fxRate', 1, { shouldValidate: true });
     } else if (latestRate?.rate) {
       form.setValue('fxRate', parseFloat(latestRate.rate), {
         shouldValidate: true,
       });
-    } else if (linkedPo?.fxRate) {
-      form.setValue('fxRate', parseFloat(linkedPo.fxRate), {
-        shouldValidate: true,
-      });
+    } else if (
+      (selectedShipment as any)?.po?.fxRate ||
+      linkedPo?.fxRate
+    ) {
+      form.setValue(
+        'fxRate',
+        parseFloat((selectedShipment as any)?.po?.fxRate || linkedPo?.fxRate),
+        {
+          shouldValidate: true,
+        },
+      );
     }
-  }, [selectedShipmentId, linkedCurrency, latestRate, linkedPo?.fxRate, form]);
+  }, [
+    selectedShipmentId,
+    shipmentContext,
+    linkedCurrency,
+    latestRate,
+    selectedShipment,
+    linkedPo?.fxRate,
+    form,
+  ]);
 
   const onSubmit = async (data: FormData) => {
     try {
@@ -127,26 +163,39 @@ export function CustomsCreatePage() {
                   <div>
                     <span className="text-blue-700">PO: </span>
                     <span className="font-semibold">
-                      {linkedPo?.poNumber || selectedShipment.poId.substring(0, 8)}
+                      {shipmentContext?.poNumber ||
+                        linkedPo?.poNumber ||
+                        (selectedShipment as any)?.po?.poNumber ||
+                        selectedShipment.poId.substring(0, 8)}
                     </span>
                   </div>
                   <div>
                     <span className="text-blue-700">Supplier: </span>
                     <span className="font-semibold">
-                      {linkedPo?.supplier?.name || '—'}
+                      {shipmentContext?.supplierName ||
+                        linkedPo?.supplier?.name ||
+                        (selectedShipment as any)?.po?.suppliers?.name ||
+                        '—'}
                     </span>
                   </div>
                   <div>
                     <span className="text-blue-700">Incoterm: </span>
                     <span className="font-semibold">
-                      {selectedShipment.incoterm || linkedPo?.incoterm || '—'}
+                      {shipmentContext?.incoterm ||
+                        selectedShipment.incoterm ||
+                        linkedPo?.incoterm ||
+                        '—'}
                     </span>
                   </div>
                   <div>
                     <span className="text-blue-700">Currency / Rate: </span>
                     <span className="font-semibold font-mono">
-                      {linkedCurrency}
-                      {latestRate?.rate ? ` @ ${latestRate.rate}` : ''}
+                      {linkedCurrency || '—'}
+                      {shipmentContext?.latestFxRate || latestRate?.rate
+                        ? ` @ ${shipmentContext?.latestFxRate || latestRate?.rate}`
+                        : shipmentContext?.fxRate
+                          ? ` @ ${shipmentContext.fxRate}`
+                          : ''}
                     </span>
                   </div>
                 </div>

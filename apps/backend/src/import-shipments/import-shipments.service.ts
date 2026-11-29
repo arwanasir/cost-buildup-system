@@ -323,6 +323,15 @@ export class ImportShipmentsService {
 
     return this.db.query.importShipments.findMany({
       where: conditions.length > 0 ? and(...conditions) : undefined,
+      with: {
+        po: {
+          with: {
+            suppliers: {
+              columns: { id: true, name: true },
+            },
+          },
+        },
+      },
     });
   }
 

@@ -114,6 +114,32 @@ export interface CreateReleaseDto {
 
 // --- Hooks ---
 
+export interface CustomsShipmentContext {
+  shipmentId: string;
+  shipmentNumber: string;
+  incoterm: string | null;
+  poId: string;
+  poNumber: string | null;
+  supplierName: string | null;
+  currency: string;
+  poFxRate: string | null;
+  latestFxRate: string | null;
+  latestRateDate: string | null;
+  fxRate: number;
+}
+
+export const useCustomsShipmentContext = (shipmentId: string) => {
+  return useQuery({
+    queryKey: ['customs-shipment-context', shipmentId],
+    queryFn: () =>
+      api
+        .get<CustomsShipmentContext>(`/customs/shipment-context/${shipmentId}`)
+        .then((res) => res.data),
+    enabled: !!shipmentId,
+    retry: false,
+  });
+};
+
 export const useCustomsDeclarations = (params?: {
   status?: string;
   shipmentId?: string;
