@@ -21,7 +21,7 @@ export function GoodsReceiptFormPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { data: shipmentsResponse, isLoading: loadingShipments } =
-    useShipments();
+    useShipments({ status: 'cleared,partially_received,received' });
   const shipments = Array.isArray(shipmentsResponse)
     ? shipmentsResponse
     : shipmentsResponse?.data || [];

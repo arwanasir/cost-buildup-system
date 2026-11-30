@@ -18,6 +18,7 @@ function DashboardCard({
   to,
   isLoading,
   isError,
+  onRetry,
 }: {
   title: string;
   value: number | string;
@@ -29,6 +30,7 @@ function DashboardCard({
   to?: string;
   isLoading: boolean;
   isError: boolean;
+  onRetry?: () => void;
 }) {
   const localize = useUiText();
 
@@ -51,6 +53,14 @@ function DashboardCard({
       <p className="mt-3 text-sm text-red-600">
         <LocalizedText text={'Error loading data'} />
       </p>
+      {onRetry && (
+        <button
+          onClick={onRetry}
+          className="mt-2 text-xs font-semibold text-rose-600 underline hover:text-rose-800"
+        >
+          <LocalizedText text={'Retry'} />
+        </button>
+      )}
     </>
   ) : (
     <div className="flex h-full flex-col justify-between">
@@ -116,6 +126,7 @@ export function DashboardPage() {
     data: summary,
     isLoading: summaryLoading,
     isError: summaryError,
+    refetch: refetchSummary,
   } = useQuery({
     queryKey: ['dashboard', 'summary'],
     queryFn: async () => {
@@ -153,6 +164,17 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-7">
+      {summaryError && (
+        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          <span><LocalizedText text={'Dashboard data could not be loaded.'} /></span>
+          <button
+            onClick={() => void refetchSummary()}
+            className="ml-4 font-semibold underline hover:text-rose-900"
+          >
+            <LocalizedText text={'Retry'} />
+          </button>
+        </div>
+      )}
       <section className="workflow-hero relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0b1322] via-[#102033] to-[#0f3b3c] px-6 py-7 text-white shadow-xl shadow-slate-900/15 sm:px-8 sm:py-8">
         <div className="pointer-events-none absolute -right-12 -top-24 h-72 w-72 rounded-full border-[38px] border-teal-400/10" />
         <div className="pointer-events-none absolute -bottom-28 right-24 h-60 w-60 rounded-full bg-teal-400/15 blur-3xl" />
@@ -301,6 +323,7 @@ export function DashboardPage() {
           }
           isLoading={summaryLoading}
           isError={summaryError}
+          onRetry={() => void refetchSummary()}
         />
 
         <DashboardCard

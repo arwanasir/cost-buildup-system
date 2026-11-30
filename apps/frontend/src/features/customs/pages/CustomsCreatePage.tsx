@@ -52,7 +52,7 @@ export function CustomsCreatePage() {
   const { data: shipmentContext, isLoading: loadingContext } =
     useCustomsShipmentContext(selectedShipmentId || '');
   const { data: linkedPo } = usePurchaseOrder(
-    loadingContext || shipmentContext?.poId ? '' : selectedShipment?.poId || '',
+    !loadingContext && !shipmentContext?.poId ? selectedShipment?.poId || '' : '',
   );
   const linkedCurrency =
     shipmentContext?.currency ||

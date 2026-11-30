@@ -54,6 +54,7 @@ export interface Shipment {
   eta?: string;
   totalWeightKg?: string;
   totalVolumeCbm?: string;
+  isFinalised?: boolean;
   items: ShipmentItem[];
   commercialInvoice?: CommercialInvoice;
   commercialInvoices?: CommercialInvoice[];

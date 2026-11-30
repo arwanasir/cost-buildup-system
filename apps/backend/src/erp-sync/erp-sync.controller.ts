@@ -8,6 +8,7 @@ import {
   UseGuards,
   Inject,
   Req,
+  NotFoundException,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { PermissionGuard } from '../auth/guards/permissions.guards';
@@ -74,7 +75,7 @@ export class ErpSyncController {
       .select()
       .from(schema.erpSyncLog)
       .where(eq(schema.erpSyncLog.id, id));
-    if (!log) throw new Error('Log not found');
+    if (!log) throw new NotFoundException('Sync log not found');
 
     await this.db
       .update(schema.erpSyncLog)

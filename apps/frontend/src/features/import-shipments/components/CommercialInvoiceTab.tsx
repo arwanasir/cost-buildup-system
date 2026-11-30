@@ -14,6 +14,7 @@ import {
 import { useCreateCommercialInvoice, useAcknowledgeVariance } from '../api';
 import type { Shipment } from '../api';
 import { usePurchaseOrder } from '@/features/purchase-orders/api';
+import { useLatestExchangeRate } from '@/features/exchange-rates/api';
 import { formatAmount4 } from '@/lib/money';
 
 const ciSchema = z.object({
@@ -75,18 +76,28 @@ export function CommercialInvoiceTab({ shipment }: { shipment: Shipment }) {
     },
   });
 
+  const watchedCurrency = form.watch('currency');
+
+  // Live NBE rate sync — keep FX rate up-to-date as currency changes
+  const { data: nbeRate } = useLatestExchangeRate(
+    watchedCurrency && watchedCurrency !== 'ETB' ? watchedCurrency : '',
+  );
+
   // The PO is fetched after this component mounts. Refresh untouched form defaults
   // when it arrives, without overwriting values the user has already entered.
   useEffect(() => {
     if (!po || form.formState.isDirty) return;
+    const rate = nbeRate?.rate
+      ? parseFloat(nbeRate.rate)
+      : parseFloat(String(po.fxRate || '1'));
     form.reset({
       invoiceNumber: '',
       invoiceDate: new Date().toISOString().split('T')[0],
       currency: po.currency || 'USD',
-      fxRate: parseFloat(String(po.fxRate || '1')),
+      fxRate: rate,
       items: defaultItems,
     });
-  }, [defaultItems, form, form.formState.isDirty, po]);
+  }, [defaultItems, form, form.formState.isDirty, po, nbeRate]);
 
   const { fields } = useFieldArray({
     control: form.control,

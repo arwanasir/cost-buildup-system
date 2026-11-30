@@ -1,6 +1,6 @@
 import { NotificationsService } from '../notifications/notifications.service';
 import { InventoryClient } from './clients/inventory.client';
-import { Injectable, Inject, Logger } from '@nestjs/common';
+import { Injectable, Inject, Logger, NotFoundException, InternalServerErrorException } from '@nestjs/common';
 import { DRIZZLE } from '@/db/db.token';
 import * as schema from '@/db/schema';
 import { eq, inArray, and } from 'drizzle-orm';
@@ -36,7 +36,7 @@ export class InventoryPostingService {
         .where(eq(schema.goodsReceipts.grnNumber, grnIdentifier));
       if (results.length > 0) grn = results[0];
     }
-    if (!grn) throw new Error('GRN ' + grnIdentifier + ' not found');
+    if (!grn) throw new NotFoundException('GRN ' + grnIdentifier + ' not found');
 
     const grnItems = await this.db
       .select()
@@ -68,7 +68,7 @@ export class InventoryPostingService {
       const si: any = shipmentItemMap.get(item.shipmentItemId);
       if (!si) {
         if (useFinalCosts) {
-          throw new Error(
+          throw new InternalServerErrorException(
             `Shipment item ${item.shipmentItemId} is missing for final inventory posting`,
           );
         }
@@ -76,7 +76,7 @@ export class InventoryPostingService {
       }
       const lc: any = lcMap.get(item.shipmentItemId);
       if (useFinalCosts && !lc?.perUnitLandedCostEtb) {
-        throw new Error(
+        throw new InternalServerErrorException(
           `Final landed cost is missing for shipment item ${item.shipmentItemId}`,
         );
       }
@@ -120,7 +120,7 @@ export class InventoryPostingService {
       .select()
       .from(schema.goodsReceipts)
       .where(eq(schema.goodsReceipts.id, grnId));
-    if (!grn) throw new Error(`GRN ${grnId} not found`);
+    if (!grn) throw new NotFoundException(`GRN ${grnId} not found`);
 
     const grnItems = await this.db
       .select()
@@ -130,7 +130,7 @@ export class InventoryPostingService {
       new Decimal(String(item.acceptedQuantity)).greaterThan(0),
     );
     if (acceptedItems.length === 0) {
-      throw new Error(
+      throw new InternalServerErrorException(
         `GRN ${grn.grnNumber} has no accepted quantity to adjust`,
       );
     }
@@ -160,7 +160,7 @@ export class InventoryPostingService {
           ?.perUnitLandedCostEtb,
     );
     if (missingLandedCostItem) {
-      throw new Error(
+      throw new InternalServerErrorException(
         `Final landed cost is missing for GRN item ${missingLandedCostItem.id}`,
       );
     }
@@ -176,7 +176,7 @@ export class InventoryPostingService {
       return this.post(grnId, undefined, true);
     }
     if (postedCount !== acceptedItems.length) {
-      throw new Error(
+      throw new InternalServerErrorException(
         `Inventory posting is incomplete for GRN ${grn.grnNumber}; retry its original posting before applying a cost adjustment`,
       );
     }
@@ -187,7 +187,7 @@ export class InventoryPostingService {
         grnItem.shipmentItemId,
       );
       if (!shipmentItem || !landedCost) {
-        throw new Error(
+        throw new InternalServerErrorException(
           `Final landed cost data is missing for GRN item ${grnItem.id}`,
         );
       }
@@ -231,7 +231,7 @@ export class InventoryPostingService {
       response?.transaction_id ||
       response?.postingId;
     if (!transactionId || response?.status === 'error') {
-      throw new Error(
+      throw new InternalServerErrorException(
         response?.message ||
           'Inventory ERP did not confirm the final cost adjustment',
       );
@@ -266,7 +266,7 @@ export class InventoryPostingService {
         .select()
         .from(schema.erpSyncLog)
         .where(eq(schema.erpSyncLog.id, existingLogId));
-      if (!existing.length) throw new Error('Sync log not found');
+      if (!existing.length) throw new NotFoundException('Sync log not found');
       log = existing[0];
     } else {
       const [newLog] = await this.db

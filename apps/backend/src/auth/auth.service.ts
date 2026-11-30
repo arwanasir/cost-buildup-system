@@ -22,8 +22,6 @@ import { ConfigService } from '@nestjs/config';
 import { AuditService } from '@/audit/audit.service';
 // import { RolePermission, Role } from './permissions';
 
-// TODO
-
 const max_failed_attempt = 5;
 const lockout_duration_ms = 15 * 60 * 1000;
 const attempt_ms = 10 * 60 * 1000;

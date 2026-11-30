@@ -24,17 +24,17 @@ export function getShipmentEligiblePurchaseOrders(
 }
 
 const INCOTERMS = [
-  { label: 'EXW - Ex Works', value: 'EXW' },
-  { label: 'FCA - Free Carrier', value: 'FCA' },
-  { label: 'FAS - Free Alongside Ship', value: 'FAS' },
-  { label: 'FOB - Free On Board', value: 'FOB' },
-  { label: 'CFR - Cost and Freight', value: 'CFR' },
-  { label: 'CIF - Cost, Insurance & Freight', value: 'CIF' },
-  { label: 'CPT - Carriage Paid To', value: 'CPT' },
-  { label: 'CIP - Carriage & Insurance Paid To', value: 'CIP' },
-  { label: 'DAP - Delivered at Place', value: 'DAP' },
-  { label: 'DPU - Delivered at Place Unloaded', value: 'DPU' },
-  { label: 'DDP - Delivered Duty Paid', value: 'DDP' },
+  { label: 'EXW', value: 'EXW', translate: false },
+  { label: 'FCA', value: 'FCA', translate: false },
+  { label: 'FAS', value: 'FAS', translate: false },
+  { label: 'FOB', value: 'FOB', translate: false },
+  { label: 'CFR', value: 'CFR', translate: false },
+  { label: 'CIF', value: 'CIF', translate: false },
+  { label: 'CPT', value: 'CPT', translate: false },
+  { label: 'CIP', value: 'CIP', translate: false },
+  { label: 'DAP', value: 'DAP', translate: false },
+  { label: 'DPU', value: 'DPU', translate: false },
+  { label: 'DDP', value: 'DDP', translate: false },
 ];
 
 const fullSchema = z.object({

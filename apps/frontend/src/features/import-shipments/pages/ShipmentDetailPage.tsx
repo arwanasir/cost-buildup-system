@@ -287,7 +287,7 @@ export function ShipmentDetailPage() {
                     >
                       <LocalizedText
                         text={
-                          '\n                      Item ID\n                    '
+                          '\n                      Item\n                    '
                         }
                       />
                     </th>

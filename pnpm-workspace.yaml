@@ -1,0 +1,14 @@
+packages:
+  - apps/*
+
+allowBuilds:
+  "@parcel/watcher": true
+  "@scarf/scarf": false
+  "@tailwindcss/oxide": true
+  "@swc/core": true
+  bcrypt: true
+  canvas: true
+  esbuild: true
+  lightningcss: true
+  sharp: true
+  unrs-resolver: true

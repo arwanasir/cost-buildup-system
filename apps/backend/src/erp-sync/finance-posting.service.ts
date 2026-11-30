@@ -30,7 +30,7 @@ export class FinancePostingService {
       .select()
       .from(schema.goodsReceipts)
       .where(eq(schema.goodsReceipts.id, grnId));
-    if (!grn) throw new Error('GRN not found');
+    if (!grn) throw new NotFoundException('GRN not found');
 
     const grnItems = await this.db
       .select()
@@ -120,7 +120,7 @@ export class FinancePostingService {
         .select()
         .from(schema.erpSyncLog)
         .where(eq(schema.erpSyncLog.id, existingLogId));
-      if (!existing.length) throw new Error('Sync log not found');
+      if (!existing.length) throw new NotFoundException('Sync log not found');
       log = existing[0];
     } else {
       const [newLog] = await this.db
@@ -194,7 +194,7 @@ export class FinancePostingService {
       .select()
       .from(schema.erpSyncLog)
       .where(eq(schema.erpSyncLog.id, logId));
-    if (!log) throw new Error('Sync log not found');
+    if (!log) throw new NotFoundException('Sync log not found');
 
     const payload = (log.payload ?? {}) as Record<string, any>;
     if (payload.source_id && (!payload.source_type || payload.source_type === 'grn')) {
@@ -232,7 +232,7 @@ export class FinancePostingService {
           .from(schema.journalEntries)
           .where(eq(schema.journalEntries.id, log.entityId));
         if (!journal) {
-          throw new Error(`Journal entry ${log.entityId} not found`);
+          throw new NotFoundException(`Journal entry ${log.entityId} not found`);
         }
         journalRecordId = journal.id;
         journalId = journal.id;
