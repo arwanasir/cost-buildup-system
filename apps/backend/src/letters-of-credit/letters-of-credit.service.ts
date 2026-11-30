@@ -576,12 +576,6 @@ export class LettersOfCreditService {
       throw new NotFoundException(`Document ${docId} not found on LC ${lcId}`);
     }
 
-    if (isReceived && !existingDoc.objectKey) {
-      throw new BadRequestException(
-        'Please upload the document file before marking it as received.',
-      );
-    }
-
     const [updated] = await this.db
       .update(schema.lcRequiredDocuments)
       .set({ isReceived })

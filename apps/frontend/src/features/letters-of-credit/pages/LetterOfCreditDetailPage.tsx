@@ -132,14 +132,10 @@ export function LetterOfCreditDetailPage() {
   const requiredDocs = (lc.documents || []).filter(
     (d) => d.isRequired !== false,
   );
-  const docsMissingUploadCount = requiredDocs.filter(
-    (d) => !d.objectKey,
-  ).length;
   const docsNotReceivedCount = requiredDocs.filter(
     (d) => !d.isReceived,
   ).length;
-  const docsAllReady =
-    docsMissingUploadCount === 0 && docsNotReceivedCount === 0;
+  const docsAllReady = docsNotReceivedCount === 0;
   const hasDocGatedNext = visibleNext.some((next) =>
     DOC_GATED_TARGETS.has(next),
   );
@@ -150,7 +146,7 @@ export function LetterOfCreditDetailPage() {
     if (DOC_GATED_TARGETS.has(nextStatus) && !docsAllReady) {
       setActionError(
         localize(
-          'All required documents must be uploaded and marked as received (switch ON) before advancing.',
+          'All required documents must be marked as received (switch ON) before advancing.',
         ),
       );
       return;
@@ -313,7 +309,7 @@ export function LetterOfCreditDetailPage() {
         >
           <LocalizedText
             text={
-              'Upload every required document and ensure its Received switch is ON before advancing to document presentation stages.'
+              'Mark every required document as received (switch ON) before advancing to document presentation stages.'
             }
           />
         </div>

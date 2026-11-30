@@ -122,12 +122,6 @@ export class LcStatusService {
           where: eq(schema.lcRequiredDocuments.lcId, lcId),
         });
         const requiredDocs = docs.filter((d: any) => d.isRequired !== false);
-        const missingUploads = requiredDocs.filter((d: any) => !d.objectKey);
-        if (missingUploads.length > 0) {
-          throw new BadRequestException(
-            'All required LC documents must be uploaded before advancing status.',
-          );
-        }
         const unreceivedDocs = requiredDocs.filter((d: any) => !d.isReceived);
         if (unreceivedDocs.length > 0) {
           throw new BadRequestException(

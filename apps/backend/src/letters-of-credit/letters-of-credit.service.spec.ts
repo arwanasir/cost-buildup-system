@@ -266,7 +266,7 @@ describe('Letters Of Credit Module Tests', () => {
       ).rejects.toThrow(/Invalid status transition from amended to advised/);
     });
 
-    it('blocks advancing to docs_submitted unless all required docs are uploaded and received', async () => {
+    it('blocks advancing to docs_submitted unless all required docs are marked as received', async () => {
       mockTx.query.lettersOfCredit.findFirst.mockResolvedValueOnce({
         id: 'lc1',
         status: 'advised',
@@ -291,7 +291,7 @@ describe('Letters Of Credit Module Tests', () => {
             id: 'doc-1',
             isRequired: true,
             isReceived: true,
-            objectKey: 'letters-of-credit/lc1/bl/file.pdf',
+            objectKey: null,
           },
         ]),
       };
@@ -427,7 +427,7 @@ describe('Letters Of Credit Module Tests', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('rejects marking a document received if no file was uploaded', async () => {
+    it('allows marking a document received directly via switch without requiring LC upload', async () => {
       mockDb.query.lcRequiredDocuments = {
         findFirst: jest.fn().mockResolvedValueOnce({
           id: 'doc-1',
@@ -435,10 +435,12 @@ describe('Letters Of Credit Module Tests', () => {
           objectKey: null,
         }),
       };
+      mockDb.returning.mockResolvedValueOnce([
+        { id: 'doc-1', lcId: 'lc1', isReceived: true },
+      ]);
 
-      await expect(
-        lcService.markDocumentReceived('lc1', 'doc-1', true),
-      ).rejects.toThrow(BadRequestException);
+      const updated = await lcService.markDocumentReceived('lc1', 'doc-1', true);
+      expect(updated.isReceived).toBe(true);
     });
   });
 });

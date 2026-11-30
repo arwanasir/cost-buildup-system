@@ -99,21 +99,19 @@ describe('LC BankChargesPanel & RequiredDocumentsChecklist', () => {
     expect(values).not.toContain('amendment_fee');
   });
 
-  it('shows Required and Pending badges, requires upload before marking received, and updates on upload', async () => {
-    let uploadCalled = false;
+  it('shows Required and Pending badges and allows toggling the Received switch directly without upload', async () => {
+    let receivedPatchBody: any = null;
     server.use(
-      http.post(
-        `${API_URL}/letters-of-credit/lc-1/documents/doc-1/upload`,
-        () => {
-          uploadCalled = true;
+      http.patch(
+        `${API_URL}/letters-of-credit/lc-1/documents/doc-1`,
+        async ({ request }) => {
+          receivedPatchBody = await request.json();
           return HttpResponse.json({
             id: 'doc-1',
             lcId: 'lc-1',
             documentType: 'bl',
             isRequired: true,
             isReceived: true,
-            objectKey: 'letters-of-credit/lc-1/bl/doc.pdf',
-            fileName: 'bl-copy.pdf',
           });
         },
       ),
@@ -125,28 +123,46 @@ describe('LC BankChargesPanel & RequiredDocumentsChecklist', () => {
 
     expect(screen.getByText('Required')).toBeInTheDocument();
     expect(screen.getAllByText(/Pending/i).length).toBeGreaterThan(0);
+    expect(container.querySelector('input[type="file"]')).toBeNull();
 
-    // Toggling switch without uploading file warns user instead of allowing
+    // Toggling switch directly marks document received without needing an upload
     const toggleBtn = screen.getByRole('switch');
     fireEvent.click(toggleBtn);
-    expect(
-      await screen.findByText(
-        /Please upload the document file before marking it as received/i,
-      ),
-    ).toBeInTheDocument();
-
-    // Uploading a file posts to /documents/doc-1/upload
-    const fileInput = container.querySelector(
-      'input[type="file"]',
-    ) as HTMLInputElement;
-    const file = new File(['pdf-bytes'], 'bl-copy.pdf', {
-      type: 'application/pdf',
-    });
-    fireEvent.change(fileInput, { target: { files: [file] } });
 
     await waitFor(() => {
-      expect(uploadCalled).toBe(true);
+      expect(receivedPatchBody).toEqual({ isReceived: true });
     });
+  });
+
+  it('blocks advancing to docs_submitted while a required document switch is not received', async () => {
+    let statusPatchCalled = false;
+    server.use(
+      http.get(`${API_URL}/settings`, () => HttpResponse.json([])),
+      http.get(`${API_URL}/letters-of-credit/lc-1/charges`, () =>
+        HttpResponse.json([]),
+      ),
+      http.get(`${API_URL}/letters-of-credit/lc-1`, () =>
+        HttpResponse.json(baseLc),
+      ),
+      http.patch(`${API_URL}/letters-of-credit/lc-1/status`, () => {
+        statusPatchCalled = true;
+        return HttpResponse.json({ ...baseLc, status: 'docs_submitted' });
+      }),
+    );
+
+    renderDetailRoute();
+
+    const advanceBtn = await screen.findByRole('button', {
+      name: /Advance to docs submitted/i,
+    });
+    fireEvent.click(advanceBtn);
+
+    expect(
+      await screen.findByText(
+        /All required documents must be marked as received \(switch ON\) before advancing\./i,
+      ),
+    ).toBeInTheDocument();
+    expect(statusPatchCalled).toBe(false);
   });
 
   it('hides Advance to advised after amending and hides Amend LC once an amendment or amendment fee exists', async () => {
