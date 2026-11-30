@@ -28,10 +28,10 @@ export function DualAmount({
 
   return (
     <div className={`flex flex-col text-sm ${className}`}>
-      <span className="font-medium text-gray-900">
+      <span className="font-semibold tabular-nums text-[var(--app-fg)]">
         {formatter(displayForeignAmount, displayForeignCurrency)}
       </span>
-      <span className="text-gray-500 text-xs">
+      <span className="mt-0.5 text-xs tabular-nums text-[var(--app-muted)]">
         {formatter(displayEtbAmount, 'ETB')}
       </span>
     </div>

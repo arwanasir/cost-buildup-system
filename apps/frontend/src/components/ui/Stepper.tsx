@@ -16,7 +16,7 @@ export function Stepper({ steps, currentStepIndex = 0 }: StepperProps) {
   const localize = useUiText();
   return (
     <nav aria-label={localize('Progress')}>
-      <ol className="flex items-center">
+      <ol className="flex items-start gap-0">
         {steps.map((step, index) => {
           const hasExplicitStatus = Boolean(step.status);
           const isCompleted = hasExplicitStatus
@@ -25,56 +25,60 @@ export function Stepper({ steps, currentStepIndex = 0 }: StepperProps) {
           const isCurrent = hasExplicitStatus
             ? step.status === 'current'
             : index === currentStepIndex;
+          const isLast = index === steps.length - 1;
+
           return (
             <li
               key={step.id}
               aria-current={isCurrent ? 'step' : undefined}
-              className={`relative ${index !== steps.length - 1 ? 'pr-8 sm:pr-20' : ''}`}
+              className={`relative flex flex-1 flex-col items-center ${!isLast ? 'pr-0' : ''}`}
             >
-              <div className="flex items-center">
+              {/* Connector line */}
+              {!isLast && (
                 <div
-                  className={`h-8 w-8 rounded-full flex items-center justify-center ring-2 ring-white z-10 ${
-                    isCompleted
-                      ? 'bg-blue-600'
-                      : isCurrent
-                        ? 'bg-blue-200 border-2 border-blue-600'
-                        : 'bg-gray-200'
-                  }`}
+                  className="absolute left-1/2 top-4 h-0.5 w-full"
+                  style={{ left: 'calc(50% + 1.25rem)' }}
+                  aria-hidden="true"
                 >
-                  {isCompleted ? (
-                    <svg
-                      className="w-5 h-5 text-white"
-                      fill="currentColor"
-                      viewBox="0 0 20 20"
-                    >
-                      <path
-                        fillRule="evenodd"
-                        d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                        clipRule="evenodd"
-                      />
-                    </svg>
-                  ) : (
-                    <span
-                      className={`text-sm font-medium ${isCurrent ? 'text-blue-600' : 'text-gray-500'}`}
-                    >
-                      {index + 1}
-                    </span>
-                  )}
-                </div>
-                {index !== steps.length - 1 && (
                   <div
-                    className={`absolute top-4 w-full h-0.5 ${isCompleted ? 'bg-blue-600' : 'bg-gray-200'}`}
-                    style={{ left: '2rem', width: 'calc(100% - 2rem)' }}
+                    className={`h-full transition-all duration-500 ${
+                      isCompleted
+                        ? 'bg-[var(--app-accent)]'
+                        : 'bg-[var(--app-border)]'
+                    }`}
+                    style={{ width: 'calc(100% - 2.5rem)' }}
                   />
+                </div>
+              )}
+
+              {/* Circle */}
+              <div
+                className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold ring-2 ring-offset-2 ring-offset-[var(--app-canvas)] transition-all duration-200 ${
+                  isCompleted
+                    ? 'bg-[var(--app-accent)] text-white ring-[var(--app-accent)]'
+                    : isCurrent
+                      ? 'bg-[var(--app-accent)]/10 text-[var(--app-accent)] ring-[var(--app-accent)]'
+                      : 'bg-[var(--app-surface)] text-[var(--app-muted)] ring-[var(--app-border)]'
+                }`}
+              >
+                {isCompleted ? (
+                  /* Checkmark */
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                  </svg>
+                ) : (
+                  <span>{index + 1}</span>
                 )}
               </div>
+
+              {/* Label */}
               <div
-                className={`mt-2 text-xs uppercase tracking-wide ${
+                className={`mt-2 max-w-[80px] text-center text-[11px] font-medium uppercase tracking-wide transition-colors ${
                   isCurrent
-                    ? 'font-semibold text-blue-600'
+                    ? 'text-[var(--app-accent)]'
                     : isCompleted
-                      ? 'font-medium text-gray-800'
-                      : 'font-medium text-gray-500'
+                      ? 'text-[var(--app-fg)]'
+                      : 'text-[var(--app-muted)]'
                 }`}
               >
                 {localize(step.label)}

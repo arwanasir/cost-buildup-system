@@ -45,11 +45,24 @@ export function AppLayout() {
         isDesktopOpen={isDesktopSidebarOpen}
         setIsMobileOpen={setIsMobileSidebarOpen}
       />
+
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="app-topbar z-20 flex min-h-[76px] shrink-0 items-center justify-between gap-3 border-b px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+        {/* ── Topbar ── */}
+        <header className="app-topbar relative z-20 flex min-h-[64px] shrink-0 items-center justify-between gap-3 border-b border-[var(--app-border)] bg-[var(--app-surface)] px-4 shadow-sm sm:px-6">
+          {/* Subtle gradient overlay */}
+          <div
+            className="pointer-events-none absolute inset-0 opacity-40"
+            aria-hidden="true"
+            style={{
+              background:
+                'linear-gradient(90deg, var(--app-accent-muted) 0%, transparent 50%)',
+            }}
+          />
+
+          {/* Left: hamburger + breadcrumb */}
+          <div className="relative flex min-w-0 items-center gap-3">
             <button
-              className="app-icon-button -ml-1"
+              className="app-icon-button -ml-1 shrink-0"
               onClick={toggleSidebar}
               aria-label={localize('Toggle navigation')}
               title={localize('Toggle navigation')}
@@ -57,45 +70,67 @@ export function AppLayout() {
             >
               <AppIcon name="menu" className="h-5 w-5" />
             </button>
+
             <div className="hidden min-w-0 sm:block">
-              <p className="text-xs font-semibold uppercase tracking-[.15em] text-slate-400">
-                <LocalizedText text={'Import operations'} />
+              <p className="text-[10px] font-bold uppercase tracking-[.18em] text-[var(--app-accent)]">
+                <LocalizedText text="Import Operations" />
               </p>
-              <p className="mt-1 truncate text-sm font-semibold text-slate-700">
-                <LocalizedText text={'Cost Buildup Management'} />
+              <p className="mt-0.5 truncate text-[13px] font-semibold text-[var(--app-fg)]">
+                <LocalizedText text="Cost Buildup Management" />
               </p>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+
+          {/* Right: controls */}
+          <div className="relative flex shrink-0 items-center gap-1 sm:gap-2">
             <LanguageSwitcher />
             <ThemeToggle />
             <NotificationBell />
-            <div className="mx-1 hidden h-9 border-l sm:block" />
-            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-teal-50 text-[11px] font-bold text-teal-800 ring-1 ring-teal-200 sm:h-9 sm:w-9 sm:text-xs">
+
+            {/* Divider */}
+            <div className="mx-1 hidden h-7 w-px bg-[var(--app-border)] sm:block" />
+
+            {/* User card */}
+            <div className="flex min-w-0 items-center gap-2.5">
+              {/* Avatar */}
+              <div className="relative grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white shadow-md sm:h-9 sm:w-9 sm:text-xs"
+                style={{
+                  background:
+                    'linear-gradient(135deg, var(--app-accent) 0%, #0d9488 100%)',
+                }}
+              >
                 {initials(displayName)}
+                {/* Online dot */}
+                <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[var(--app-surface)] bg-emerald-400 shadow-[0_0_6px_#34d399]" />
               </div>
+
+              {/* Name / role */}
               <div className="hidden min-w-0 max-w-[150px] md:block">
-                <p className="truncate text-sm font-semibold text-slate-800">
+                <p className="truncate text-[13px] font-semibold leading-tight text-[var(--app-fg)]">
                   {displayName}
                 </p>
-                <p className="truncate text-[11px] capitalize text-slate-500">
+                <p className="truncate text-[11px] capitalize leading-tight text-[var(--app-muted)]">
                   {localize(roleName)}
                 </p>
               </div>
             </div>
+
+            {/* Logout */}
             <button
               onClick={() => logout()}
               aria-label={t('common.logout')}
-              className="rounded-lg p-2 text-xs font-semibold text-slate-500 transition hover:bg-rose-50 hover:text-rose-700 sm:px-3 sm:text-sm"
+              title={t('common.logout')}
+              className="ml-1 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-[var(--app-muted)] transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30 dark:hover:text-red-400 sm:px-3"
             >
+              <AppIcon name="logout" className="h-4 w-4 shrink-0" />
               <span className="hidden sm:inline">{t('common.logout')}</span>
-              <AppIcon name="logout" className="h-4 w-4 sm:hidden" />
             </button>
           </div>
         </header>
+
+        {/* ── Main content ── */}
         <main className="app-main min-h-0 flex-1 overflow-x-hidden overflow-y-auto focus:outline-none">
-          <div className="app-content mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 sm:py-8 xl:px-9">
+          <div className="animate-fade-in app-content mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 sm:py-8 xl:px-9">
             <Outlet />
           </div>
         </main>

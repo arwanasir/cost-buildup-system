@@ -18,6 +18,7 @@ export * from './ErrorState';
 export * from './FormError';
 export * from './Skeleton';
 export * from './DualAmount';
+export * from './BackButton';
 export * from './LanguageSwitcher';
 export * from './NotificationBell';
 export * from './ThemeToggle';
