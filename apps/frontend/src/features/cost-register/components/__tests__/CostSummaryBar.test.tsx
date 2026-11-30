@@ -58,4 +58,27 @@ describe('CostSummaryBar', () => {
     expect(screen.getByText('ITM-001')).toBeInTheDocument();
     expect(screen.queryByText('uuid-item-1')).not.toBeInTheDocument();
   });
+
+  it('shows Actual Only label when no estimated costs exist', () => {
+    render(
+      <CostSummaryBar
+        summary={{
+          shipmentId: 'ship-1',
+          totalSupplierCostEtb: '100000.0000',
+          totalAdditionalChargesEtb: '2500.0000',
+          grandTotalEtb: '102500.0000',
+          chargesByCategory: [],
+          variance: {
+            estimatedTotalEtb: '0.0000',
+            actualTotalEtb: '2500.0000',
+            varianceAmountEtb: '2500.0000',
+            variancePercent: '0.00',
+          },
+          itemPreviews: [],
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Actual Only (No Estimates)')).toBeInTheDocument();
+  });
 });

@@ -62,8 +62,21 @@ export function AddCostEntryForm({
   useEffect(() => {
     if (isOpen) {
       setSubmitError(null);
+      form.reset({
+        costCategoryId: '',
+        costSubcategory: '',
+        providerName: '',
+        invoiceNumber: '',
+        invoiceDate: new Date().toISOString().split('T')[0],
+        currency: 'ETB',
+        amountForeign: 0,
+        fxRate: 1.0,
+        allocationMethod: 'by_value',
+        isEstimated: false,
+        attachment: '',
+      });
     }
-  }, [isOpen]);
+  }, [isOpen, form]);
 
   const selectedCategoryId = form.watch('costCategoryId');
   const currency = form.watch('currency');

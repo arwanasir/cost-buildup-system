@@ -473,6 +473,9 @@ export class ImportShipmentsService {
         .returning();
 
       return entry;
+    }).then((entry) => {
+      this.eventEmitter.emit('cost.changed', { shipmentId });
+      return entry;
     });
   }
 
@@ -529,6 +532,9 @@ export class ImportShipmentsService {
         })
         .returning();
 
+      return entry;
+    }).then((entry) => {
+      this.eventEmitter.emit('cost.changed', { shipmentId });
       return entry;
     });
   }

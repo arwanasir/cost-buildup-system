@@ -187,6 +187,7 @@ export class AllocationService {
           and(
             eq(schema.importCostEntries.shipmentId, shipmentId),
             isNull(schema.importCostEntries.reversedByEntryId),
+            isNull(schema.importCostEntries.reversesEntryId),
           ),
         );
 
@@ -198,7 +199,10 @@ export class AllocationService {
         .where(inArray(schema.costAllocations.costEntryId, entryIds));
 
       const allocatableEntries = entries.filter(
-        (entry: any) => entry.source !== 'commercial_invoice',
+        (entry: any) =>
+          entry.source !== 'commercial_invoice' &&
+          !entry.reversedByEntryId &&
+          !entry.reversesEntryId,
       );
 
       const allInsertData: any[] = [];

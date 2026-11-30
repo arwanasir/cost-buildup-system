@@ -59,8 +59,8 @@ export class CostSummaryService {
       >();
 
       for (const entry of costEntries) {
-        // Exclude reversed entries to avoid double counting
-        if (entry.reversedByEntryId) continue;
+        // Exclude both reversed originals and negative reversal offset rows (net impact = 0)
+        if (entry.reversedByEntryId || entry.reversesEntryId) continue;
 
         const amountEtb = new Decimal(String(entry.amountEtb));
         totalAdditionalChargesEtb = totalAdditionalChargesEtb.plus(amountEtb);

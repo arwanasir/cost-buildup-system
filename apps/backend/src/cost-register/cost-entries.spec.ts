@@ -398,4 +398,59 @@ describe('CostEntries & Summary Services', () => {
     expect(summary.itemPreviews[1].totalItemLandedCostEtb).toBe('19500.0000');
     expect(summary.itemPreviews[1].perUnitLandedCostEtb).toBe('1950.0000');
   });
+
+  it('excludes both reversed originals and negative reversal offsets from summary totals', async () => {
+    dbMock.select.mockReturnValue({
+      from: jest.fn((table) => {
+        if (table === schema.importShipments) {
+          return {
+            where: jest
+              .fn()
+              .mockResolvedValue([{ id: 'ship-1', isFinalised: false }]),
+          };
+        }
+        if (table === schema.shipmentItems) {
+          return {
+            where: jest.fn().mockResolvedValue([
+              {
+                id: 'item-1',
+                itemId: 'uuid-1',
+                ciValueEtb: '10000.00',
+                shippedQuantity: '10',
+              },
+            ]),
+          };
+        }
+        if (table === schema.importCostEntries) {
+          return {
+            where: jest.fn().mockResolvedValue([
+              {
+                costCategoryId: 'cat-1',
+                amountEtb: '2000.00',
+                isEstimated: false,
+                reversedByEntryId: 'rev-1',
+                reversesEntryId: null,
+              },
+              {
+                costCategoryId: 'cat-1',
+                amountEtb: '-2000.00',
+                isEstimated: false,
+                reversedByEntryId: null,
+                reversesEntryId: 'orig-1',
+              },
+            ]),
+          };
+        }
+        if (table === schema.costCategories) {
+          return jest
+            .fn()
+            .mockResolvedValue([{ id: 'cat-1', name: 'Freight' }])();
+        }
+      }),
+    });
+
+    const summary = await costSummaryService.getSummary('ship-1');
+    expect(summary.totalAdditionalChargesEtb).toBe('0.0000');
+    expect(summary.grandTotalEtb).toBe('10000.0000');
+  });
 });

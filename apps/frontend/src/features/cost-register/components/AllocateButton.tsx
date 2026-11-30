@@ -20,6 +20,9 @@ export function AllocateButton({
   const allocateMutation = useAllocateShipmentCosts();
   const { data: entries } = useShipmentCostEntries(shipmentId);
   const updateMutation = useUpdateCostEntry();
+  const hasActiveEntries = Boolean(
+    entries?.some((e) => !e.reversedByEntryId && !e.reversesEntryId),
+  );
 
   const [showDrawer, setShowDrawer] = useState(false);
   const [showBR12Warning, setShowBR12Warning] = useState(false);
@@ -80,7 +83,7 @@ export function AllocateButton({
         type="button"
         variant="outline"
         onClick={() => setShowDrawer(true)}
-        disabled={!entries?.length}
+        disabled={!hasActiveEntries}
       >
         <LocalizedText text={'View Allocations'} />
       </Button>
@@ -91,7 +94,7 @@ export function AllocateButton({
           variant="primary"
           onClick={handleAllocate}
           isLoading={allocateMutation.isPending || updateMutation.isPending}
-          disabled={isFinalised || !entries?.length}
+          disabled={isFinalised || !hasActiveEntries}
         >
           <LocalizedText text={'Allocate Costs'} />
         </Button>

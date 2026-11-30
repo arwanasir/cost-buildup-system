@@ -110,7 +110,7 @@ export function CostEntriesTable({
         <tbody className="divide-y bg-white">
           {Object.entries(grouped).map(([categoryName, catEntries]) => {
             const categorySubtotal = catEntries.reduce((sum, entry) => {
-              if (entry.reversedByEntryId) return sum;
+              if (entry.reversedByEntryId || entry.reversesEntryId) return sum;
               return sum + (parseFloat(entry.amountEtb || '0') || 0);
             }, 0);
 
@@ -192,9 +192,11 @@ export function CostEntriesTable({
                               <LocalizedText text={'Actual'} />
                             </Badge>
                           )}
-                          <Badge variant="secondary">
-                            <LocalizedText text={getSourceLabel(entry.source)} />
-                          </Badge>
+                          {!isManual && (
+                            <Badge variant="secondary">
+                              <LocalizedText text={getSourceLabel(entry.source)} />
+                            </Badge>
+                          )}
                         </div>
                       </td>
 
@@ -279,7 +281,8 @@ export function CostEntriesTable({
                               )}
                               {!entry.isEstimated && hasCostApprovePermission && (
                                 <Button
-                                  variant="danger"
+                                  variant="outline"
+                                  className="min-h-0 px-2.5 py-1 text-xs border-amber-300 text-amber-800 hover:bg-amber-50"
                                   onClick={() => onReverse(entry)}
                                 >
                                   <LocalizedText text={'Reverse'} />

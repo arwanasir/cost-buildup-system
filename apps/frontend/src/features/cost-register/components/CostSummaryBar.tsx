@@ -22,12 +22,15 @@ export function CostSummaryBar({ summary }: { summary: CostSummary }) {
   const localize = useUiText();
   const [expanded, setExpanded] = useState(false);
 
+  const estimatedTotalNum = Number(summary?.variance?.estimatedTotalEtb ?? 0);
   const rawVariancePercent = Number(summary?.variance?.variancePercent ?? 0);
   const variancePercent = Number.isFinite(rawVariancePercent)
     ? rawVariancePercent
     : 0;
-  const varianceBadgeVariant =
-    variancePercent > 0
+  const hasEstimates = estimatedTotalNum > 0;
+  const varianceBadgeVariant = !hasEstimates
+    ? 'secondary'
+    : variancePercent > 0
       ? 'danger'
       : variancePercent < 0
         ? 'success'
@@ -83,11 +86,17 @@ export function CostSummaryBar({ summary }: { summary: CostSummary }) {
               {safeAmount4(summary?.variance?.actualTotalEtb)}
             </div>
             <div className="mt-1.5 flex items-center gap-2">
-              <Badge variant={varianceBadgeVariant}>
-                {variancePercent > 0 ? '+' : ''}
-                {safeAmount4(summary?.variance?.varianceAmountEtb)} (
-                {variancePercent.toFixed(2)}%)
-              </Badge>
+              {hasEstimates ? (
+                <Badge variant={varianceBadgeVariant}>
+                  {variancePercent > 0 ? '+' : ''}
+                  {safeAmount4(summary?.variance?.varianceAmountEtb)} (
+                  {variancePercent.toFixed(2)}%)
+                </Badge>
+              ) : (
+                <Badge variant="secondary">
+                  <LocalizedText text={'Actual Only (No Estimates)'} />
+                </Badge>
+              )}
             </div>
           </div>
         </div>
