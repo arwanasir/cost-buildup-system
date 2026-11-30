@@ -427,6 +427,30 @@ describe('Letters Of Credit Module Tests', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('rejects adding a duplicate bank charge type on the same LC', async () => {
+      mockTx.query.lettersOfCredit.findFirst.mockResolvedValueOnce({
+        id: 'lc1',
+        issuingBank: 'CBE',
+      });
+      mockTx.query.lcBankCharges = {
+        findMany: jest.fn().mockResolvedValueOnce([
+          { id: 'chg-1', chargeType: 'opening_fee', amountEtb: '1000.0000' },
+        ]),
+      };
+
+      await expect(
+        lcService.addCharge(
+          'lc1',
+          {
+            chargeType: 'opening_fee' as any,
+            amountEtb: 500,
+            chargeDate: '2026-11-29',
+          },
+          'user1',
+        ),
+      ).rejects.toThrow(/already been recorded for this LC/i);
+    });
+
     it('allows marking a document received directly via switch without requiring LC upload', async () => {
       mockDb.query.lcRequiredDocuments = {
         findFirst: jest.fn().mockResolvedValueOnce({

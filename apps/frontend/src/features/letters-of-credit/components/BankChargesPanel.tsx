@@ -66,8 +66,55 @@ export function BankChargesPanel({ lc }: { lc: LetterOfCredit }) {
   });
 
   const charges = chargesData || [];
+  const recordedTypesForOtherRows = new Set(
+    charges
+      .filter((c: any) => !editingCharge || c.id !== editingCharge.id)
+      .map((c: any) => c.chargeType),
+  );
+
+  // Recordable bank charges & fees (Amendment Fee is recorded exclusively via Amend LC)
+  const baseChargeTypes = [
+    { label: 'Opening Fee', value: 'opening_fee' },
+    { label: 'Advising/Confirmation Fee', value: 'advising_confirmation_fee' },
+    { label: 'Acceptance Commission', value: 'acceptance_commission' },
+    { label: 'SWIFT Charge', value: 'swift' },
+  ];
+
+  const availableNewChargeTypes = baseChargeTypes.filter(
+    (opt) => !charges.some((c: any) => c.chargeType === opt.value),
+  );
+  const allChargeTypesRecorded = availableNewChargeTypes.length === 0;
+
+  const allowedChargeTypes = baseChargeTypes.map((opt) => {
+    const alreadyRecorded = recordedTypesForOtherRows.has(opt.value);
+    return {
+      label: alreadyRecorded
+        ? `${localize(opt.label)} (${localize('Already Recorded')})`
+        : localize(opt.label),
+      value: opt.value,
+      disabled: alreadyRecorded,
+      translate: false,
+    };
+  });
+
+  if (editingCharge?.chargeType === 'amendment_fee') {
+    allowedChargeTypes.push({
+      label: localize('Amendment Fee'),
+      value: 'amendment_fee',
+      disabled: false,
+      translate: false,
+    });
+  }
 
   const onSubmit = async (data: ChargeFormData) => {
+    if (recordedTypesForOtherRows.has(data.chargeType)) {
+      setSubmitError(
+        localize(
+          'This charge type is already recorded for this LC. Please edit the existing charge instead.',
+        ),
+      );
+      return;
+    }
     setSubmitError(null);
     try {
       if (editingCharge) {
@@ -91,21 +138,6 @@ export function BankChargesPanel({ lc }: { lc: LetterOfCredit }) {
     }
   };
 
-  // Recordable bank charges & fees (Amendment Fee is recorded exclusively via Amend LC)
-  const allowedChargeTypes = [
-    { label: 'Opening Fee', value: 'opening_fee' },
-    { label: 'Advising/Confirmation Fee', value: 'advising_confirmation_fee' },
-    { label: 'Acceptance Commission', value: 'acceptance_commission' },
-    { label: 'SWIFT Charge', value: 'swift' },
-  ];
-
-  if (editingCharge?.chargeType === 'amendment_fee') {
-    allowedChargeTypes.push({
-      label: 'Amendment Fee',
-      value: 'amendment_fee',
-    });
-  }
-
   if (isLoading) return <Skeleton className="h-[200px]" />;
   if (isError)
     return (
@@ -123,9 +155,28 @@ export function BankChargesPanel({ lc }: { lc: LetterOfCredit }) {
         </h3>
         <PermissionGate permission="lc:write">
           {!showAddForm && (
-            <Button variant="secondary" onClick={() => setShowAddForm(true)}>
+            <Button
+              variant="secondary"
+              disabled={allChargeTypesRecorded}
+              onClick={() => {
+                setEditingCharge(null);
+                setSubmitError(null);
+                reset({
+                  chargeType: (availableNewChargeTypes[0]?.value ||
+                    'opening_fee') as ChargeFormData['chargeType'],
+                  amountEtb: undefined,
+                  chargeDate: new Date().toISOString().split('T')[0],
+                  bankReference: '',
+                });
+                setShowAddForm(true);
+              }}
+            >
               <LocalizedText
-                text={'\n              Record Charge\n            '}
+                text={
+                  allChargeTypesRecorded
+                    ? 'All Charge Types Recorded'
+                    : 'Record Charge'
+                }
               />
             </Button>
           )}

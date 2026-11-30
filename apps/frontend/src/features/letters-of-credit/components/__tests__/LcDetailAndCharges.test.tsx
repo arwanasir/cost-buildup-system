@@ -99,6 +99,49 @@ describe('LC BankChargesPanel & RequiredDocumentsChecklist', () => {
     expect(values).not.toContain('amendment_fee');
   });
 
+  it('disables already-recorded charge types when recording a new charge and allows editing existing charges', async () => {
+    server.use(
+      http.get(`${API_URL}/letters-of-credit/lc-1/charges`, () =>
+        HttpResponse.json([
+          {
+            id: 'chg-1',
+            lcId: 'lc-1',
+            chargeType: 'opening_fee',
+            amountEtb: '1200.0000',
+            chargeDate: '2026-11-29',
+            bankReference: 'REF-1',
+          },
+        ]),
+      ),
+    );
+
+    renderWithProviders(<BankChargesPanel lc={baseLc} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Record Charge/i }));
+
+    const chargeSelect = screen.getByLabelText(/Charge Type \*/i) as HTMLSelectElement;
+    const openingOption = Array.from(chargeSelect.options).find(
+      (o) => o.value === 'opening_fee',
+    );
+    const swiftOption = Array.from(chargeSelect.options).find(
+      (o) => o.value === 'swift',
+    );
+    expect(openingOption?.disabled).toBe(true);
+    expect(openingOption?.textContent).toMatch(/Already Recorded/i);
+    expect(swiftOption?.disabled).toBe(false);
+    // Defaults to first unrecorded charge type
+    expect(chargeSelect.value).toBe('advising_confirmation_fee');
+
+    // Editing the existing opening_fee enables its own charge type
+    fireEvent.click(screen.getByRole('button', { name: /Edit/i }));
+    const editSelect = screen.getByLabelText(/Charge Type \*/i) as HTMLSelectElement;
+    const editOpeningOption = Array.from(editSelect.options).find(
+      (o) => o.value === 'opening_fee',
+    );
+    expect(editOpeningOption?.disabled).toBe(false);
+    expect(editSelect.value).toBe('opening_fee');
+  });
+
   it('shows Required and Pending badges and allows toggling the Received switch directly without upload', async () => {
     let receivedPatchBody: any = null;
     server.use(

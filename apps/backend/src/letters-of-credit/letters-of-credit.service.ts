@@ -406,6 +406,20 @@ export class LettersOfCreditService {
         where: eq(schema.lettersOfCredit.id, lcId),
       });
       if (!lc) throw new NotFoundException('LC not found');
+
+      if (tx.query?.lcBankCharges?.findMany) {
+        const existingCharges = await tx.query.lcBankCharges.findMany({
+          where: eq(schema.lcBankCharges.lcId, lcId),
+        });
+        if (
+          existingCharges.some((c: any) => c.chargeType === dto.chargeType)
+        ) {
+          throw new BadRequestException(
+            `A ${dto.chargeType.replace(/_/g, ' ')} charge has already been recorded for this LC. Please edit the existing charge instead.`,
+          );
+        }
+      }
+
       const [charge] = await tx
         .insert(schema.lcBankCharges)
         .values({
@@ -449,6 +463,33 @@ export class LettersOfCreditService {
         ),
       });
       if (!charge) throw new NotFoundException('LC bank charge not found');
+
+      if (
+        dto.chargeType === LcChargeType.AMENDMENT_FEE &&
+        charge.chargeType !== LcChargeType.AMENDMENT_FEE
+      ) {
+        throw new BadRequestException(
+          'Amendment fees must be recorded using the Amend LC action.',
+        );
+      }
+
+      if (
+        dto.chargeType !== charge.chargeType &&
+        tx.query?.lcBankCharges?.findMany
+      ) {
+        const existingCharges = await tx.query.lcBankCharges.findMany({
+          where: eq(schema.lcBankCharges.lcId, lcId),
+        });
+        if (
+          existingCharges.some(
+            (c: any) => c.id !== chargeId && c.chargeType === dto.chargeType,
+          )
+        ) {
+          throw new BadRequestException(
+            `A ${dto.chargeType.replace(/_/g, ' ')} charge has already been recorded for this LC.`,
+          );
+        }
+      }
 
       const shipments = await tx.query.importShipments.findMany({
         where: eq(schema.importShipments.lcId, lcId),

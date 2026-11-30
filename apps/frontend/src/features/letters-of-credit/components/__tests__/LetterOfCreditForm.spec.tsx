@@ -263,9 +263,11 @@ describe('LetterOfCreditForm', () => {
 
     const incotermSelect = screen.getByLabelText(/^Incoterm$/i) as HTMLSelectElement;
     expect(incotermSelect.tagName).toBe('SELECT');
-    expect(
-      Array.from(incotermSelect.options).some((opt) => opt.value === 'CIP'),
-    ).toBe(true);
+    const cipOpt = Array.from(incotermSelect.options).find(
+      (opt) => opt.value === 'CIP',
+    );
+    expect(cipOpt).toBeDefined();
+    expect(cipOpt?.textContent).toBe('CIP');
 
     selectSupplier();
     await screen.findByText('PO-001');
