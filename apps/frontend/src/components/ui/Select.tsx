@@ -22,18 +22,18 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     const id = props.id ?? generatedId;
 
     const selectCls = `
-      block w-full appearance-none rounded-[10px] border bg-white py-2.5 pl-3.5 pr-9 text-sm text-slate-900
-      shadow-xs transition-all duration-150
-      focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600
-      disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-slate-50
-      ${error ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500' : 'border-slate-200 hover:border-slate-300'}
+      app-input appearance-none !pr-9
+      ${error ? '!border-rose-500 focus:!ring-rose-500/20 focus:!border-rose-500' : ''}
       ${className}
     `.replace(/\s+/g, ' ').trim();
 
     return (
       <div className="w-full">
         {label && (
-          <label htmlFor={id} className="mb-1.5 block text-[13px] font-semibold text-slate-700">
+          <label
+            htmlFor={id}
+            className="mb-1.5 block text-[13px] font-semibold text-[var(--app-ink2)]"
+          >
             {localize(label)}
           </label>
         )}
@@ -50,15 +50,14 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
               </option>
             ))}
           </select>
-          {/* Chevron icon */}
-          <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400">
+          <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-[var(--app-muted)]">
             <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
               <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
             </svg>
           </div>
         </div>
         {hint && !error && (
-          <p className="mt-1.5 text-xs text-slate-500">{localize(hint)}</p>
+          <p className="mt-1.5 text-xs text-[var(--app-muted)]">{localize(hint)}</p>
         )}
         {error && (
           <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-rose-600">

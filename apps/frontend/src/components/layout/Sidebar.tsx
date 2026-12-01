@@ -133,12 +133,12 @@ export function Sidebar({
         className={`fixed inset-y-0 left-0 z-40 flex w-[268px] flex-col overflow-hidden border-r border-white/10 bg-[#0b1322] text-white shadow-2xl transition-[width,transform] duration-300 md:relative md:z-auto md:translate-x-0 md:shadow-none ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'} ${isDesktopOpen ? 'md:w-[268px]' : 'md:w-[76px]'}`}
       >
         <div
-          className={`flex h-[76px] shrink-0 items-center justify-between border-b border-white/10 bg-gradient-to-r from-white/[0.03] to-transparent px-5 ${
+          className={`flex h-[68px] shrink-0 items-center justify-between border-b border-white/10 bg-gradient-to-r from-white/[0.03] to-transparent px-5 ${
             isCompact ? 'md:justify-center md:px-0' : ''
           }`}
         >
           <div className="flex min-w-0 items-center gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-500 text-slate-950 shadow-lg shadow-teal-950/40 ring-1 ring-teal-300/40">
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-teal-400 to-teal-600 text-slate-950 shadow-lg shadow-teal-950/40 ring-1 ring-teal-300/40">
               <AppIcon name="ship" className="h-5 w-5" />
             </div>
             <div className={`min-w-0 ${isCompact ? 'md:hidden' : ''}`}>
@@ -161,8 +161,8 @@ export function Sidebar({
 
         <nav
           aria-label="Main navigation"
-          className={`sidebar-scroll flex-1 space-y-5 overflow-y-auto overflow-x-hidden px-3 py-5 ${
-            isCompact ? 'md:space-y-3 md:px-2 md:py-4' : ''
+          className={`sidebar-scroll flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-3 py-4 ${
+            isCompact ? 'md:space-y-3 md:px-2 md:py-3' : ''
           }`}
         >
           <div className="space-y-1">
@@ -249,34 +249,36 @@ export function Sidebar({
           )}
         </nav>
 
-        <div
-          title={workspaceSummary}
-          className={`mx-3 mb-3 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-3 text-xs text-slate-400 ${
-            isCompact
-              ? 'md:mx-auto md:mb-3 md:flex md:h-10 md:w-10 md:items-center md:justify-center md:p-0'
-              : ''
-          }`}
-        >
-          <div className="mb-1.5 flex items-center justify-between gap-2 md:mb-0">
-            <span className="flex items-center gap-2 font-semibold text-slate-200">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-              <span className={isCompact ? 'md:hidden' : ''}>
-                <LocalizedText text="Active workspace" />
+        <div className="border-t border-white/10 p-3">
+          <div
+            title={workspaceSummary}
+            className={`rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-3 text-xs text-slate-400 ${
+              isCompact
+                ? 'md:mx-auto md:flex md:h-10 md:w-10 md:items-center md:justify-center md:p-0'
+                : ''
+            }`}
+          >
+            <div className="mb-1.5 flex items-center justify-between gap-2 md:mb-0">
+              <span className="flex items-center gap-2 font-semibold text-slate-200">
+                <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+                <span className={isCompact ? 'md:hidden' : ''}>
+                  <LocalizedText text="Active workspace" />
+                </span>
               </span>
+              {user?.roleName && (
+                <span
+                  className={`truncate rounded bg-teal-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-teal-300 ${
+                    isCompact ? 'md:hidden' : ''
+                  }`}
+                >
+                  {user.roleName}
+                </span>
+              )}
+            </div>
+            <span className={`block mt-1.5 ${isCompact ? 'md:hidden' : ''}`}>
+              <LocalizedText text="End-to-end import tracking & landed cost ledger." />
             </span>
-            {user?.roleName && (
-              <span
-                className={`truncate rounded bg-teal-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-teal-300 ${
-                  isCompact ? 'md:hidden' : ''
-                }`}
-              >
-                {user.roleName}
-              </span>
-            )}
           </div>
-          <span className={`block mt-1.5 ${isCompact ? 'md:hidden' : ''}`}>
-            <LocalizedText text="End-to-end import tracking & landed cost ledger." />
-          </span>
         </div>
       </aside>
     </>

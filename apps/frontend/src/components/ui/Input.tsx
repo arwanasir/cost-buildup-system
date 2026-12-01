@@ -17,27 +17,26 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const id = props.id ?? generatedId;
 
     const inputCls = `
-      block w-full rounded-[10px] border bg-white px-3.5 py-2.5 text-sm text-slate-900
-      placeholder:text-slate-400 shadow-xs
-      transition-all duration-150
-      focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600
-      disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-slate-50
-      ${error ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500' : 'border-slate-200 hover:border-slate-300'}
-      ${leftAddon ? 'pl-10' : ''}
-      ${rightAddon ? 'pr-10' : ''}
+      app-input
+      ${error ? '!border-rose-500 focus:!ring-rose-500/20 focus:!border-rose-500' : ''}
+      ${leftAddon ? '!pl-10' : ''}
+      ${rightAddon ? '!pr-10' : ''}
       ${className}
     `.replace(/\s+/g, ' ').trim();
 
     return (
       <div className="w-full">
         {label && (
-          <label htmlFor={id} className="mb-1.5 block text-[13px] font-semibold text-slate-700">
+          <label
+            htmlFor={id}
+            className="mb-1.5 block text-[13px] font-semibold text-[var(--app-ink2)]"
+          >
             {localize(label)}
           </label>
         )}
         <div className="relative">
           {leftAddon && (
-            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--app-muted)]">
               {leftAddon}
             </div>
           )}
@@ -49,13 +48,13 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             placeholder={props.placeholder ? localize(props.placeholder) : props.placeholder}
           />
           {rightAddon && (
-            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400">
+            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-[var(--app-muted)]">
               {rightAddon}
             </div>
           )}
         </div>
         {hint && !error && (
-          <p className="mt-1.5 text-xs text-slate-500">{localize(hint)}</p>
+          <p className="mt-1.5 text-xs text-[var(--app-muted)]">{localize(hint)}</p>
         )}
         {error && (
           <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-rose-600">

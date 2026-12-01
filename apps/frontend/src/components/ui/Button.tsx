@@ -17,13 +17,20 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const Spinner = () => (
   <svg
-    className="animate-spin h-4 w-4 text-current"
+    className="h-4 w-4 animate-spin text-current"
     xmlns="http://www.w3.org/2000/svg"
     fill="none"
     viewBox="0 0 24 24"
     aria-hidden="true"
   >
-    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+    <circle
+      className="opacity-25"
+      cx="12"
+      cy="12"
+      r="10"
+      stroke="currentColor"
+      strokeWidth="4"
+    />
     <path
       className="opacity-75"
       fill="currentColor"
@@ -43,44 +50,34 @@ export function Button({
   ...props
 }: ButtonProps) {
   const base =
-    'inline-flex items-center justify-center gap-2 font-semibold rounded-[10px] border transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none select-none';
+    'app-button inline-flex items-center justify-center gap-2 font-semibold rounded-[10px] border transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none select-none cursor-pointer active:translate-y-px';
 
   const sizes = {
     sm: 'h-8 px-3 text-xs tracking-wide',
-    md: 'h-10 px-4 text-sm tracking-[.01em]',
-    lg: 'h-11 px-5 text-sm tracking-[.01em]',
+    md: 'h-10 px-4 text-sm tracking-[.005em]',
+    lg: 'h-11 px-5 text-sm tracking-[.005em]',
   };
 
   const variants: Record<string, string> = {
     primary:
-      'border-transparent bg-teal-700 text-white hover:bg-teal-800 active:bg-teal-900 focus-visible:ring-teal-600 shadow-sm shadow-teal-900/20',
+      'border-transparent bg-[#0f766e] text-white hover:bg-[#115e59] active:bg-[#134e4a] focus-visible:ring-teal-600 shadow-sm shadow-teal-950/15',
     secondary:
-      'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 active:bg-slate-100 focus-visible:ring-teal-600 shadow-sm',
+      'app-button-secondary border-[var(--app-line2)] bg-[var(--app-surface)] text-[var(--app-ink)] hover:bg-[var(--app-surface2)] focus-visible:ring-teal-600 shadow-xs',
     outline:
-      'border-teal-600 bg-transparent text-teal-700 hover:bg-teal-50 active:bg-teal-100 focus-visible:ring-teal-600',
+      'border-[var(--app-accent)] bg-transparent text-[var(--app-accent)] hover:bg-[var(--app-accent-soft)] focus-visible:ring-teal-600',
     danger:
-      'border-transparent bg-rose-600 text-white hover:bg-rose-700 active:bg-rose-800 focus-visible:ring-rose-500 shadow-sm shadow-rose-900/20',
+      'border-transparent bg-rose-600 text-white hover:bg-rose-700 active:bg-rose-800 focus-visible:ring-rose-500 shadow-sm shadow-rose-950/15',
     success:
-      'border-transparent bg-emerald-600 text-white hover:bg-emerald-700 active:bg-emerald-800 focus-visible:ring-emerald-500 shadow-sm shadow-emerald-900/20',
+      'border-transparent bg-emerald-600 text-white hover:bg-emerald-700 active:bg-emerald-800 focus-visible:ring-emerald-500 shadow-sm shadow-emerald-950/15',
     warning:
-      'border-transparent bg-amber-500 text-white hover:bg-amber-600 active:bg-amber-700 focus-visible:ring-amber-500 shadow-sm',
+      'border-transparent bg-amber-600 text-white hover:bg-amber-700 active:bg-amber-800 focus-visible:ring-amber-500 shadow-sm',
     ghost:
-      'border-transparent bg-transparent text-slate-600 hover:bg-slate-100 active:bg-slate-200 focus-visible:ring-slate-400',
-  };
-
-  /* dark-mode overrides injected via CSS vars */
-  const darkOverrides: Record<string, string> = {
-    secondary:
-      '[data-theme=dark_&]:border-slate-700 [data-theme=dark_&]:bg-slate-800 [data-theme=dark_&]:text-slate-200 [data-theme=dark_&]:hover:bg-slate-700',
-    ghost:
-      '[data-theme=dark_&]:text-slate-300 [data-theme=dark_&]:hover:bg-slate-800',
-    outline:
-      '[data-theme=dark_&]:border-teal-500 [data-theme=dark_&]:text-teal-400 [data-theme=dark_&]:hover:bg-teal-950',
+      'border-transparent bg-transparent text-[var(--app-ink2)] hover:bg-slate-500/10 focus-visible:ring-slate-400',
   };
 
   return (
     <button
-      className={`${base} ${sizes[size]} ${variants[variant]} ${darkOverrides[variant] ?? ''} ${className}`}
+      className={`${base} ${sizes[size]} ${variants[variant]} ${className}`}
       disabled={isLoading || props.disabled}
       {...props}
     >

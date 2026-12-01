@@ -27,9 +27,8 @@ export function Tabs({ tabs, defaultTab, activeTab, onChange }: TabsProps) {
 
   return (
     <div>
-      {/* Tab strip */}
       <div
-        className="flex overflow-x-auto border-b scrollbar-none"
+        className="flex overflow-x-auto border-b"
         style={{ borderColor: 'var(--app-line)' }}
         role="tablist"
       >
@@ -42,19 +41,23 @@ export function Tabs({ tabs, defaultTab, activeTab, onChange }: TabsProps) {
               aria-selected={isActive}
               aria-controls={`panel-${tab.id}`}
               onClick={() => select(tab.id)}
-              className={`relative flex shrink-0 items-center gap-2 whitespace-nowrap px-4 py-3 text-[13px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-500 ${
-                isActive
-                  ? 'border-b-2 border-teal-600 text-teal-700'
-                  : 'border-b-2 border-transparent hover:text-slate-700'
-              }`}
-              style={{ marginBottom: '-1px', color: isActive ? 'var(--app-accent)' : 'var(--app-muted)' }}
+              className="relative flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-[13px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-500"
+              style={{
+                marginBottom: '-1px',
+                color: isActive ? 'var(--app-accent)' : 'var(--app-muted)',
+                borderBottomColor: isActive ? 'var(--app-accent)' : 'transparent',
+              }}
             >
               {localize(tab.label)}
               {tab.badge !== undefined && (
                 <span
-                  className={`inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full px-1 text-[10px] font-bold ${
-                    isActive ? 'bg-teal-100 text-teal-700' : 'bg-slate-100 text-slate-500'
-                  }`}
+                  className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-bold"
+                  style={{
+                    backgroundColor: isActive
+                      ? 'var(--app-accent-soft)'
+                      : 'color-mix(in srgb, var(--app-muted) 14%, transparent)',
+                    color: isActive ? 'var(--app-accent)' : 'var(--app-muted)',
+                  }}
                 >
                   {tab.badge}
                 </span>
@@ -64,7 +67,6 @@ export function Tabs({ tabs, defaultTab, activeTab, onChange }: TabsProps) {
         })}
       </div>
 
-      {/* Panel */}
       <div className="pt-5" role="tabpanel" id={`panel-${selected}`}>
         {tabs.find((t) => t.id === selected)?.content}
       </div>

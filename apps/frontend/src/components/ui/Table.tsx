@@ -26,16 +26,18 @@ const tableWrap = `
 const tableInner = `overflow-x-auto`;
 
 const SortIcon = ({ active, order }: { active: boolean; order?: 'asc' | 'desc' }) => (
-  <span className={`ml-1 inline-flex flex-col gap-[2px] ${active ? 'opacity-100' : 'opacity-30'}`}>
+  <span className={`ml-1.5 inline-flex flex-col gap-[2px] ${active ? 'opacity-100' : 'opacity-35'}`}>
     <svg
-      className={`h-2.5 w-2.5 ${active && order === 'asc' ? 'text-teal-600' : 'text-current'}`}
-      viewBox="0 0 10 6" fill="currentColor"
+      className={`h-2 w-2 ${active && order === 'asc' ? 'text-[var(--app-accent)]' : 'text-current'}`}
+      viewBox="0 0 10 6"
+      fill="currentColor"
     >
       <path d="M5 0L10 6H0L5 0Z" />
     </svg>
     <svg
-      className={`h-2.5 w-2.5 ${active && order === 'desc' ? 'text-teal-600' : 'text-current'}`}
-      viewBox="0 0 10 6" fill="currentColor"
+      className={`h-2 w-2 ${active && order === 'desc' ? 'text-[var(--app-accent)]' : 'text-current'}`}
+      viewBox="0 0 10 6"
+      fill="currentColor"
     >
       <path d="M5 6L0 0H10L5 6Z" />
     </svg>
@@ -51,7 +53,11 @@ export function Table<T>({
   children,
   maxHeight = '600px',
 }: TableProps<T>) {
-  const borderStyle = { borderColor: 'var(--app-line)' };
+  const borderStyle = {
+    borderColor: 'var(--app-line)',
+    backgroundColor: 'var(--app-surface)',
+    boxShadow: 'var(--shadow-xs)',
+  };
 
   if (children) {
     return (
@@ -66,7 +72,7 @@ export function Table<T>({
   }
 
   const safeColumns = columns ?? [];
-  const safeData    = data ?? [];
+  const safeData = data ?? [];
 
   return (
     <div className={tableWrap} style={borderStyle}>
@@ -82,8 +88,8 @@ export function Table<T>({
                     <th
                       key={i}
                       scope="col"
-                      className={`px-5 py-3 text-[10.5px] font-bold uppercase tracking-[.1em] select-none
-                        ${col.sortable ? 'cursor-pointer hover:bg-slate-100/60' : ''}
+                      className={`px-5 py-3 text-[11px] font-bold uppercase tracking-[.08em] select-none transition-colors
+                        ${col.sortable ? 'cursor-pointer hover:bg-slate-500/10' : ''}
                         ${align === 'right' ? 'text-right' : align === 'center' ? 'text-center' : 'text-left'}
                       `}
                       style={{
@@ -120,20 +126,7 @@ export function Table<T>({
                 </tr>
               ) : (
                 safeData.map((row, i) => (
-                  <tr
-                    key={i}
-                    className="group transition-colors duration-100"
-                    style={{
-                      borderBottom: i < safeData.length - 1 ? '1px solid var(--app-line)' : 'none',
-                    }}
-                    onMouseEnter={(e) => {
-                      (e.currentTarget as HTMLElement).style.background =
-                        'color-mix(in srgb, var(--app-accent) 3.5%, var(--app-surface))';
-                    }}
-                    onMouseLeave={(e) => {
-                      (e.currentTarget as HTMLElement).style.background = 'var(--app-surface)';
-                    }}
-                  >
+                  <tr key={i} className="group transition-colors duration-100">
                     {safeColumns.map((col, j) => {
                       const align = col.align ?? 'left';
                       return (
@@ -142,7 +135,11 @@ export function Table<T>({
                           className={`px-5 py-3.5 text-sm tabular-nums
                             ${align === 'right' ? 'text-right' : align === 'center' ? 'text-center' : 'text-left'}
                           `}
-                          style={{ color: 'var(--app-ink2)' }}
+                          style={{
+                            color: 'var(--app-ink2)',
+                            borderBottom:
+                              i < safeData.length - 1 ? '1px solid var(--app-line)' : 'none',
+                          }}
                         >
                           {typeof col.accessor === 'function'
                             ? col.accessor(row)

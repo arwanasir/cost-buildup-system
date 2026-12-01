@@ -35,28 +35,28 @@ function DashboardCard({
   const localize = useUiText();
 
   if (isLoading) {
-    return <Skeleton className="h-36 w-full rounded-2xl" />;
+    return <Skeleton className="h-40 w-full rounded-2xl" />;
   }
 
   const className = isError
-    ? 'group block min-h-36 rounded-2xl border border-rose-200 bg-white p-5 shadow-sm transition'
-    : `group block min-h-36 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,.035)] transition duration-150 ${
+    ? 'group block min-h-40 rounded-2xl border border-rose-300/70 bg-[var(--app-surface)] p-5 shadow-xs transition'
+    : `group block min-h-40 rounded-2xl border border-[var(--app-line)] bg-[var(--app-surface)] p-5 shadow-xs transition duration-150 ${
         to
-          ? 'hover:-translate-y-0.5 hover:border-teal-400/60 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600'
+          ? 'hover:-translate-y-0.5 hover:border-[var(--app-accent)]/60 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600'
           : ''
       }`;
 
   const content = isError ? (
     <>
-      <div className="mb-5 h-1 w-9 rounded-full bg-rose-400" />
-      <h3 className="text-sm font-medium text-gray-500">{title}</h3>
-      <p className="mt-3 text-sm text-red-600">
+      <div className="mb-5 h-1.5 w-10 rounded-full bg-rose-500" />
+      <h3 className="text-sm font-medium text-[var(--app-muted)]">{title}</h3>
+      <p className="mt-3 text-sm text-rose-600">
         <LocalizedText text={'Error loading data'} />
       </p>
       {onRetry && (
         <button
           onClick={onRetry}
-          className="mt-2 text-xs font-semibold text-rose-600 underline hover:text-rose-800"
+          className="mt-2 text-xs font-semibold text-rose-600 underline hover:text-rose-700"
         >
           <LocalizedText text={'Retry'} />
         </button>
@@ -68,24 +68,26 @@ function DashboardCard({
         <div className="mb-4 flex items-center justify-between gap-3">
           <span className={`h-1.5 w-10 rounded-full ${accentBar}`} />
           <span
-            className={`grid h-9 w-9 place-items-center rounded-xl ${iconBg}`}
+            className={`grid h-10 w-10 place-items-center rounded-xl ${iconBg}`}
           >
-            <AppIcon name={iconName} className="h-[18px] w-[18px]" />
+            <AppIcon name={iconName} className="h-[19px] w-[19px]" />
           </span>
         </div>
-        <h3 className="text-sm font-medium leading-5 text-slate-600">{title}</h3>
+        <h3 className="text-[13px] font-semibold leading-5 text-[var(--app-muted)]">
+          {title}
+        </h3>
         <p
-          className={`mt-2 text-[32px] font-bold leading-none tracking-tight tabular-nums ${color}`}
+          className={`mt-2 text-[34px] font-extrabold leading-none tracking-tight tabular-nums ${color}`}
         >
           {value}
         </p>
       </div>
-      <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-400">
+      <div className="mt-4 flex items-center justify-between border-t border-[var(--app-line)] pt-3 text-xs text-[var(--app-muted)]">
         <span>{localize(hint)}</span>
         {to && (
           <span
             aria-hidden="true"
-            className="font-semibold text-teal-700 transition group-hover:translate-x-1"
+            className="font-semibold text-[var(--app-accent)] transition group-hover:translate-x-1"
           >
             →
           </span>
