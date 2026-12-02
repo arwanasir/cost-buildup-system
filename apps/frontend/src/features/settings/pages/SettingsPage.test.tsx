@@ -1,8 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { renderWithProviders } from '@/test/utils';
 import { SettingsPage } from './SettingsPage';
 import { api } from '@/lib/api-client';
+import { useAuthStore } from '@/store/auth.store';
 
 // Mock the API client
 vi.mock('@/lib/api-client', () => ({
@@ -15,6 +16,26 @@ vi.mock('@/lib/api-client', () => ({
 describe('SettingsPage', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    useAuthStore.setState({
+      user: {
+        id: 'admin-1',
+        email: 'admin@company.com',
+        fullName: 'System Admin',
+        role: 'ADMIN_ALL',
+      },
+      permissions: ['settings:read', 'settings:write'],
+      accessToken: 'test-token',
+      initialized: true,
+    });
+  });
+
+  afterEach(() => {
+    useAuthStore.setState({
+      user: null,
+      permissions: [],
+      accessToken: null,
+      initialized: false,
+    });
   });
 
   const mockSettings = [

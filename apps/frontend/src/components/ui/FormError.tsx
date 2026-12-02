@@ -24,9 +24,13 @@ export function FormError({ error }: FormErrorProps) {
   return (
     <div
       role="alert"
-      className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+      className="flex items-start gap-2.5 rounded-xl border border-red-200/70 bg-red-50/70 px-4 py-3 text-sm text-red-700 dark:border-red-900/40 dark:bg-red-950/20 dark:text-red-400"
     >
-      {localize(message)}
+      {/* Error icon */}
+      <svg className="mt-0.5 h-4 w-4 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+        <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
+      </svg>
+      <span>{localize(message)}</span>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import {
   Tabs,
   Table,
   ErrorState,
+  PermissionGate,
 } from '@/components/ui';
 import { useGrns } from '../api';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -18,9 +19,7 @@ export function GoodsReceiptsListPage() {
   const { data: grnsResponse, isLoading, isError, refetch } = useGrns();
   const [searchParams] = useSearchParams();
   const shipmentIdFilter = searchParams.get('shipmentId');
-  const [activeTab, setActiveTab] = useState(() =>
-    shipmentIdFilter ? 'all' : 'draft',
-  );
+  const [activeTab, setActiveTab] = useState('all');
   const navigate = useNavigate();
 
   const grns = Array.isArray(grnsResponse)
@@ -88,12 +87,14 @@ export function GoodsReceiptsListPage() {
             'Manage inventory receiving, discrepancies, and ERP posting.',
           )}
         />
-        <Button
-          variant="primary"
-          onClick={() => navigate('/goods-receipts/new')}
-        >
-          <LocalizedText text={'\n          + New GRN\n        '} />
-        </Button>
+        <PermissionGate permission="grn:write">
+          <Button
+            variant="primary"
+            onClick={() => navigate('/goods-receipts/new')}
+          >
+            <LocalizedText text={'\n          + New GRN\n        '} />
+          </Button>
+        </PermissionGate>
       </div>
 
       <Card className="p-0 bg-white shadow-sm border overflow-hidden">

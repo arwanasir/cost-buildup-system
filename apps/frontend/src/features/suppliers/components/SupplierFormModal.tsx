@@ -1,8 +1,9 @@
 import { useUiText } from '@/lib/ui-text';
 import { LocalizedText } from '@/components/ui/LocalizedText';
-import React, { useEffect } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useForm, useFieldArray, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import {
   type Supplier,
@@ -26,15 +27,15 @@ const CURRENCIES = [
 
 const bankAccountSchema = z.object({
   id: z.string().optional(), // Existing accounts will have this
-  bankName: z.string().min(2, 'Bank name is required'),
+  bankName: z.string().trim().min(2, 'Bank name is required'),
   swift: z.string().optional(),
-  ibanOrAccount: z.string().min(5, 'IBAN/Account is required'),
+  ibanOrAccount: z.string().trim().min(5, 'IBAN/Account is required'),
   currency: z.string().length(3),
   isDefault: z.boolean().optional(),
 });
 
 const supplierSchema = z.object({
-  name: z.string().min(2, 'Name must be at least 2 characters'),
+  name: z.string().trim().min(2, 'Name must be at least 2 characters'),
   country: z.string().optional(),
   tin: z.string().optional(),
   contactPerson: z.string().optional(),
@@ -56,6 +57,7 @@ interface Props {
 
 export function SupplierFormModal({ isOpen, onClose, supplier }: Props) {
   const localize = useUiText();
+  const queryClient = useQueryClient();
   const createMutation = useCreateSupplier();
   const updateMutation = useUpdateSupplier();
 
@@ -63,14 +65,34 @@ export function SupplierFormModal({ isOpen, onClose, supplier }: Props) {
   const updateBankMutation = useUpdateBankAccount();
   const removeBankMutation = useRemoveBankAccount();
 
-  const [activeTab, setActiveTab] = React.useState('details');
+  const [activeTab, setActiveTab] = useState<'details' | 'banking'>('details');
+  const [submitError, setSubmitError] = useState<unknown>(null);
+  const loadedAccountIdsRef = useRef<string[]>([]);
+  const createdSupplierIdRef = useRef<string | null>(null);
+  const isDirtyRef = useRef(false);
+
+  const clearSubmissionErrors = useCallback(() => {
+    setSubmitError(null);
+    createMutation.reset();
+    updateMutation.reset();
+    addBankMutation.reset();
+    updateBankMutation.reset();
+    removeBankMutation.reset();
+  }, [
+    createMutation,
+    updateMutation,
+    addBankMutation,
+    updateBankMutation,
+    removeBankMutation,
+  ]);
 
   const {
     register,
     control,
     handleSubmit,
     reset,
-    formState: { errors },
+    watch,
+    formState: { errors, isDirty },
   } = useForm<SupplierFormData>({
     resolver: zodResolver(supplierSchema),
     defaultValues: {
@@ -78,40 +100,35 @@ export function SupplierFormModal({ isOpen, onClose, supplier }: Props) {
     },
   });
 
+  isDirtyRef.current = isDirty;
+
   const { fields, append, remove } = useFieldArray({
     control,
     name: 'bankAccounts',
   });
 
-  // Fetch full supplier details (including bank accounts) if editing
+  const handleClose = () => {
+    setActiveTab('details');
+    createdSupplierIdRef.current = null;
+    clearSubmissionErrors();
+    onClose();
+  };
+
+  // Fetch full supplier details (including bank accounts) when opening or switching suppliers
   useEffect(() => {
-    if (supplier && isOpen) {
-      api.get(`/suppliers/${supplier.id}`).then((res) => {
-        const fullData = res.data;
-        reset({
-          name: fullData.name,
-          country: fullData.country || '',
-          tin: fullData.tin || '',
-          contactPerson: fullData.contactPerson || '',
-          phone: fullData.phone || '',
-          email: fullData.email || '',
-          paymentTerms: fullData.paymentTerms || '',
-          defaultCurrency: fullData.defaultCurrency,
-          leadTimeDays: fullData.leadTimeDays,
-          bankAccounts:
-            fullData.bankAccounts
-              ?.filter((b: any) => b.isActive)
-              .map((b: any) => ({
-                id: b.id,
-                bankName: b.bankName,
-                swift: b.swift || '',
-                ibanOrAccount: b.ibanOrAccount,
-                currency: b.currency,
-                isDefault: b.isDefault,
-              })) || [],
-        });
-      });
-    } else if (isOpen) {
+    if (!isOpen) {
+      setActiveTab('details');
+      createdSupplierIdRef.current = null;
+      clearSubmissionErrors();
+      return;
+    }
+
+    setActiveTab('details');
+    createdSupplierIdRef.current = supplier?.id || null;
+    clearSubmissionErrors();
+
+    if (!supplier) {
+      loadedAccountIdsRef.current = [];
       reset({
         name: '',
         country: '',
@@ -124,18 +141,108 @@ export function SupplierFormModal({ isOpen, onClose, supplier }: Props) {
         leadTimeDays: 30,
         bankAccounts: [],
       });
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setActiveTab('details');
+      return;
     }
+
+    let isCancelled = false;
+    const mapAccounts = (accounts?: any[]) =>
+      (accounts || [])
+        .filter((b: any) => b.isActive !== false)
+        .map((b: any) => ({
+          id: b.id,
+          bankName: b.bankName || '',
+          swift: b.swift || '',
+          ibanOrAccount: b.ibanOrAccount || '',
+          currency: b.currency || 'USD',
+          isDefault: Boolean(b.isDefault),
+        }));
+
+    const initialAccounts = mapAccounts(supplier.bankAccounts);
+    loadedAccountIdsRef.current = initialAccounts
+      .map((a) => a.id)
+      .filter((id): id is string => Boolean(id));
+
+    const toFormValues = (s: any, accounts: ReturnType<typeof mapAccounts>) => ({
+      name: s.name || '',
+      country: s.country || '',
+      tin: s.tin || '',
+      contactPerson: s.contactPerson || '',
+      phone: s.phone || '',
+      email: s.email || '',
+      paymentTerms: s.paymentTerms || '',
+      defaultCurrency: s.defaultCurrency || 'USD',
+      leadTimeDays: Number(s.leadTimeDays ?? 30),
+      bankAccounts: accounts,
+    });
+
+    const initialFormValues = toFormValues(supplier, initialAccounts);
+    reset(initialFormValues);
+
+    api
+      .get(`/suppliers/${supplier.id}`)
+      .then((res) => {
+        if (isCancelled || isDirtyRef.current) return;
+        const fullData = res.data;
+        const mappedAccounts = mapAccounts(fullData.bankAccounts);
+        loadedAccountIdsRef.current = mappedAccounts
+          .map((a) => a.id)
+          .filter((id): id is string => Boolean(id));
+
+        const fetchedFormValues = toFormValues(fullData, mappedAccounts);
+        if (
+          JSON.stringify(fetchedFormValues) !==
+          JSON.stringify(initialFormValues)
+        ) {
+          reset(fetchedFormValues);
+        }
+      })
+      .catch((err) => {
+        if (!isCancelled) {
+          console.error('Failed to load supplier details', err);
+        }
+      });
+
+    return () => {
+      isCancelled = true;
+    };
   }, [supplier, isOpen, reset]);
 
+  const onInvalid = (formErrors: FieldErrors<SupplierFormData>) => {
+    const hasCoreError = Boolean(
+      formErrors.name ||
+        formErrors.country ||
+        formErrors.tin ||
+        formErrors.contactPerson ||
+        formErrors.phone ||
+        formErrors.email ||
+        formErrors.paymentTerms ||
+        formErrors.defaultCurrency ||
+        formErrors.leadTimeDays,
+    );
+    if (hasCoreError) {
+      setActiveTab('details');
+    } else if (formErrors.bankAccounts) {
+      setActiveTab('banking');
+    }
+  };
+
   const onSubmit = async (formData: SupplierFormData) => {
-    const payload = { ...formData };
-    if (!payload.email) delete payload.email;
-    const { bankAccounts, ...coreData } = payload;
+    setSubmitError(null);
+    const { bankAccounts, ...rawCoreData } = formData;
+    const coreData = {
+      name: rawCoreData.name.trim(),
+      country: rawCoreData.country?.trim() || undefined,
+      tin: rawCoreData.tin?.trim() || undefined,
+      contactPerson: rawCoreData.contactPerson?.trim() || undefined,
+      phone: rawCoreData.phone?.trim() || undefined,
+      email: rawCoreData.email?.trim() || undefined,
+      paymentTerms: rawCoreData.paymentTerms?.trim() || undefined,
+      defaultCurrency: rawCoreData.defaultCurrency,
+      leadTimeDays: Number(rawCoreData.leadTimeDays ?? 0),
+    };
 
     try {
-      let supplierId = supplier?.id;
+      let supplierId = supplier?.id || createdSupplierIdRef.current || undefined;
 
       // 1. Save Core Details
       if (supplierId) {
@@ -143,26 +250,33 @@ export function SupplierFormModal({ isOpen, onClose, supplier }: Props) {
       } else {
         const res = await createMutation.mutateAsync(coreData);
         supplierId = res.data.id;
+        createdSupplierIdRef.current = supplierId || null;
       }
 
       // 2. Sync Bank Accounts
       if (supplierId) {
-        const existingAccounts = supplier?.bankAccounts || [];
+        const submittedAccounts = bankAccounts || [];
 
-        // Add or Update
-        for (const account of bankAccounts || []) {
+        // Add or Update (strip `id` so UpdateBankAccountDto doesn't reject non-whitelisted properties)
+        for (const account of submittedAccounts) {
+          const accountPayload = {
+            bankName: account.bankName.trim(),
+            swift: account.swift?.trim() || undefined,
+            ibanOrAccount: account.ibanOrAccount.trim(),
+            currency: account.currency,
+            isDefault: Boolean(account.isDefault),
+          };
+
           if (account.id) {
-            // Update existing
             await updateBankMutation.mutateAsync({
               supplierId,
               accountId: account.id,
-              data: account,
+              data: accountPayload,
             });
           } else {
-            // Add new
             await addBankMutation.mutateAsync({
               supplierId,
-              data: account,
+              data: accountPayload,
             });
           }
         }
@@ -170,26 +284,29 @@ export function SupplierFormModal({ isOpen, onClose, supplier }: Props) {
         // Delete removed
         if (supplier) {
           const submittedIds = new Set(
-            bankAccounts?.map((a) => a.id).filter(Boolean),
+            submittedAccounts.map((a) => a.id).filter(Boolean),
           );
-          for (const existing of existingAccounts) {
-            if (!submittedIds.has(existing.id)) {
+          for (const existingId of loadedAccountIdsRef.current) {
+            if (!submittedIds.has(existingId)) {
               await removeBankMutation.mutateAsync({
                 supplierId,
-                accountId: existing.id,
+                accountId: existingId,
               });
             }
           }
         }
+
+        await queryClient.invalidateQueries({ queryKey: ['suppliers'] });
       }
 
-      onClose();
+      handleClose();
     } catch (err) {
+      setSubmitError(err);
       console.error('Failed to save supplier', err);
     }
   };
 
-  const tabs = [
+  const tabs: Array<{ id: 'details' | 'banking'; label: string }> = [
     { id: 'details', label: 'Supplier Details' },
     { id: 'banking', label: 'Bank Accounts' },
   ];
@@ -197,7 +314,7 @@ export function SupplierFormModal({ isOpen, onClose, supplier }: Props) {
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={handleClose}
       title={supplier ? 'Edit Supplier' : 'Add New Supplier'}
       size="xl"
     >
@@ -206,6 +323,7 @@ export function SupplierFormModal({ isOpen, onClose, supplier }: Props) {
           {tabs.map((tab) => (
             <button
               key={tab.id}
+              type="button"
               onClick={() => setActiveTab(tab.id)}
               className={`${
                 activeTab === tab.id
@@ -214,14 +332,24 @@ export function SupplierFormModal({ isOpen, onClose, supplier }: Props) {
               } whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium`}
             >
               {localize(tab.label)}
+              {tab.id === 'banking' && fields.length > 0 && (
+                <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+                  {fields.length}
+                </span>
+              )}
             </button>
           ))}
         </nav>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      <form
+        onSubmit={handleSubmit(onSubmit, onInvalid)}
+        onChange={clearSubmissionErrors}
+        className="space-y-4"
+      >
         <FormError
           error={
+            submitError ||
             createMutation.error ||
             updateMutation.error ||
             addBankMutation.error ||
@@ -229,100 +357,104 @@ export function SupplierFormModal({ isOpen, onClose, supplier }: Props) {
             removeBankMutation.error
           }
         />
-        {activeTab === 'details' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Input
-              label={localize('Supplier Name *')}
-              {...register('name')}
-              error={errors.name?.message}
-            />
-            <Input
-              label={localize('Country')}
-              {...register('country')}
-              error={errors.country?.message}
-            />
-            <Input
-              label={localize('TIN')}
-              {...register('tin')}
-              error={errors.tin?.message}
-            />
-            <Input
-              label={localize('Contact Person')}
-              {...register('contactPerson')}
-              error={errors.contactPerson?.message}
-            />
-            <Input
-              label={localize('Email Address')}
-              type="email"
-              {...register('email')}
-              error={errors.email?.message}
-            />
-            <Input
-              label={localize('Phone Number')}
-              {...register('phone')}
-              error={errors.phone?.message}
-            />
-            <Input
-              label={localize('Payment Terms')}
-              {...register('paymentTerms')}
-              error={errors.paymentTerms?.message}
-              placeholder={localize('e.g. LC at Sight')}
-            />
-            <Select
-              label={localize('Default Currency *')}
-              options={CURRENCIES}
-              {...register('defaultCurrency')}
-              error={errors.defaultCurrency?.message}
-            />
-            <Input
-              label={localize('Lead Time (Days) *')}
-              type="number"
-              {...register('leadTimeDays', { valueAsNumber: true })}
-              error={errors.leadTimeDays?.message}
-            />
+
+        <div
+          className={
+            activeTab === 'details'
+              ? 'grid grid-cols-1 sm:grid-cols-2 gap-4'
+              : 'hidden'
+          }
+        >
+          <Input
+            label={localize('Supplier Name *')}
+            {...register('name')}
+            error={errors.name?.message}
+          />
+          <Input
+            label={localize('Country')}
+            {...register('country')}
+            error={errors.country?.message}
+          />
+          <Input
+            label={localize('TIN')}
+            {...register('tin')}
+            error={errors.tin?.message}
+          />
+          <Input
+            label={localize('Contact Person')}
+            {...register('contactPerson')}
+            error={errors.contactPerson?.message}
+          />
+          <Input
+            label={localize('Email Address')}
+            type="email"
+            {...register('email')}
+            error={errors.email?.message}
+          />
+          <Input
+            label={localize('Phone Number')}
+            {...register('phone')}
+            error={errors.phone?.message}
+          />
+          <Input
+            label={localize('Payment Terms')}
+            {...register('paymentTerms')}
+            error={errors.paymentTerms?.message}
+            placeholder={localize('e.g. LC at Sight')}
+          />
+          <Select
+            label={localize('Default Currency *')}
+            options={CURRENCIES}
+            {...register('defaultCurrency')}
+            error={errors.defaultCurrency?.message}
+          />
+          <Input
+            label={localize('Lead Time (Days) *')}
+            type="number"
+            {...register('leadTimeDays', { valueAsNumber: true })}
+            error={errors.leadTimeDays?.message}
+          />
+        </div>
+
+        <div className={activeTab === 'banking' ? 'space-y-4' : 'hidden'}>
+          <div className="flex justify-between items-center mb-4">
+            <h4 className="text-sm font-medium text-gray-900">
+              <LocalizedText
+                text={'\n                Manage Banking Instructions\n              '}
+              />
+            </h4>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() =>
+                append({
+                  bankName: '',
+                  swift: '',
+                  ibanOrAccount: '',
+                  currency: 'USD',
+                  isDefault: false,
+                })
+              }
+            >
+              <LocalizedText
+                text={'\n                + Add Bank Account\n              '}
+              />
+            </Button>
           </div>
-        )}
 
-        {activeTab === 'banking' && (
-          <div className="space-y-4">
-            <div className="flex justify-between items-center mb-4">
-              <h4 className="text-sm font-medium text-gray-900">
-                <LocalizedText
-                  text={
-                    '\n                Manage Banking Instructions\n              '
-                  }
-                />
-              </h4>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() =>
-                  append({
-                    bankName: '',
-                    swift: '',
-                    ibanOrAccount: '',
-                    currency: 'USD',
-                    isDefault: false,
-                  })
-                }
-              >
-                <LocalizedText
-                  text={'\n                + Add Bank Account\n              '}
-                />
-              </Button>
-            </div>
-
-            {fields.length === 0 ? (
-              <p className="text-sm text-gray-500 italic text-center py-4 border rounded-md bg-gray-50">
-                <LocalizedText
-                  text={
-                    '\n                No bank accounts added yet.\n              '
-                  }
-                />
-              </p>
-            ) : (
-              <div className="space-y-4 max-h-[400px] overflow-y-auto pr-2">
-                {fields.map((field, index) => (
+          {fields.length === 0 ? (
+            <p className="text-sm text-gray-500 italic text-center py-4 border rounded-md bg-gray-50">
+              <LocalizedText
+                text={'\n                No bank accounts added yet.\n              '}
+              />
+            </p>
+          ) : (
+            <div className="space-y-4 max-h-[400px] overflow-y-auto pr-2">
+              {fields.map((field, index) => {
+                const accountCurrency = watch(
+                  `bankAccounts.${index}.currency`,
+                );
+                return (
                   <div
                     key={field.id}
                     className="relative bg-gray-50 border border-gray-200 rounded-md p-4"
@@ -377,21 +509,17 @@ export function SupplierFormModal({ isOpen, onClose, supplier }: Props) {
                             }
                           />
                           <LocalizedText text={' '} />
-                          {CURRENCIES.find(
-                            (c) =>
-                              c.value ===
-                              control._formValues.bankAccounts?.[index]
-                                ?.currency,
-                          )?.label || 'this currency'}
+                          {CURRENCIES.find((c) => c.value === accountCurrency)
+                            ?.label || 'this currency'}
                         </label>
                       </div>
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+                );
+              })}
+            </div>
+          )}
+        </div>
 
         <div className="mt-8 pt-5 border-t border-gray-200 sm:flex sm:flex-row-reverse">
           <Button
@@ -412,7 +540,7 @@ export function SupplierFormModal({ isOpen, onClose, supplier }: Props) {
           <Button
             type="button"
             variant="secondary"
-            onClick={onClose}
+            onClick={handleClose}
             className="mt-3 w-full sm:mt-0 sm:w-auto"
           >
             <LocalizedText text={'\n            Cancel\n          '} />

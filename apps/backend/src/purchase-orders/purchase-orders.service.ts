@@ -45,11 +45,17 @@ export class PurchaseOrdersService {
         );
       }
 
-      // 1. Generate PO Number
+      // 1. Validate unique items across lines & generate PO Number
+      const itemIds = createPoDto.lines.map((l) => l.itemId);
+      if (new Set(itemIds).size !== itemIds.length) {
+        throw new BadRequestException(
+          'Duplicate item detected in PO lines. Each item can only be added once per Purchase Order.',
+        );
+      }
+
       const poNumber = await this.numberingService.generateNextNumber('po');
 
       // 2. Fetch items to get defaultHsCodes
-      const itemIds = createPoDto.lines.map((l) => l.itemId);
       const itemsList = await tx.query.items.findMany({
         where: inArray(schema.items.id, itemIds),
       });
@@ -353,6 +359,12 @@ export class PurchaseOrdersService {
       if (po.status !== 'draft')
         throw new BadRequestException('Can only add lines in draft status');
 
+      if ((po.poLines as any[]).some((line) => line.itemId === dto.itemId)) {
+        throw new BadRequestException(
+          'This item is already in the Purchase Order. Please update the existing line quantity instead.',
+        );
+      }
+
       const nextLineNo = (po.poLines as any[]).length + 1;
 
       await tx.insert(schema.poLines).values({
@@ -476,6 +488,35 @@ export class PurchaseOrdersService {
       }
     });
   }
+  private async getActorApprovalLevel(
+    tx: any,
+    actorRole: string,
+  ): Promise<number> {
+    const ROLE_LEVELS: Record<string, number> = {
+      finance_officer: 30,
+      finance_manager: 40,
+      general_manager: 50,
+      system_admin: 100,
+    };
+
+    let level = ROLE_LEVELS[actorRole] || 0;
+
+    if (tx.query?.rolePermissions?.findMany) {
+      const perms = await tx.query.rolePermissions.findMany({
+        where: eq(schema.rolePermissions.roleCode, actorRole),
+      });
+      for (const perm of perms) {
+        const code = perm.permissionCode;
+        if (code === 'admin:all') level = Math.max(level, 100);
+        else if (code === 'po:approve:tier3') level = Math.max(level, 50);
+        else if (code === 'po:approve:tier2') level = Math.max(level, 40);
+        else if (code === 'po:approve:tier1') level = Math.max(level, 30);
+      }
+    }
+
+    return level;
+  }
+
   async approve(poId: string, actorId: string, comment?: string) {
     await this.db.transaction(async (tx) => {
       const po = await tx.query.importPurchaseOrders.findFirst({
@@ -520,7 +561,7 @@ export class PurchaseOrdersService {
       };
 
       const requiredLevel = ROLE_LEVELS[pendingApproval.requiredRole] || 999;
-      const actorLevel = ROLE_LEVELS[actor.role] || 0;
+      const actorLevel = await this.getActorApprovalLevel(tx, actor.role);
 
       if (actorLevel < requiredLevel) {
         throw new BadRequestException(
@@ -595,7 +636,7 @@ export class PurchaseOrdersService {
       };
 
       const requiredLevel = ROLE_LEVELS[pendingApproval.requiredRole] || 999;
-      const actorLevel = ROLE_LEVELS[actor.role] || 0;
+      const actorLevel = await this.getActorApprovalLevel(tx, actor.role);
 
       if (actorLevel < requiredLevel) {
         throw new BadRequestException(

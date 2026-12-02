@@ -59,7 +59,7 @@ export class CostEntriesController {
   }
 
   @Post(':id/reverse')
-  @RequiredPermission(Permission.COST_WRITE)
+  @RequiredPermission(Permission.COST_APPROVE)
   async reverseEntry(
     @Param('id') id: string,
     @Body() dto: ReverseCostEntryDto,

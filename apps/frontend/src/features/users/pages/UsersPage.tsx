@@ -1,6 +1,7 @@
 import { useUiText } from '@/lib/ui-text';
 import { LocalizedText } from '@/components/ui/LocalizedText';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   useUsers,
   useCreateUser,
@@ -9,6 +10,7 @@ import {
   useDeactivateUser,
   type User,
 } from '../api';
+import { useRoles } from '@/features/roles/api';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -23,13 +25,14 @@ import {
   Skeleton,
   ErrorState,
   FormError,
+  PermissionGate,
 } from '@/components/ui';
 
 // --- Schemas ---
 const userSchema = z.object({
   email: z.string().email(),
   fullName: z.string().min(2),
-  role: z.string().min(1),
+  role: z.string().min(1, 'Please select a role'),
   department: z.string().optional(),
   preferredLanguage: z.string().optional(),
   telegramChatId: z
@@ -42,18 +45,6 @@ const userSchema = z.object({
 type UserFormData = z.infer<typeof userSchema>;
 
 // --- Constants ---
-const ROLES = [
-  { label: 'System Admin', value: 'system_admin' },
-  { label: 'General Manager', value: 'general_manager' },
-  { label: 'Internal Auditor', value: 'auditor' },
-  { label: 'Procurement Manager', value: 'procurement_manager' },
-  { label: 'Procurement Officer', value: 'procurement_officer' },
-  { label: 'Finance Manager', value: 'finance_manager' },
-  { label: 'Finance Officer', value: 'finance_officer' },
-  { label: 'Warehouse Manager', value: 'warehouse_manager' },
-  { label: 'Customs Officer', value: 'customs_officer' },
-];
-
 const LANGUAGES = [
   { label: 'English', value: 'en' },
   { label: 'Amharic', value: 'am' },
@@ -73,20 +64,41 @@ export function UsersPage() {
 
   // Queries
   const { data: users, isLoading, isError, refetch } = useUsers();
+  const { data: roles = [] } = useRoles();
   const createMutation = useCreateUser();
   const updateMutation = useUpdateUser();
   const resetMutation = useResetPassword();
   const deactivateMutation = useDeactivateUser();
+
+  const roleOptions = useMemo(
+    () =>
+      roles.map((role) => ({
+        label: role.name,
+        value: role.code,
+      })),
+    [roles],
+  );
+
+  const roleMap = useMemo(
+    () => new Map(roles.map((role) => [role.code, role])),
+    [roles],
+  );
 
   // Form Handling
   const {
     register,
     handleSubmit,
     reset,
+    watch,
     formState: { errors },
   } = useForm<UserFormData>({
     resolver: zodResolver(userSchema),
   });
+
+  const selectedRoleCode = watch('role');
+  const selectedRoleDetails = selectedRoleCode
+    ? roleMap.get(selectedRoleCode)
+    : undefined;
 
   const openCreate = () => {
     setEditingUser(null);
@@ -133,9 +145,26 @@ export function UsersPage() {
     { header: 'Email', accessor: 'email' as keyof User },
     {
       header: 'Role',
-      accessor: (row: User) => (
-        <span className="capitalize">{row.role.replace('_', ' ')}</span>
-      ),
+      accessor: (row: User) => {
+        const matchedRole = roleMap.get(row.role);
+        const permCount =
+          row.permissions?.length ?? matchedRole?.permissions.length ?? 0;
+        const isSuperuser =
+          row.permissions?.includes('admin:all') ||
+          matchedRole?.permissions.includes('admin:all');
+        return (
+          <div className="flex flex-col gap-0.5">
+            <span className="font-medium text-gray-900">
+              {row.roleName || matchedRole?.name || row.role.replace(/_/g, ' ')}
+            </span>
+            <span className="text-xs text-gray-500 font-mono">
+              {isSuperuser
+                ? `${row.role} · Full access`
+                : `${row.role} · ${permCount} permissions`}
+            </span>
+          </div>
+        );
+      },
     },
     { header: 'Department', accessor: (row: User) => row.department || '-' },
     {
@@ -149,30 +178,32 @@ export function UsersPage() {
     {
       header: 'Actions',
       accessor: (row: User) => (
-        <div className="flex gap-2">
-          <button
-            onClick={() => openEdit(row)}
-            className="text-blue-600 hover:text-blue-900 font-medium text-sm"
-          >
-            <LocalizedText text={'\n            Edit\n          '} />
-          </button>
-          <button
-            onClick={() => setResetUser(row)}
-            className="text-gray-600 hover:text-gray-900 font-medium text-sm"
-          >
-            <LocalizedText text={'\n            Reset PW\n          '} />
-          </button>
-          {row.isActive && (
+        <PermissionGate permission="users:write">
+          <div className="flex gap-2">
             <button
-              onClick={() => setDeactivateUser(row)}
-              className="text-red-600 hover:text-red-900 font-medium text-sm"
+              onClick={() => openEdit(row)}
+              className="text-blue-600 hover:text-blue-900 font-medium text-sm"
             >
-              <LocalizedText
-                text={'\n              Deactivate\n            '}
-              />
+              <LocalizedText text={'\n            Edit\n          '} />
             </button>
-          )}
-        </div>
+            <button
+              onClick={() => setResetUser(row)}
+              className="text-gray-600 hover:text-gray-900 font-medium text-sm"
+            >
+              <LocalizedText text={'\n            Reset PW\n          '} />
+            </button>
+            {row.isActive && (
+              <button
+                onClick={() => setDeactivateUser(row)}
+                className="text-red-600 hover:text-red-900 font-medium text-sm"
+              >
+                <LocalizedText
+                  text={'\n              Deactivate\n            '}
+                />
+              </button>
+            )}
+          </div>
+        </PermissionGate>
       ),
     },
   ];
@@ -203,10 +234,20 @@ export function UsersPage() {
             />
           </p>
         </div>
-        <div className="mt-4 sm:mt-0">
-          <Button onClick={openCreate}>
-            <LocalizedText text={'Add User'} />
-          </Button>
+        <div className="mt-4 sm:mt-0 flex items-center gap-3">
+          <PermissionGate permission={['roles:read', 'roles:write']}>
+            <Link
+              to="/admin/permission-catalog"
+              className="inline-flex items-center rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              <LocalizedText text={'Permission Catalog'} />
+            </Link>
+          </PermissionGate>
+          <PermissionGate permission="users:write">
+            <Button onClick={openCreate}>
+              <LocalizedText text={'Add User'} />
+            </Button>
+          </PermissionGate>
         </div>
       </div>
 
@@ -233,13 +274,27 @@ export function UsersPage() {
           />
           <Select
             label={localize('Role')}
-            options={ROLES.map((role) => ({
-              ...role,
-              label: localize(role.label),
-            }))}
+            options={roleOptions}
             {...register('role')}
             error={errors.role?.message}
           />
+          {selectedRoleDetails && (
+            <div className="-mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+              <span className="font-semibold text-slate-800">
+                {selectedRoleDetails.name}
+              </span>
+              {selectedRoleDetails.description
+                ? ` — ${selectedRoleDetails.description}`
+                : ''}
+              <span className="ml-1.5 font-mono text-sky-700">
+                (
+                {selectedRoleDetails.permissions.includes('admin:all')
+                  ? 'Full System Access'
+                  : `${selectedRoleDetails.permissions.length} permissions`}
+                )
+              </span>
+            </div>
+          )}
           <Input
             label={localize('Department')}
             {...register('department')}

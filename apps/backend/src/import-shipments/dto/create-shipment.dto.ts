@@ -10,6 +10,7 @@ import {
   ArrayMinSize,
   IsUUID,
   IsBoolean,
+  MaxLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -103,6 +104,16 @@ export class CreateShipmentDto {
   @IsPositive()
   @ApiProperty()
   totalVolumeCbm?: number;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(64)
+  @ApiProperty({
+    required: false,
+    description:
+      'Idempotency key for the dispatch; resubmitting the same key returns the original shipment.',
+  })
+  dispatchRequestId?: string;
 
   @IsBoolean()
   @IsOptional()

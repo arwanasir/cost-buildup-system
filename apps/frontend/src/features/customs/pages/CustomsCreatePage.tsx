@@ -1,13 +1,19 @@
 import { useUiText } from '@/lib/ui-text';
 import { LocalizedText } from '@/components/ui/LocalizedText';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useCreateDeclaration, type CreateDeclarationDto } from '../api';
+import {
+  useCreateDeclaration,
+  useCustomsShipmentContext,
+  type CreateDeclarationDto,
+} from '../api';
 import { useShipments } from '@/features/import-shipments/api';
-import { Button, Input, PermissionGate } from '@/components/ui';
+import { usePurchaseOrder } from '@/features/purchase-orders/api';
+import { useLatestExchangeRate } from '@/features/exchange-rates/api';
+import { Button, Input, Select, PermissionGate } from '@/components/ui';
 
 const createDeclarationSchema = z.object({
   shipmentId: z.string().uuid('Please select a valid shipment'),
@@ -40,6 +46,60 @@ export function CustomsCreatePage() {
       fxRate: 1,
     },
   });
+
+  const selectedShipmentId = form.watch('shipmentId');
+  const selectedShipment = shipments.find((s) => s.id === selectedShipmentId);
+  const { data: shipmentContext, isLoading: loadingContext } =
+    useCustomsShipmentContext(selectedShipmentId || '');
+  const { data: linkedPo } = usePurchaseOrder(
+    !loadingContext && !shipmentContext?.poId ? selectedShipment?.poId || '' : '',
+  );
+  const linkedCurrency =
+    shipmentContext?.currency ||
+    (selectedShipment as any)?.po?.currency ||
+    linkedPo?.currency ||
+    '';
+  const { data: latestRate } = useLatestExchangeRate(
+    shipmentContext?.latestFxRate ? '' : linkedCurrency,
+  );
+
+  useEffect(() => {
+    if (!selectedShipmentId) return;
+    if (shipmentContext?.fxRate && shipmentContext.fxRate > 0) {
+      form.setValue('fxRate', shipmentContext.fxRate, {
+        shouldValidate: true,
+      });
+      return;
+    }
+    const normalizedCurrency = linkedCurrency.trim().toUpperCase();
+    if (!normalizedCurrency) return;
+    if (normalizedCurrency === 'ETB') {
+      form.setValue('fxRate', 1, { shouldValidate: true });
+    } else if (latestRate?.rate) {
+      form.setValue('fxRate', parseFloat(latestRate.rate), {
+        shouldValidate: true,
+      });
+    } else if (
+      (selectedShipment as any)?.po?.fxRate ||
+      linkedPo?.fxRate
+    ) {
+      form.setValue(
+        'fxRate',
+        parseFloat((selectedShipment as any)?.po?.fxRate || linkedPo?.fxRate),
+        {
+          shouldValidate: true,
+        },
+      );
+    }
+  }, [
+    selectedShipmentId,
+    shipmentContext,
+    linkedCurrency,
+    latestRate,
+    selectedShipment,
+    linkedPo?.fxRate,
+    form,
+  ]);
 
   const onSubmit = async (data: FormData) => {
     try {
@@ -84,43 +144,61 @@ export function CustomsCreatePage() {
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
             {/* Shipment Selection */}
             <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                <LocalizedText
-                  text={'\n                Select Shipment\n              '}
-                />
-              </label>
-              <select
+              <Select
+                label={localize('Select Shipment *')}
                 {...form.register('shipmentId')}
-                className={`mt-1 block w-full rounded-md shadow-sm sm:text-sm ${
-                  form.formState.errors.shipmentId
-                    ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                    : 'border-gray-300 focus:border-primary-500 focus:ring-primary-500'
-                }`}
                 disabled={loadingShipments}
-              >
-                <option value="">
-                  <LocalizedText text={'-- Select a Shipment --'} />
-                </option>
-                {shipments.map((shipment) => (
-                  <option key={shipment.id} value={shipment.id}>
-                    <LocalizedText
-                      text={
-                        shipment.blNumber ? `B/L: ${shipment.blNumber} ` : ''
-                      }
-                    />
-                    <LocalizedText text={'(ID:'} />
-                    <LocalizedText text={' '} />
-                    {shipment.id.substring(0, 8)}
-                    <LocalizedText text={') - Status:'} />
-                    <LocalizedText text={' '} />
-                    {localize(shipment.status.replaceAll('_', ' '))}
-                  </option>
-                ))}
-              </select>
-              {form.formState.errors.shipmentId && (
-                <p className="mt-1 text-sm text-red-600">
-                  {form.formState.errors.shipmentId.message}
-                </p>
+                error={form.formState.errors.shipmentId?.message}
+                options={[
+                  { label: '-- Select a Shipment --', value: '' },
+                  ...shipments.map((shipment) => ({
+                    value: shipment.id,
+                    label: `${shipment.shipmentNumber || shipment.id.substring(0, 8)}${shipment.blNumber ? ` (B/L: ${shipment.blNumber})` : ''} - ${localize(shipment.status.replaceAll('_', ' '))}`,
+                    translate: false,
+                  })),
+                ]}
+              />
+              {selectedShipment && (
+                <div className="mt-3 rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 text-xs text-blue-900 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div>
+                    <span className="text-blue-700">PO: </span>
+                    <span className="font-semibold">
+                      {shipmentContext?.poNumber ||
+                        linkedPo?.poNumber ||
+                        (selectedShipment as any)?.po?.poNumber ||
+                        selectedShipment.poId.substring(0, 8)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-blue-700">Supplier: </span>
+                    <span className="font-semibold">
+                      {shipmentContext?.supplierName ||
+                        linkedPo?.supplier?.name ||
+                        (selectedShipment as any)?.po?.suppliers?.name ||
+                        '—'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-blue-700">Incoterm: </span>
+                    <span className="font-semibold">
+                      {shipmentContext?.incoterm ||
+                        selectedShipment.incoterm ||
+                        linkedPo?.incoterm ||
+                        '—'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-blue-700">Currency / Rate: </span>
+                    <span className="font-semibold font-mono">
+                      {linkedCurrency || '—'}
+                      {shipmentContext?.latestFxRate || latestRate?.rate
+                        ? ` @ ${shipmentContext?.latestFxRate || latestRate?.rate}`
+                        : shipmentContext?.fxRate
+                          ? ` @ ${shipmentContext.fxRate}`
+                          : ''}
+                    </span>
+                  </div>
+                </div>
               )}
             </div>
 

@@ -61,10 +61,16 @@ export function ItemsListPage() {
   const deactivateMutation = useDeactivateItem();
   const { data: tariffs = [] } = useTariffs();
   const hsCodeOptions = Array.from(
-    new Set(tariffs.map((tariff) => tariff.hsCode)),
-  )
-    .sort()
-    .map((hsCode) => ({ label: hsCode, value: hsCode }));
+    new Map(
+      tariffs.map((tariff) => [
+        tariff.hsCode,
+        {
+          label: tariff.hsCode,
+          value: tariff.hsCode,
+        },
+      ]),
+    ).values(),
+  ).sort((a, b) => a.value.localeCompare(b.value));
 
   const {
     register,

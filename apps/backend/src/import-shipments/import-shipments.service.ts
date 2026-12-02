@@ -26,8 +26,33 @@ export class ImportShipmentsService {
   ) {}
 
   async create(createDto: CreateShipmentDto, userId: string) {
+    const requestId = createDto.dispatchRequestId;
+    const findByRequestId = async () =>
+      requestId
+        ? this.db.query.importShipments.findFirst({
+            where: eq(schema.importShipments.dispatchRequestId, requestId),
+          })
+        : undefined;
+
+    // Idempotent replay: the same dispatch submitted twice returns the original.
+    const existing = await findByRequestId();
+    if (existing) return existing;
+
     return this.db.transaction(async (tx) => {
-      // 1. Fetch PO to get supplier, LC, fxRate
+      // 1. Lock the PO row so concurrent dispatches serialise, then re-check
+      // the idempotency key inside the lock.
+      const [lockedPo] = await tx
+        .select({ id: schema.importPurchaseOrders.id })
+        .from(schema.importPurchaseOrders)
+        .where(eq(schema.importPurchaseOrders.id, createDto.poId))
+        .for('update');
+      if (lockedPo && requestId) {
+        const replay = await tx.query.importShipments.findFirst({
+          where: eq(schema.importShipments.dispatchRequestId, requestId),
+        });
+        if (replay) return { shipment: replay, poLcId: null, replayed: true };
+      }
+
       const po = await tx.query.importPurchaseOrders.findFirst({
         where: eq(schema.importPurchaseOrders.id, createDto.poId),
       });
@@ -36,7 +61,13 @@ export class ImportShipmentsService {
         throw new NotFoundException(`PO ${createDto.poId} not found`);
       }
 
-      if (po.status !== 'lc_applied' && po.status !== 'approved') {
+      // 'shipped' stays dispatchable so a PO can be sent in several partial
+      // dispatches; per-line outstanding quantity is enforced below.
+      if (
+        po.status !== 'lc_applied' &&
+        po.status !== 'approved' &&
+        po.status !== 'shipped'
+      ) {
         throw new BadRequestException(
           `PO ${createDto.poId} is not in a valid state to be shipped`,
         );
@@ -53,7 +84,29 @@ export class ImportShipmentsService {
       const shipmentNumber =
         await this.numberingService.generateNextNumber('shipment');
 
-      // 4. Insert Shipment header
+      // 4. Insert Shipment header (auto-sum item weights/volumes if header totals are omitted)
+      const computedWeightKg = createDto.items.reduce(
+        (sum, item) => sum.plus(item.weightKg || 0),
+        new Decimal(0),
+      );
+      const computedVolumeCbm = createDto.items.reduce(
+        (sum, item) => sum.plus(item.volumeCbm || 0),
+        new Decimal(0),
+      );
+
+      const resolvedTotalWeightKg =
+        createDto.totalWeightKg !== undefined
+          ? new Decimal(createDto.totalWeightKg).toString()
+          : computedWeightKg.greaterThan(0)
+            ? computedWeightKg.toString()
+            : undefined;
+      const resolvedTotalVolumeCbm =
+        createDto.totalVolumeCbm !== undefined
+          ? new Decimal(createDto.totalVolumeCbm).toString()
+          : computedVolumeCbm.greaterThan(0)
+            ? computedVolumeCbm.toString()
+            : undefined;
+
       const [shipment] = await tx
         .insert(schema.importShipments)
         .values({
@@ -70,15 +123,10 @@ export class ImportShipmentsService {
           carrier: createDto.carrier,
           containerNumbers: createDto.containerNumbers,
           eta: createDto.eta,
-          totalWeightKg:
-            createDto.totalWeightKg === undefined
-              ? undefined
-              : new Decimal(createDto.totalWeightKg).toString(),
-          totalVolumeCbm:
-            createDto.totalVolumeCbm === undefined
-              ? undefined
-              : new Decimal(createDto.totalVolumeCbm).toString(),
+          totalWeightKg: resolvedTotalWeightKg,
+          totalVolumeCbm: resolvedTotalVolumeCbm,
           status: 'ordered' as any,
+          dispatchRequestId: requestId,
           createdBy: userId,
           updatedBy: userId,
         })
@@ -258,10 +306,13 @@ export class ImportShipmentsService {
         .set({ status: 'shipped' })
         .where(eq(schema.importPurchaseOrders.id, po.id));
 
-      // Emit event so LcChargeSyncListener catches it
+      return { shipment, poLcId: po.lcId, replayed: false };
+    }).then(({ shipment, poLcId, replayed }) => {
+      if (replayed) return shipment;
+      // Emit after transaction commits so LcChargeSyncListener sees the new shipment row
       this.eventEmitter.emit('shipment.created', {
         shipmentId: shipment.id,
-        lcId: po.lcId,
+        lcId: poLcId,
         createdBy: userId,
       });
 
@@ -272,14 +323,36 @@ export class ImportShipmentsService {
   async findOne(id: string) {
     const shipment = await this.db.query.importShipments.findFirst({
       where: eq(schema.importShipments.id, id),
-      with: { items: true, costEntries: true, commercialInvoices: true },
+      with: {
+        items: { with: { item: true, poLine: true } },
+        costEntries: true,
+        commercialInvoices: true,
+      },
     });
 
     if (!shipment) {
       throw new NotFoundException(`Shipment ${id} not found`);
     }
 
-    return shipment;
+    const items = (shipment.items as any[]) || [];
+    const itemsWeightSum = items.reduce(
+      (sum: any, item: any) => sum.plus(item.weightKg || 0),
+      new Decimal(0),
+    );
+    const itemsVolumeSum = items.reduce(
+      (sum: any, item: any) => sum.plus(item.volumeCbm || 0),
+      new Decimal(0),
+    );
+
+    return {
+      ...shipment,
+      totalWeightKg:
+        shipment.totalWeightKg ??
+        (itemsWeightSum.greaterThan(0) ? itemsWeightSum.toFixed(4) : null),
+      totalVolumeCbm:
+        shipment.totalVolumeCbm ??
+        (itemsVolumeSum.greaterThan(0) ? itemsVolumeSum.toFixed(4) : null),
+    };
   }
 
   async findAll(filters: {
@@ -317,6 +390,15 @@ export class ImportShipmentsService {
 
     return this.db.query.importShipments.findMany({
       where: conditions.length > 0 ? and(...conditions) : undefined,
+      with: {
+        po: {
+          with: {
+            suppliers: {
+              columns: { id: true, name: true },
+            },
+          },
+        },
+      },
     });
   }
 
@@ -380,6 +462,11 @@ export class ImportShipmentsService {
       if (!shipment) {
         throw new NotFoundException('Shipment not found');
       }
+      if (shipment.isFinalised) {
+        throw new BadRequestException(
+          'Cannot add cost entries to a finalized shipment',
+        );
+      }
 
       // 2. Find Cost Category for CLEARING_FEE
       let category = await tx.query.costCategories.findFirst({
@@ -409,7 +496,8 @@ export class ImportShipmentsService {
           providerName: dto.provider,
           invoiceNumber: dto.invoiceNumber,
           invoiceDate: dto.date,
-          amountForeign: dto.amount.toString(),
+          amountForeign:
+            dto.currency.toUpperCase() === 'ETB' ? null : dto.amount.toString(),
           currency: dto.currency,
           fxRate: dto.fxRate.toString(),
           amountEtb,
@@ -422,6 +510,9 @@ export class ImportShipmentsService {
         })
         .returning();
 
+      return entry;
+    }).then((entry) => {
+      this.eventEmitter.emit('cost.changed', { shipmentId });
       return entry;
     });
   }
@@ -439,6 +530,11 @@ export class ImportShipmentsService {
         where: eq(schema.importShipments.id, shipmentId),
       });
       if (!shipment) throw new NotFoundException('Shipment not found');
+      if (shipment.isFinalised) {
+        throw new BadRequestException(
+          'Cannot add cost entries to a finalized shipment',
+        );
+      }
 
       // 2. Resolve Category
       const categories = await tx.query.costCategories.findMany({
@@ -465,7 +561,8 @@ export class ImportShipmentsService {
           providerName: dto.provider,
           invoiceNumber: dto.invoiceNumber,
           invoiceDate: dto.date,
-          amountForeign: dto.amount.toString(),
+          amountForeign:
+            dto.currency.toUpperCase() === 'ETB' ? null : dto.amount.toString(),
           currency: dto.currency,
           fxRate: dto.fxRate.toString(),
           amountEtb,
@@ -479,6 +576,9 @@ export class ImportShipmentsService {
         .returning();
 
       return entry;
+    }).then((entry) => {
+      this.eventEmitter.emit('cost.changed', { shipmentId });
+      return entry;
     });
   }
 
@@ -491,9 +591,36 @@ export class ImportShipmentsService {
       conditions.push(eq(schema.importCostEntries.isEstimated, isEstimated));
     }
 
-    return this.db.query.importCostEntries.findMany({
+    const entries = await this.db.query.importCostEntries.findMany({
       where: and(...conditions),
       with: { costCategory: true },
     });
+
+    if (entries.length > 0 && this.db.query?.shipmentItems?.findMany) {
+      const shipmentItemIds = Array.from(
+        new Set(entries.map((e: any) => e.shipmentItemId).filter(Boolean)),
+      ) as string[];
+      if (shipmentItemIds.length > 0) {
+        const shipmentItems = await this.db.query.shipmentItems.findMany({
+          where: inArray(schema.shipmentItems.id, shipmentItemIds),
+          with: { item: true },
+        });
+        const itemMap = new Map<string, any>(
+          shipmentItems.map((si: any) => [si.id, si.item]),
+        );
+        return entries.map((entry: any) => {
+          const item = entry.shipmentItemId
+            ? itemMap.get(entry.shipmentItemId)
+            : undefined;
+          return {
+            ...entry,
+            itemName: item?.name ?? null,
+            itemCode: item?.itemCode ?? null,
+          };
+        });
+      }
+    }
+
+    return entries;
   }
 }

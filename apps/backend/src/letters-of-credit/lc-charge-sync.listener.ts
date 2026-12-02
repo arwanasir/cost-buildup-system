@@ -1,5 +1,5 @@
-import { Injectable, Inject, Logger } from '@nestjs/common';
-import { OnEvent } from '@nestjs/event-emitter';
+import { Injectable, Inject, Logger, Optional } from '@nestjs/common';
+import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { DRIZZLE, DrizzleDB } from '@/db/db.token';
 import * as schema from '@/db/schema';
 import { eq, and, isNull } from 'drizzle-orm';
@@ -9,7 +9,10 @@ import Decimal from 'decimal.js';
 export class LcChargeSyncListener {
   private readonly logger = new Logger(LcChargeSyncListener.name);
 
-  constructor(@Inject(DRIZZLE) private readonly db: DrizzleDB) {}
+  constructor(
+    @Inject(DRIZZLE) private readonly db: DrizzleDB,
+    @Optional() private readonly eventEmitter?: EventEmitter2,
+  ) {}
 
   /**
    * Handles the 'lc.charge.recorded' event.
@@ -100,6 +103,11 @@ export class LcChargeSyncListener {
           `Successfully synced LC charge ${payload.chargeId} to ${insertedEntries.length} shipment cost entries.`,
         );
       }
+      return shipments.map((s) => s.id);
+    }).then((shipmentIds?: string[]) => {
+      shipmentIds?.forEach((shipmentId) =>
+        this.eventEmitter?.emit('cost.changed', { shipmentId }),
+      );
     });
   }
 

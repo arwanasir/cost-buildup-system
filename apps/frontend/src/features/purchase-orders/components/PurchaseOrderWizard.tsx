@@ -10,7 +10,6 @@ import {
   Button,
   Input,
   Select,
-  Combobox,
   DatePicker,
   FxInput,
   Stepper,
@@ -21,14 +20,26 @@ import {
 import { useSuppliers } from '@/features/suppliers/api';
 import { useLatestExchangeRate } from '@/features/exchange-rates/api';
 import { useSettings } from '@/features/settings/api';
-import { useSearchItems, type Item } from '@/features/items/api';
+import { useItems } from '@/features/items/api';
 import { useTariffs } from '@/features/tariffs/api';
 import { useCreatePurchaseOrder, useSubmitPo } from '../api';
 
 const poWizardSchema = z.object({
   supplierId: z.string().min(1, 'Supplier is required'),
   poDate: z.string().min(1, 'PO Date is required'),
-  incoterm: z.enum(['FOB', 'CIF', 'EXW', 'CFR', 'CPT', 'DAP']),
+  incoterm: z.enum([
+    'EXW',
+    'FCA',
+    'FAS',
+    'FOB',
+    'CFR',
+    'CIF',
+    'CPT',
+    'CIP',
+    'DAP',
+    'DPU',
+    'DDP',
+  ]),
   countryOfOrigin: z.string().optional(),
   estimatedShipmentDate: z.string().optional(),
   estimatedArrivalDate: z.string().optional(),
@@ -50,7 +61,23 @@ const poWizardSchema = z.object({
         estimatedDutyRate: z.number().min(0).optional(),
       }),
     )
-    .min(1, 'At least one line item is required'),
+    .min(1, 'At least one line item is required')
+    .superRefine((lines, ctx) => {
+      const firstIndexByItem = new Map<string, number>();
+      lines.forEach((line, index) => {
+        if (!line.itemId) return;
+        const existingIndex = firstIndexByItem.get(line.itemId);
+        if (existingIndex !== undefined) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [index, 'itemId'],
+            message: `This item is already selected on line ${existingIndex + 1}. Please adjust its quantity instead.`,
+          });
+        } else {
+          firstIndexByItem.set(line.itemId, index);
+        }
+      });
+    }),
 
   estimatedFreightEtb: z.number().min(0).optional(),
   estimatedInsuranceEtb: z.number().min(0).optional(),
@@ -65,51 +92,23 @@ interface Props {
 }
 
 const INCOTERMS = [
-  { label: 'FOB - Free On Board', value: 'FOB' },
-  { label: 'CIF - Cost, Insurance & Freight', value: 'CIF' },
-  { label: 'EXW - Ex Works', value: 'EXW' },
-  { label: 'CFR - Cost and Freight', value: 'CFR' },
-  { label: 'CPT - Carriage Paid To', value: 'CPT' },
-  { label: 'DAP - Delivered at Place', value: 'DAP' },
+  { label: 'EXW', value: 'EXW', translate: false },
+  { label: 'FCA', value: 'FCA', translate: false },
+  { label: 'FAS', value: 'FAS', translate: false },
+  { label: 'FOB', value: 'FOB', translate: false },
+  { label: 'CFR', value: 'CFR', translate: false },
+  { label: 'CIF', value: 'CIF', translate: false },
+  { label: 'CPT', value: 'CPT', translate: false },
+  { label: 'CIP', value: 'CIP', translate: false },
+  { label: 'DAP', value: 'DAP', translate: false },
+  { label: 'DPU', value: 'DPU', translate: false },
+  { label: 'DDP', value: 'DDP', translate: false },
 ];
 
-function ItemCombobox({
-  value,
-  onChange,
-  onSelectFullItem,
-  error,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  onSelectFullItem: (item: Item) => void;
-  error?: string;
-}) {
-  const [query, setQuery] = useState('');
-  const { data: items } = useSearchItems(query);
+const UOM_OPTIONS = ['PCS', 'KG', 'L', 'BOX', 'SET', 'M', 'TON', 'CBM'];
 
-  const options = (items || []).map((i) => ({
-    label: `${i.itemCode} - ${i.name}`,
-    value: i.id,
-  }));
-
-  if (value && !options.find((o) => o.value === value)) {
-    options.push({ label: 'Selected Item...', value });
-  }
-
-  return (
-    <Combobox
-      options={options}
-      value={value}
-      onChange={(val) => {
-        onChange(val);
-        const item = (items || []).find((i) => i.id === val);
-        if (item) onSelectFullItem(item);
-      }}
-      onInputChange={setQuery}
-      error={error}
-    />
-  );
-}
+const normalizeHsCode = (value?: string | null) =>
+  value?.trim().toUpperCase() || '';
 
 export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
   const localize = useUiText();
@@ -124,6 +123,10 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
   const { data: activeSuppliers, isLoading: isLoadingSuppliers } = useSuppliers(
     { isActive: true, limit: 100 },
   );
+  const { data: activeItems, isLoading: isLoadingItems } = useItems({
+    isActive: true,
+    limit: 1000,
+  });
   const { data: settings } = useSettings();
   const { data: tariffs } = useTariffs();
 
@@ -207,19 +210,78 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
         setValue('currency', selectedSupplier.defaultCurrency, {
           shouldValidate: true,
         });
-        if (selectedSupplier.country)
-          setValue('countryOfOrigin', selectedSupplier.country);
+      }
+      if (selectedSupplier?.country) {
+        setValue('countryOfOrigin', selectedSupplier.country);
       }
     }
   }, [watchSupplierId, activeSuppliers, setValue]);
 
   useEffect(() => {
+    if (!isOpen) return;
     if (latestRate && latestRate.rate) {
       setValue('fxRate', parseFloat(latestRate.rate), { shouldValidate: true });
     } else if (watchCurrency === 'ETB') {
       setValue('fxRate', 1, { shouldValidate: true });
     }
-  }, [latestRate, watchCurrency, setValue]);
+  }, [isOpen, latestRate, watchCurrency, setValue]);
+
+  const itemsList = activeItems?.data || [];
+
+  const handleSelectItem = (index: number, itemId: string) => {
+    setValue(`lines.${index}.itemId`, itemId, {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
+
+    if (lines.length > 1) {
+      void trigger('lines');
+    }
+
+    const item = itemsList.find((i) => i.id === itemId);
+    if (!item) return;
+
+    setValue(`lines.${index}.description`, item.description || '');
+    setValue(
+      `lines.${index}.unitOfMeasure`,
+      item.unitOfMeasure?.trim() || 'PCS',
+      { shouldValidate: true },
+    );
+
+    const matchedTariff = tariffs?.find(
+      (t) =>
+        normalizeHsCode(t.hsCode) === normalizeHsCode(item.defaultHsCode),
+    );
+    const resolvedHsCode =
+      matchedTariff?.hsCode || item.defaultHsCode?.trim() || '';
+    setValue(`lines.${index}.hsCode`, resolvedHsCode);
+
+    const resolvedDutyRate =
+      matchedTariff && matchedTariff.dutyStructure !== 'specific'
+        ? parseFloat(matchedTariff.dutyRate || '0')
+        : 0;
+    setValue(
+      `lines.${index}.estimatedDutyRate`,
+      Number.isFinite(resolvedDutyRate) ? resolvedDutyRate : 0,
+    );
+  };
+
+  const handleSelectHsCode = (index: number, hsCode: string) => {
+    setValue(`lines.${index}.hsCode`, hsCode, { shouldDirty: true });
+    const matchedTariff = tariffs?.find(
+      (t) => normalizeHsCode(t.hsCode) === normalizeHsCode(hsCode),
+    );
+    if (matchedTariff) {
+      const resolvedDutyRate =
+        matchedTariff.dutyStructure !== 'specific'
+          ? parseFloat(matchedTariff.dutyRate || '0')
+          : 0;
+      setValue(
+        `lines.${index}.estimatedDutyRate`,
+        Number.isFinite(resolvedDutyRate) ? resolvedDutyRate : 0,
+      );
+    }
+  };
 
   const onNext = async () => {
     setValidationMessage(null);
@@ -385,6 +447,7 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
     >
       <div className="mb-6">
         <Stepper
+          currentStepIndex={step - 1}
           steps={[
             {
               id: 'header',
@@ -437,19 +500,19 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
         {/* Step 1: Header */}
         {step === 1 && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
-            <Controller
-              name="supplierId"
-              control={control}
-              render={({ field }) => (
-                <Combobox
-                  label="Supplier *"
-                  options={supplierOptions}
-                  value={field.value}
-                  onChange={field.onChange}
-                  error={errors.supplierId?.message}
-                  disabled={isLoadingSuppliers}
-                />
-              )}
+            <Select
+              label={localize('Supplier *')}
+              options={[
+                {
+                  label: localize('-- Select a Supplier --'),
+                  value: '',
+                  translate: false,
+                },
+                ...supplierOptions,
+              ]}
+              {...register('supplierId')}
+              error={errors.supplierId?.message}
+              disabled={isLoadingSuppliers}
             />
             <DatePicker
               label={localize('PO Date *')}
@@ -492,7 +555,10 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
                   <FxInput
                     label="Exchange Rate (FX) *"
                     value={field.value}
-                    onChange={(val) => field.onChange(val || 0)}
+                    onChange={(event) => {
+                      const rawValue = event.currentTarget.value;
+                      field.onChange(rawValue === '' ? 0 : Number(rawValue));
+                    }}
                     currency={watchCurrency}
                     error={errors.fxRate?.message}
                   />
@@ -547,11 +613,56 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
             </div>
             <div className="space-y-4 max-h-[500px] overflow-y-auto pr-2">
               {fields.map((field, index) => {
+                const selectedItemId = watch(`lines.${index}.itemId`) || '';
+                const selectedHsCode = watch(`lines.${index}.hsCode`) || '';
+                const selectedUom =
+                  watch(`lines.${index}.unitOfMeasure`) || 'PCS';
                 const lineTotal = new Decimal(
                   watch(`lines.${index}.quantity`) || 0,
                 )
                   .mul(new Decimal(watch(`lines.${index}.unitPrice`) || 0))
                   .toFixed(4);
+
+                const duplicateOfLineIndex = selectedItemId
+                  ? lines.findIndex(
+                      (l, idx) => idx !== index && l.itemId === selectedItemId,
+                    )
+                  : -1;
+                const duplicateItemMessage =
+                  duplicateOfLineIndex !== -1
+                    ? `${localize('This item is already selected on line')} ${duplicateOfLineIndex + 1}. ${localize('Please adjust its quantity instead.')}`
+                    : undefined;
+
+                const itemOptions = itemsList.map((item) => {
+                  const usedOnLineIndex = lines.findIndex(
+                    (l, idx) => idx !== index && l.itemId === item.id,
+                  );
+                  const baseLabel = `${item.itemCode} - ${item.name}`;
+                  return {
+                    label:
+                      usedOnLineIndex !== -1
+                        ? `${baseLabel} (${localize('Already on line')} ${usedOnLineIndex + 1})`
+                        : baseLabel,
+                    value: item.id,
+                    translate: false,
+                  };
+                });
+
+                const tariffCodes = Array.from(
+                  new Set([
+                    ...(tariffs || []).map((tariff) => tariff.hsCode),
+                    ...(selectedHsCode ? [selectedHsCode] : []),
+                  ]),
+                );
+
+                const uomOptions = Array.from(
+                  new Set([...UOM_OPTIONS, ...(selectedUom ? [selectedUom] : [])]),
+                ).map((uom) => ({
+                  label: uom,
+                  value: uom,
+                  translate: false,
+                }));
+
                 return (
                   <div
                     key={field.id}
@@ -566,67 +677,60 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
                     </button>
                     <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
                       <div className="md:col-span-2">
-                        <Controller
-                          name={`lines.${index}.itemId`}
-                          control={control}
-                          render={({ field: f }) => (
-                            <ItemCombobox
-                              value={f.value}
-                              onChange={f.onChange}
-                              onSelectFullItem={(item) => {
-                                setValue(
-                                  `lines.${index}.description`,
-                                  item.description || '',
-                                );
-                                setValue(
-                                  `lines.${index}.unitOfMeasure`,
-                                  item.unitOfMeasure,
-                                );
-                                setValue(
-                                  `lines.${index}.hsCode`,
-                                  item.defaultHsCode || '',
-                                );
-                                const tariff = tariffs?.find(
-                                  (t) => t.hsCode === item.defaultHsCode,
-                                );
-                                setValue(
-                                  `lines.${index}.estimatedDutyRate`,
-                                  tariff?.dutyStructure === 'ad_valorem'
-                                    ? parseFloat(tariff.dutyRate)
-                                    : 0,
-                                );
-                              }}
-                              error={errors.lines?.[index]?.itemId?.message}
-                            />
-                          )}
+                        <Select
+                          label={localize('Item *')}
+                          options={[
+                            {
+                              label: localize('-- Select an Item --'),
+                              value: '',
+                              translate: false,
+                            },
+                            ...itemOptions,
+                          ]}
+                          value={selectedItemId}
+                          onChange={(e) =>
+                            handleSelectItem(index, e.target.value)
+                          }
+                          error={
+                            errors.lines?.[index]?.itemId?.message ||
+                            duplicateItemMessage
+                          }
+                          disabled={isLoadingItems}
                         />
                       </div>
                       <div className="md:col-span-2">
                         <Input
-                          label="Description"
+                          label={localize('Description')}
+                          placeholder={localize(
+                            'Auto-filled from item (if set)',
+                          )}
                           {...register(`lines.${index}.description`)}
                         />
                       </div>
                       <div className="md:col-span-1">
                         <Select
-                          label="HS Code"
+                          label={localize('HS Code')}
                           options={[
-                            { label: 'Select HS Code', value: '' },
-                            ...Array.from(
-                              new Set(
-                                (tariffs || []).map((tariff) => tariff.hsCode),
-                              ),
-                            ).map((hsCode) => ({
+                            {
+                              label: localize('Select HS Code'),
+                              value: '',
+                              translate: false,
+                            },
+                            ...tariffCodes.map((hsCode) => ({
                               label: hsCode,
                               value: hsCode,
+                              translate: false,
                             })),
                           ]}
-                          {...register(`lines.${index}.hsCode`)}
+                          value={selectedHsCode}
+                          onChange={(e) =>
+                            handleSelectHsCode(index, e.target.value)
+                          }
                         />
                       </div>
                       <div className="md:col-span-1">
                         <Input
-                          label="Duty Rate (%)"
+                          label={localize('Duty Rate (%)')}
                           type="number"
                           step="0.01"
                           {...register(`lines.${index}.estimatedDutyRate`, {
@@ -636,7 +740,7 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
                       </div>
                       <div className="md:col-span-2">
                         <Input
-                          label="Quantity *"
+                          label={localize('Quantity *')}
                           type="number"
                           step="0.01"
                           {...register(`lines.${index}.quantity`, {
@@ -646,8 +750,9 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
                         />
                       </div>
                       <div className="md:col-span-1">
-                        <Input
-                          label="UOM *"
+                        <Select
+                          label={localize('UOM *')}
+                          options={uomOptions}
                           {...register(`lines.${index}.unitOfMeasure`)}
                           error={errors.lines?.[index]?.unitOfMeasure?.message}
                         />

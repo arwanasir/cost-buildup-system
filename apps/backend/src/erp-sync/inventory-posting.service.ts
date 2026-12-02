@@ -1,6 +1,6 @@
 import { NotificationsService } from '../notifications/notifications.service';
 import { InventoryClient } from './clients/inventory.client';
-import { Injectable, Inject, Logger } from '@nestjs/common';
+import { Injectable, Inject, Logger, NotFoundException, InternalServerErrorException } from '@nestjs/common';
 import { DRIZZLE } from '@/db/db.token';
 import * as schema from '@/db/schema';
 import { eq, inArray, and } from 'drizzle-orm';
@@ -36,7 +36,7 @@ export class InventoryPostingService {
         .where(eq(schema.goodsReceipts.grnNumber, grnIdentifier));
       if (results.length > 0) grn = results[0];
     }
-    if (!grn) throw new Error('GRN ' + grnIdentifier + ' not found');
+    if (!grn) throw new NotFoundException('GRN ' + grnIdentifier + ' not found');
 
     const grnItems = await this.db
       .select()
@@ -60,6 +60,9 @@ export class InventoryPostingService {
     const lcMap = new Map<string, any>(
       lcResults.map((lc: any) => [lc.shipmentItemId, lc]),
     );
+    const itemCodeById = await this.loadItemCodes(
+      shipmentItems.map((si: any) => si.itemId),
+    );
 
     const payloads = [];
     for (const item of grnItems) {
@@ -68,7 +71,7 @@ export class InventoryPostingService {
       const si: any = shipmentItemMap.get(item.shipmentItemId);
       if (!si) {
         if (useFinalCosts) {
-          throw new Error(
+          throw new InternalServerErrorException(
             `Shipment item ${item.shipmentItemId} is missing for final inventory posting`,
           );
         }
@@ -76,7 +79,7 @@ export class InventoryPostingService {
       }
       const lc: any = lcMap.get(item.shipmentItemId);
       if (useFinalCosts && !lc?.perUnitLandedCostEtb) {
-        throw new Error(
+        throw new InternalServerErrorException(
           `Final landed cost is missing for shipment item ${item.shipmentItemId}`,
         );
       }
@@ -98,8 +101,11 @@ export class InventoryPostingService {
         grn_id: grn.grnNumber,
         shipment_id: grn.shipmentId,
         item_id: si.itemId,
+        item_code: itemCodeById.get(si.itemId) ?? null,
         shipment_item_id: si.id,
         quantity_received: acceptedQty.toString(),
+        lot_batch_reference: item.lotBatchReference || grn.grnNumber,
+        receipt_date: grn.receiptDate,
         per_unit_landed_cost_etb:
           useFinalCosts && lc?.perUnitLandedCostEtb
             ? lc.perUnitLandedCostEtb
@@ -108,6 +114,17 @@ export class InventoryPostingService {
       });
     }
     return { items: payloads, grn };
+  }
+
+  private async loadItemCodes(itemIds: string[]) {
+    const ids = [...new Set(itemIds.filter(Boolean))];
+    if (ids.length === 0) return new Map<string, string>();
+    const rows =
+      (await this.db
+        .select()
+        .from(schema.items)
+        .where(inArray(schema.items.id, ids))) ?? [];
+    return new Map<string, string>(rows.map((r: any) => [r.id, r.itemCode]));
   }
 
   /**
@@ -120,7 +137,7 @@ export class InventoryPostingService {
       .select()
       .from(schema.goodsReceipts)
       .where(eq(schema.goodsReceipts.id, grnId));
-    if (!grn) throw new Error(`GRN ${grnId} not found`);
+    if (!grn) throw new NotFoundException(`GRN ${grnId} not found`);
 
     const grnItems = await this.db
       .select()
@@ -130,7 +147,7 @@ export class InventoryPostingService {
       new Decimal(String(item.acceptedQuantity)).greaterThan(0),
     );
     if (acceptedItems.length === 0) {
-      throw new Error(
+      throw new InternalServerErrorException(
         `GRN ${grn.grnNumber} has no accepted quantity to adjust`,
       );
     }
@@ -160,7 +177,7 @@ export class InventoryPostingService {
           ?.perUnitLandedCostEtb,
     );
     if (missingLandedCostItem) {
-      throw new Error(
+      throw new InternalServerErrorException(
         `Final landed cost is missing for GRN item ${missingLandedCostItem.id}`,
       );
     }
@@ -176,10 +193,14 @@ export class InventoryPostingService {
       return this.post(grnId, undefined, true);
     }
     if (postedCount !== acceptedItems.length) {
-      throw new Error(
+      throw new InternalServerErrorException(
         `Inventory posting is incomplete for GRN ${grn.grnNumber}; retry its original posting before applying a cost adjustment`,
       );
     }
+
+    const itemCodeById = await this.loadItemCodes(
+      shipmentItems.map((si: any) => si.itemId),
+    );
 
     const adjustmentItems = acceptedItems.map((grnItem: any) => {
       const shipmentItem: any = shipmentItemById.get(grnItem.shipmentItemId);
@@ -187,7 +208,7 @@ export class InventoryPostingService {
         grnItem.shipmentItemId,
       );
       if (!shipmentItem || !landedCost) {
-        throw new Error(
+        throw new InternalServerErrorException(
           `Final landed cost data is missing for GRN item ${grnItem.id}`,
         );
       }
@@ -199,6 +220,8 @@ export class InventoryPostingService {
       return {
         shipment_item_id: grnItem.shipmentItemId,
         item_id: shipmentItem.itemId,
+        item_code: itemCodeById.get(shipmentItem.itemId) ?? null,
+        lot_batch_reference: grnItem.lotBatchReference || grn.grnNumber,
         quantity_received: acceptedQuantity.toFixed(4),
         previous_per_unit_landed_cost_etb: new Decimal(
           String(grnItem.perUnitLandedCostEtb),
@@ -231,7 +254,7 @@ export class InventoryPostingService {
       response?.transaction_id ||
       response?.postingId;
     if (!transactionId || response?.status === 'error') {
-      throw new Error(
+      throw new InternalServerErrorException(
         response?.message ||
           'Inventory ERP did not confirm the final cost adjustment',
       );
@@ -266,7 +289,7 @@ export class InventoryPostingService {
         .select()
         .from(schema.erpSyncLog)
         .where(eq(schema.erpSyncLog.id, existingLogId));
-      if (!existing.length) throw new Error('Sync log not found');
+      if (!existing.length) throw new NotFoundException('Sync log not found');
       log = existing[0];
     } else {
       const [newLog] = await this.db

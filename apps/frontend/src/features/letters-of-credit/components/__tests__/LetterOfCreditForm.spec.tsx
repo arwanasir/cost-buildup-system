@@ -84,6 +84,8 @@ describe('LetterOfCreditForm', () => {
                 poNumber: 'PO-001',
                 totalAmount: '1000',
                 currency: 'USD',
+                incoterm: 'CIP',
+                estimatedShipmentDate: '2026-12-15',
                 lcId: null,
               },
               {
@@ -118,7 +120,7 @@ describe('LetterOfCreditForm', () => {
   };
 
   const selectSupplier = () => {
-    const supplierInput = screen.getByLabelText(/Supplier/i);
+    const supplierInput = screen.getByLabelText(/^Supplier\b/i);
     fireEvent.change(supplierInput, { target: { value: 'sup-1' } });
   };
 
@@ -248,5 +250,41 @@ describe('LetterOfCreditForm', () => {
     expect(
       screen.queryByText(/Unexpected Application Error/i),
     ).not.toBeInTheDocument();
+  });
+
+  it('uses dropdowns for supplier and incoterm and shows computed LC Amount in ETB', async () => {
+    renderForm();
+
+    const supplierSelect = screen.getByLabelText(/Supplier \*/i) as HTMLSelectElement;
+    expect(supplierSelect.tagName).toBe('SELECT');
+    expect(
+      screen.getByRole('option', { name: 'Global Tech' }),
+    ).toBeInTheDocument();
+
+    const incotermSelect = screen.getByLabelText(/^Incoterm$/i) as HTMLSelectElement;
+    expect(incotermSelect.tagName).toBe('SELECT');
+    const cipOpt = Array.from(incotermSelect.options).find(
+      (opt) => opt.value === 'CIP',
+    );
+    expect(cipOpt).toBeDefined();
+    expect(cipOpt?.textContent).toBe('CIP');
+
+    selectSupplier();
+    await screen.findByText('PO-001');
+    fireEvent.click(screen.getAllByRole('checkbox')[0]);
+
+    // Auto-fills incoterm & latest shipment date from PO-001
+    await waitFor(() => {
+      expect(incotermSelect.value).toBe('CIP');
+      expect(
+        (screen.getByLabelText(/Latest Shipment Date/i) as HTMLInputElement)
+          .value,
+      ).toBe('2026-12-15');
+    });
+
+    // Latest rate mock is 120.5, PO-001 is 1000 -> ETB 120,500.0000
+    expect(
+      await screen.findByText(/ETB 120,500\.0000/),
+    ).toBeInTheDocument();
   });
 });

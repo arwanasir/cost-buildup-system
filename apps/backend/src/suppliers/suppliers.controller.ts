@@ -18,9 +18,13 @@ import { CreateSupplierDto } from './dto/create-supplier.dto';
 import { UpdateSupplierDto } from './dto/update-supplier.dto';
 import { CreateBankAccountDto } from './dto/create-bank-account.dto';
 import { UpdateBankAccountDto } from './dto/update-bank-account.dto';
+import { CreateSupplierPaymentDto } from './dto/create-supplier-payment.dto';
 import { AuthGuard } from '@nestjs/passport';
 import { PermissionGuard } from '@/auth/guards/permissions.guards';
-import { RequiredPermission } from '@/auth/decorators/permissions.decorator';
+import {
+  RequiredAnyPermission,
+  RequiredPermission,
+} from '@/auth/decorators/permissions.decorator';
 import { Permission } from '@/auth/permissions';
 import { Request } from 'express';
 
@@ -42,7 +46,10 @@ export class SuppliersController {
   }
 
   @Get()
-  @RequiredPermission(Permission.SUPPLIER_READ)
+  @RequiredAnyPermission(
+    Permission.SUPPLIER_READ,
+    Permission.SUPPLIER_PAYMENT_READ,
+  )
   findAll(
     @Query('page') page?: string,
     @Query('limit') limit?: string,
@@ -62,8 +69,28 @@ export class SuppliersController {
     );
   }
 
+  @Get('payments')
+  @RequiredPermission(Permission.SUPPLIER_PAYMENT_READ)
+  findAllPayments(
+    @Query('supplierId', new ParseUUIDPipe({ optional: true }))
+    supplierId?: string,
+    @Query('invoiceReference') invoiceReference?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.suppliersService.findPayments({
+      supplierId,
+      invoiceReference,
+      page: page ? parseInt(page, 10) : 1,
+      limit: limit ? parseInt(limit, 10) : 20,
+    });
+  }
+
   @Get(':id')
-  @RequiredPermission(Permission.SUPPLIER_READ)
+  @RequiredAnyPermission(
+    Permission.SUPPLIER_READ,
+    Permission.SUPPLIER_PAYMENT_READ,
+  )
   findOne(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.suppliersService.findOne(id);
   }
@@ -110,6 +137,36 @@ export class SuppliersController {
     @Param('accountId', new ParseUUIDPipe()) accountId: string,
   ) {
     return this.suppliersService.removeBankAccount(id, accountId);
+  }
+
+  @Get(':supplierId/payments')
+  @RequiredPermission(Permission.SUPPLIER_PAYMENT_READ)
+  findSupplierPayments(
+    @Param('supplierId', new ParseUUIDPipe()) supplierId: string,
+    @Query('invoiceReference') invoiceReference?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.suppliersService.findSupplierPayments(supplierId, {
+      invoiceReference,
+      page: page ? parseInt(page, 10) : 1,
+      limit: limit ? parseInt(limit, 10) : 20,
+    });
+  }
+
+  @Post(':supplierId/payments')
+  @Audited('supplierPayments')
+  @RequiredPermission(Permission.SUPPLIER_PAYMENT_WRITE)
+  recordPayment(
+    @Param('supplierId', new ParseUUIDPipe()) supplierId: string,
+    @Body() dto: CreateSupplierPaymentDto,
+    @Req() req: Request & { user: { userId: string } },
+  ) {
+    return this.suppliersService.recordPayment(
+      supplierId,
+      dto,
+      req.user.userId,
+    );
   }
 
   @Get(':id/purchase-orders')

@@ -208,6 +208,138 @@ describe('CostEntries & Summary Services', () => {
     );
   });
 
+  it('rejects the included-in-invoice flag on non-insurance categories', async () => {
+    dbMock.select.mockReturnValue({
+      from: jest.fn().mockReturnValue({
+        where: jest
+          .fn()
+          .mockResolvedValue([{ id: 'freight-cat', code: 'FREIGHT' }]),
+      }),
+    });
+
+    await expect(
+      costEntriesService.create(
+        {
+          costCategoryId: 'freight-cat',
+          amountForeign: 100,
+          currency: 'ETB',
+          fxRate: 1,
+          includedInInvoice: true,
+        } as any,
+        'user-1',
+      ),
+    ).rejects.toThrow('Only Insurance entries can be marked');
+  });
+
+  it('rejects adding a category that is already synced from LC or Customs', async () => {
+    dbMock.select.mockReturnValue({
+      from: jest.fn((table) => {
+        if (table === schema.importShipments) {
+          return {
+            where: jest
+              .fn()
+              .mockResolvedValue([{ id: 'ship-1', isFinalised: false }]),
+          };
+        }
+        if (table === schema.costCategories) {
+          return {
+            where: jest.fn().mockResolvedValue([
+              { id: 'cat-bank', code: 'BANK_CHARGES', name: 'Bank & LC Charges' },
+            ]),
+          };
+        }
+        if (table === schema.importCostEntries) {
+          return {
+            where: jest.fn().mockResolvedValue([
+              {
+                id: 'ce-1',
+                shipmentId: 'ship-1',
+                costCategoryId: 'cat-bank',
+                source: 'lc_bank_charge',
+                isEstimated: false,
+                reversedByEntryId: null,
+                reversesEntryId: null,
+              },
+            ]),
+          };
+        }
+        return { where: jest.fn().mockResolvedValue([]) };
+      }),
+    });
+
+    await expect(
+      costEntriesService.create(
+        {
+          shipmentId: 'ship-1',
+          costCategoryId: 'cat-bank',
+          providerName: 'CBE',
+          invoiceNumber: 'INV-1',
+          invoiceDate: '2026-11-29',
+          amountForeign: 500,
+          currency: 'ETB',
+          fxRate: 1,
+          isEstimated: false,
+        } as any,
+        'user-1',
+      ),
+    ).rejects.toThrow(/already synced from the linked Letter of Credit/i);
+  });
+
+  it('rejects duplicate manual actual cost entries in the same category', async () => {
+    dbMock.select.mockReturnValue({
+      from: jest.fn((table) => {
+        if (table === schema.importShipments) {
+          return {
+            where: jest
+              .fn()
+              .mockResolvedValue([{ id: 'ship-1', isFinalised: false }]),
+          };
+        }
+        if (table === schema.costCategories) {
+          return {
+            where: jest.fn().mockResolvedValue([
+              { id: 'cat-clr', code: 'CLEARING', name: 'Clearing Fee' },
+            ]),
+          };
+        }
+        if (table === schema.importCostEntries) {
+          return {
+            where: jest.fn().mockResolvedValue([
+              {
+                id: 'ce-1',
+                shipmentId: 'ship-1',
+                costCategoryId: 'cat-clr',
+                source: 'manual',
+                invoiceNumber: 'CLR-001',
+                isEstimated: false,
+                reversedByEntryId: null,
+                reversesEntryId: null,
+              },
+            ]),
+          };
+        }
+        return { where: jest.fn().mockResolvedValue([]) };
+      }),
+    });
+
+    await expect(
+      costEntriesService.create(
+        {
+          shipmentId: 'ship-1',
+          costCategoryId: 'cat-clr',
+          providerName: 'Clearing Agent',
+          invoiceNumber: 'CLR-002',
+          invoiceDate: '2026-11-29',
+          amountForeign: 1000,
+          currency: 'ETB',
+          fxRate: 1,
+          isEstimated: false,
+        } as any,
+        'user-1',
+      ),
+    ).rejects.toThrow(/already been recorded for this shipment/i);
+  });
+
   it('summary totals match a hand-computed example (FR-06.3)', async () => {
     dbMock.select.mockReturnValue({
       from: jest.fn((table) => {
@@ -288,5 +420,60 @@ describe('CostEntries & Summary Services', () => {
     expect(summary.itemPreviews[1].allocatedDraftCostsEtb).toBe('4500.0000');
     expect(summary.itemPreviews[1].totalItemLandedCostEtb).toBe('19500.0000');
     expect(summary.itemPreviews[1].perUnitLandedCostEtb).toBe('1950.0000');
+  });
+
+  it('excludes both reversed originals and negative reversal offsets from summary totals', async () => {
+    dbMock.select.mockReturnValue({
+      from: jest.fn((table) => {
+        if (table === schema.importShipments) {
+          return {
+            where: jest
+              .fn()
+              .mockResolvedValue([{ id: 'ship-1', isFinalised: false }]),
+          };
+        }
+        if (table === schema.shipmentItems) {
+          return {
+            where: jest.fn().mockResolvedValue([
+              {
+                id: 'item-1',
+                itemId: 'uuid-1',
+                ciValueEtb: '10000.00',
+                shippedQuantity: '10',
+              },
+            ]),
+          };
+        }
+        if (table === schema.importCostEntries) {
+          return {
+            where: jest.fn().mockResolvedValue([
+              {
+                costCategoryId: 'cat-1',
+                amountEtb: '2000.00',
+                isEstimated: false,
+                reversedByEntryId: 'rev-1',
+                reversesEntryId: null,
+              },
+              {
+                costCategoryId: 'cat-1',
+                amountEtb: '-2000.00',
+                isEstimated: false,
+                reversedByEntryId: null,
+                reversesEntryId: 'orig-1',
+              },
+            ]),
+          };
+        }
+        if (table === schema.costCategories) {
+          return jest
+            .fn()
+            .mockResolvedValue([{ id: 'cat-1', name: 'Freight' }])();
+        }
+      }),
+    });
+
+    const summary = await costSummaryService.getSummary('ship-1');
+    expect(summary.totalAdditionalChargesEtb).toBe('0.0000');
+    expect(summary.grandTotalEtb).toBe('10000.0000');
   });
 });

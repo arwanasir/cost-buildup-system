@@ -13,15 +13,12 @@ export function LanguageSwitcher() {
     async (event: React.ChangeEvent<HTMLSelectElement>) => {
       const newLang = event.target.value;
 
-      // Change language immediately in the UI
       await i18n.changeLanguage(newLang);
 
-      // Persist choice to backend
       try {
         await api.patch('/users/me/language', { language: newLang });
       } catch (error) {
         console.error('Failed to persist language preference', error);
-        // Optional: show a toast here in the future
       }
     },
     [i18n],
@@ -31,7 +28,13 @@ export function LanguageSwitcher() {
     <select
       value={selectedLanguage}
       onChange={handleLanguageChange}
-      className="max-w-[96px] rounded-lg border border-gray-300 bg-white px-1.5 py-1.5 text-xs outline-none focus:border-sky-500 sm:max-w-none sm:px-2 sm:text-sm"
+      aria-label="Language"
+      className="h-9 max-w-[104px] cursor-pointer rounded-lg border px-2 text-xs font-semibold outline-none transition sm:max-w-none sm:px-2.5 sm:text-sm"
+      style={{
+        backgroundColor: 'var(--app-surface)',
+        borderColor: 'var(--app-line)',
+        color: 'var(--app-ink2)',
+      }}
     >
       <option value="en">
         <LocalizedText text={'English'} />

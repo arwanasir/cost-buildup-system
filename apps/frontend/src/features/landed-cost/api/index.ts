@@ -5,6 +5,9 @@ export interface LandedCostResult {
   id: string;
   shipmentId: string;
   itemId: string;
+  itemName?: string | null;
+  itemCode?: string | null;
+  hsCode?: string | null;
   poLineId: string;
   shipmentItemId: string;
   quantityReceived: string;
@@ -30,6 +33,9 @@ export interface LandedCostResult {
 export interface FinalisationCheck {
   canFinalise: boolean;
   blockers: string[];
+  incoterm?: string | null;
+  insuranceRequired?: boolean;
+  hasInsurance?: boolean;
 }
 
 export const useComputeLandedCost = () => {

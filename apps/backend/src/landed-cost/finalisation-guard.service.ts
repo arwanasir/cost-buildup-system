@@ -126,6 +126,83 @@ export class FinalisationGuardService {
       );
     }
 
+    // 6. Incoterm rule: CIF puts the insurance obligation on the seller, so an
+    // active (non-reversed) Insurance cost entry must be on record. FOB and
+    // other terms do not require one.
+    const incoterm = await this.resolveIncoterm(shipment);
+    if (incoterm === 'CIF') {
+      const hasInsurance = await this.hasActiveInsuranceEntry(shipmentId);
+      if (!hasInsurance) {
+        blockers.push(
+          'INCOTERM: This shipment is CIF, which requires an active Insurance cost entry. Record the insurance premium in the Cost Register (or restore a reversed one) before finalising.',
+        );
+      }
+    }
+
     return blockers;
+  }
+
+  /** Incoterm and insurance status, for showing the requirement in the UI. */
+  async getIncotermRequirement(shipmentId: string) {
+    const [shipment] =
+      (await this.db
+        .select()
+        .from(schema.importShipments)
+        .where(eq(schema.importShipments.id, shipmentId))) ?? [];
+    if (!shipment) {
+      return { incoterm: null, insuranceRequired: false, hasInsurance: false };
+    }
+    const incoterm = await this.resolveIncoterm(shipment);
+    const insuranceRequired = incoterm === 'CIF';
+    return {
+      incoterm,
+      insuranceRequired,
+      hasInsurance: insuranceRequired
+        ? await this.hasActiveInsuranceEntry(shipmentId)
+        : false,
+    };
+  }
+
+  /** Shipment Incoterm first, falling back to the PO's. */
+  private async resolveIncoterm(shipment: any): Promise<string | null> {
+    const normalise = (v: unknown) =>
+      typeof v === 'string' && v.trim() ? v.trim().toUpperCase() : null;
+
+    const own = normalise(shipment.incoterm);
+    if (own) return own;
+    if (!shipment.poId) return null;
+
+    const [po] =
+      (await this.db
+        .select()
+        .from(schema.importPurchaseOrders)
+        .where(eq(schema.importPurchaseOrders.id, shipment.poId))) ?? [];
+    return normalise(po?.incoterm);
+  }
+
+  private async hasActiveInsuranceEntry(shipmentId: string): Promise<boolean> {
+    const categories =
+      (await this.db
+        .select()
+        .from(schema.costCategories)
+        .where(eq(schema.costCategories.code, 'INSURANCE'))) ?? [];
+    if (categories.length === 0) return false;
+
+    const entries =
+      (await this.db
+        .select()
+        .from(schema.importCostEntries)
+        .where(
+          and(
+            eq(schema.importCostEntries.shipmentId, shipmentId),
+            inArray(
+              schema.importCostEntries.costCategoryId,
+              categories.map((c: any) => c.id),
+            ),
+            isNull(schema.importCostEntries.reversedByEntryId),
+            isNull(schema.importCostEntries.reversesEntryId),
+          ),
+        )) ?? [];
+    return entries.some((e: any) => new Decimal(String(e.amountEtb ?? 0)).gt(0));
   }
 }

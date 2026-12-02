@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { AppIcon } from './AppIcon';
 import { useAuthStore } from '@/store/auth.store';
@@ -19,15 +19,47 @@ function initials(name?: string) {
     .join('');
 }
 
+const ROUTE_TITLES: [string, string][] = [
+  ['/letters-of-credit', 'Letters of Credit'],
+  ['/purchase-orders', 'Purchase Orders'],
+  ['/goods-receipts', 'Goods Receipts'],
+  ['/cost-buildup', 'Cost Buildup'],
+  ['/landed-cost', 'Landed Cost'],
+  ['/shipments', 'Shipments'],
+  ['/suppliers', 'Suppliers'],
+  ['/supplier-payments', 'Supplier Payments'],
+  ['/customs', 'Customs'],
+  ['/variances', 'Variances'],
+  ['/reports', 'Reports'],
+  ['/items', 'Items'],
+  ['/notifications', 'Notifications'],
+  ['/audit', 'Audit Logs'],
+  ['/admin/users', 'Users'],
+  ['/admin/permission-catalog', 'Permission Catalog'],
+  ['/admin/cost-categories', 'Cost Categories'],
+  ['/admin/nbe-rates', 'NBE Rates'],
+  ['/admin/tariffs', 'Tariffs'],
+  ['/admin/settings', 'Settings'],
+];
+
+function resolvePageLabel(pathname: string): string {
+  if (pathname === '/') return 'Workflow Overview';
+  const match = ROUTE_TITLES.find(([prefix]) => pathname.startsWith(prefix));
+  return match ? match[1] : 'Cost Buildup Management';
+}
+
 export function AppLayout() {
   const { t } = useTranslation();
   const localize = useUiText();
+  const { pathname } = useLocation();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = useState(true);
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
   const displayName = user?.fullName?.trim() || user?.email || 'User';
-  const roleName = (user?.role || '').replaceAll('_', ' ');
+  const roleName =
+    user?.roleName?.trim() || (user?.role || '').replaceAll('_', ' ');
+  const currentSection = resolvePageLabel(pathname);
 
   const toggleSidebar = () => {
     if (window.matchMedia('(min-width: 768px)').matches) {
@@ -44,56 +76,103 @@ export function AppLayout() {
         isDesktopOpen={isDesktopSidebarOpen}
         setIsMobileOpen={setIsMobileSidebarOpen}
       />
+
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="app-topbar z-20 flex min-h-[76px] shrink-0 items-center justify-between gap-3 border-b px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+        {/* ── Topbar ── */}
+        <header
+          className="app-topbar relative z-20 flex h-[68px] shrink-0 items-center justify-between gap-3 border-b px-4 sm:px-6"
+          style={{
+            borderColor: 'var(--app-line)',
+          }}
+        >
+          {/* Left: hamburger + dynamic breadcrumb */}
+          <div className="relative flex min-w-0 items-center gap-3">
             <button
-              className="app-icon-button -ml-1"
+              className="app-icon-button -ml-1 shrink-0 cursor-pointer"
               onClick={toggleSidebar}
               aria-label={localize('Toggle navigation')}
+              title={localize('Toggle navigation')}
               aria-controls="main-navigation"
             >
               <AppIcon name="menu" className="h-5 w-5" />
             </button>
+
             <div className="hidden min-w-0 sm:block">
-              <p className="text-xs font-semibold uppercase tracking-[.15em] text-slate-400">
-                <LocalizedText text={'Import operations'} />
+              <p
+                className="text-[10px] font-bold uppercase tracking-[.18em]"
+                style={{ color: 'var(--app-accent)' }}
+              >
+                <LocalizedText text="Import Operations" />
               </p>
-              <p className="mt-1 truncate text-sm font-semibold text-slate-700">
-                <LocalizedText text={'Cost Buildup Management'} />
+              <p
+                className="mt-0.5 truncate text-[13.5px] font-semibold"
+                style={{ color: 'var(--app-ink)' }}
+              >
+                <LocalizedText text={currentSection} />
               </p>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+
+          {/* Right: controls */}
+          <div className="relative flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             <LanguageSwitcher />
             <ThemeToggle />
             <NotificationBell />
-            <div className="mx-1 hidden h-9 border-l sm:block" />
-            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-sky-100 text-[11px] font-bold text-sky-800 ring-2 ring-white sm:h-9 sm:w-9 sm:text-xs">
+
+            {/* Divider */}
+            <div
+              className="mx-1 hidden h-7 w-px sm:block"
+              style={{ backgroundColor: 'var(--app-line)' }}
+            />
+
+            {/* User card */}
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div
+                className="relative grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white shadow-sm sm:h-9 sm:w-9 sm:text-xs"
+                style={{
+                  background: 'linear-gradient(135deg, #0f766e 0%, #0d9488 100%)',
+                }}
+              >
                 {initials(displayName)}
+                <span
+                  className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 bg-emerald-400"
+                  style={{ borderColor: 'var(--app-surface)' }}
+                />
               </div>
-              <div className="hidden min-w-0 max-w-[150px] md:block">
-                <p className="truncate text-sm font-semibold text-slate-800">
+
+              <div className="hidden min-w-0 max-w-[160px] md:block">
+                <p
+                  className="truncate text-[13px] font-semibold leading-tight"
+                  style={{ color: 'var(--app-ink)' }}
+                >
                   {displayName}
                 </p>
-                <p className="truncate text-[11px] capitalize text-slate-500">
+                <p
+                  className="truncate text-[11px] capitalize leading-tight"
+                  style={{ color: 'var(--app-muted)' }}
+                >
                   {localize(roleName)}
                 </p>
               </div>
             </div>
+
+            {/* Logout */}
             <button
               onClick={() => logout()}
               aria-label={t('common.logout')}
-              className="rounded-lg p-2 text-xs font-semibold text-slate-500 transition hover:bg-rose-50 hover:text-rose-700 sm:px-3 sm:text-sm"
+              title={t('common.logout')}
+              className="ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium transition hover:bg-rose-500/10 hover:text-rose-500 sm:px-3"
+              style={{ color: 'var(--app-muted)' }}
             >
+              <AppIcon name="logout" className="h-4 w-4 shrink-0" />
               <span className="hidden sm:inline">{t('common.logout')}</span>
-              <AppIcon name="logout" className="h-4 w-4 sm:hidden" />
             </button>
           </div>
         </header>
+
+        {/* ── Main content ── */}
         <main className="app-main min-h-0 flex-1 overflow-x-hidden overflow-y-auto focus:outline-none">
-          <div className="app-content mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 sm:py-8 xl:px-9">
+          <div className="animate-fade-in app-content mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 sm:py-8 xl:px-9">
             <Outlet />
           </div>
         </main>

@@ -359,4 +359,29 @@ describe('Purchase Orders Workflow', () => {
       ).rejects.toThrow(BadRequestException);
     });
   });
+
+  describe('Duplicate Item Prevention', () => {
+    it('rejects creating a PO with duplicate itemId lines', async () => {
+      mockTx.query.suppliers = {
+        findFirst: jest.fn().mockResolvedValueOnce({ id: 'sup-1', isActive: true }),
+      } as any;
+
+      await expect(
+        poService.create(
+          {
+            supplierId: 'sup-1',
+            poDate: '2026-11-29',
+            incoterm: 'FOB',
+            currency: 'USD',
+            fxRate: 200,
+            lines: [
+              { itemId: 'item-1', quantity: 5, unitOfMeasure: 'PCS', unitPrice: 10 },
+              { itemId: 'item-1', quantity: 2, unitOfMeasure: 'PCS', unitPrice: 10 },
+            ],
+          } as any,
+          'user-1',
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
 });

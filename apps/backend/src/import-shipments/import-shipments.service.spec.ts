@@ -42,6 +42,11 @@ describe('Import Shipments Services', () => {
       },
       insert: jest.fn(() => ({ values: valuesMock })),
       update: jest.fn(() => ({ set: updateSetMock })),
+      select: jest.fn(() => ({
+        from: () => ({
+          where: () => ({ for: () => Promise.resolve([{ id: 'po-1' }]) }),
+        }),
+      })),
     };
 
     mockDb = {
@@ -248,6 +253,113 @@ describe('Import Shipments Services', () => {
           actualArrivalDate: '2026-01-01',
         }),
       );
+    });
+  });
+
+  describe('Shipment Weight & Volume Rollup', () => {
+    it('auto-sums item weights and volumes in create() when header totals are omitted', async () => {
+      mockTx.query.importPurchaseOrders.findFirst.mockResolvedValue({
+        id: 'po-1',
+        status: 'approved',
+        fxRate: '100',
+        supplierId: 'sup-1',
+      });
+      mockTx.query.poLines.findMany.mockResolvedValue([
+        {
+          id: 'line-1',
+          itemId: 'item-1',
+          quantity: '10',
+          shippedQuantity: '0',
+          unitPrice: '100',
+        },
+      ]);
+      mockTx.query.users.findFirst.mockResolvedValue({
+        id: 'user-1',
+        role: 'procurement_manager',
+      });
+      mockTx.query.costCategories.findMany.mockResolvedValue([]);
+
+      await shipmentsService.create(
+        {
+          poId: 'po-1',
+          items: [
+            {
+              poLineId: 'line-1',
+              shippedQuantity: 5,
+              ciUnitPrice: 100,
+              weightKg: 12.5,
+              volumeCbm: 1.25,
+            },
+          ],
+        } as any,
+        'user-1',
+      );
+
+      expect(valuesMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          totalWeightKg: '12.5',
+          totalVolumeCbm: '1.25',
+        }),
+      );
+    });
+
+    it('falls back to summed item weightKg and volumeCbm in findOne() when header fields are null', async () => {
+      mockDb.query.importShipments.findFirst.mockResolvedValueOnce({
+        id: 'shp-1',
+        shipmentNumber: 'SHP-00014',
+        totalWeightKg: null,
+        totalVolumeCbm: null,
+        items: [
+          { id: 'si-1', weightKg: '2.5000', volumeCbm: '0.0200' },
+          { id: 'si-2', weightKg: '2.5000', volumeCbm: '0.0300' },
+        ],
+      });
+
+      const shipment = await shipmentsService.findOne('shp-1');
+      expect(shipment.totalWeightKg).toBe('5.0000');
+      expect(shipment.totalVolumeCbm).toBe('0.0500');
+    });
+  });
+
+  describe('Record Supplier Dispatch idempotency', () => {
+    it('returns the original shipment when the dispatchRequestId was already used', async () => {
+      const original = { id: 'ship-1', shipmentNumber: 'SHP-001' };
+      mockTx.query.importShipments.findFirst.mockResolvedValue(original);
+
+      const result = await shipmentsService.create(
+        {
+          poId: 'po-1',
+          dispatchRequestId: 'req-1',
+          items: [{ poLineId: 'l1', shippedQuantity: 1, ciUnitPrice: 1 }],
+        } as any,
+        'user-1',
+      );
+
+      expect(result).toBe(original);
+      expect(mockDb.transaction).not.toHaveBeenCalled();
+      expect(mockTx.insert).not.toHaveBeenCalled();
+    });
+
+    it('allows a further partial dispatch against a shipped PO', async () => {
+      mockTx.query.importShipments.findFirst.mockResolvedValue(undefined);
+      mockTx.query.importPurchaseOrders.findFirst.mockResolvedValue({
+        id: 'po-1',
+        status: 'shipped',
+        fxRate: '1',
+        supplierId: 's1',
+      });
+      mockTx.query.poLines.findMany.mockResolvedValue([]);
+
+      // Status check passes; failure comes later from the unknown PO line.
+      await expect(
+        shipmentsService.create(
+          {
+            poId: 'po-1',
+            items: [{ poLineId: 'l1', shippedQuantity: 1, ciUnitPrice: 1 }],
+          } as any,
+          'user-1',
+        ),
+      ).rejects.toThrow('does not belong to the PO');
     });
   });
 });

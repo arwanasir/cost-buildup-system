@@ -1,11 +1,11 @@
 import { useUiText } from '@/lib/ui-text';
 import { LocalizedText } from '@/components/ui/LocalizedText';
-import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useForm, Controller, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Button, Input, Select, Combobox, Badge } from '@/components/ui';
+import { Button, Input, Select, Stepper, Badge } from '@/components/ui';
 import {
   usePurchaseOrders,
   usePurchaseOrder,
@@ -24,18 +24,18 @@ export function getShipmentEligiblePurchaseOrders(
 }
 
 const INCOTERMS = [
-  'EXW',
-  'FCA',
-  'FAS',
-  'FOB',
-  'CFR',
-  'CIF',
-  'CPT',
-  'CIP',
-  'DAP',
-  'DPU',
-  'DDP',
-].map((val) => ({ label: val, value: val }));
+  { label: 'EXW', value: 'EXW', translate: false },
+  { label: 'FCA', value: 'FCA', translate: false },
+  { label: 'FAS', value: 'FAS', translate: false },
+  { label: 'FOB', value: 'FOB', translate: false },
+  { label: 'CFR', value: 'CFR', translate: false },
+  { label: 'CIF', value: 'CIF', translate: false },
+  { label: 'CPT', value: 'CPT', translate: false },
+  { label: 'CIP', value: 'CIP', translate: false },
+  { label: 'DAP', value: 'DAP', translate: false },
+  { label: 'DPU', value: 'DPU', translate: false },
+  { label: 'DDP', value: 'DDP', translate: false },
+];
 
 const fullSchema = z.object({
   poId: z.string().min(1, 'Purchase Order is required'),
@@ -89,6 +89,12 @@ export function ShipmentCreatePage() {
   const navigate = useNavigate();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [submitError, setSubmitError] = useState('');
+  const [searchParams] = useSearchParams();
+  const presetPoId = searchParams.get('poId') || '';
+  // One key per dispatch form: a double click / retry resubmits the same key,
+  // so the backend returns the original shipment instead of creating another.
+  const dispatchRequestIdRef = useRef<string>(crypto.randomUUID());
+  const submittingRef = useRef(false);
 
   const { data: approvedPoData } = usePurchaseOrders({
     status: 'approved',
@@ -98,24 +104,33 @@ export function ShipmentCreatePage() {
     status: 'lc_applied',
     limit: 1000,
   });
+  const { data: shippedPoData } = usePurchaseOrders({
+    status: 'shipped',
+    limit: 1000,
+  });
   const { data: lcData } = useLettersOfCredit();
   const createShipment = useCreateShipment();
 
   const pos = getShipmentEligiblePurchaseOrders(
     approvedPoData?.data || [],
-    lcAppliedPoData?.data || [],
+    [...(lcAppliedPoData?.data || []), ...(shippedPoData?.data || [])],
   );
   const lcs = lcData?.data || [];
 
   const poOptions = pos.map((po) => ({
     value: po.id,
-    label: `${po.poNumber} (${localize(po.status === 'lc_applied' ? 'LC Applied' : 'Approved')}; ${po.currency} ${po.totalAmount})`,
+    label: `${po.poNumber}${po.supplier?.name ? ` - ${po.supplier.name}` : ''} (${localize(po.status === 'lc_applied' ? 'LC Applied' : po.status === 'shipped' ? 'Partially Shipped' : 'Approved')}; ${po.currency} ${po.totalAmount})`,
     translate: false,
   }));
 
   const form = useForm<FullFormData>({
     resolver: zodResolver(fullSchema),
     defaultValues: {
+      poId: presetPoId,
+      incoterm: '',
+      portOfLoading: '',
+      portOfDestination: '',
+      eta: '',
       containerNumbers: [],
       items: [],
       allowOverShipment: false,
@@ -137,20 +152,47 @@ export function ShipmentCreatePage() {
 
   const { data: poDetailData } = usePurchaseOrder(selectedPoId);
   const poDetail = poDetailData;
+  const syncedPoIdRef = useRef<string>('');
 
-  // Initialize line items when PO is fully loaded
+  // Auto-fill header fields and PO line allocations when a Purchase Order is selected
   useEffect(() => {
-    if (poDetail && poDetail.poLines && step === 1) {
-      const items = (poDetail.poLines as any[]).map((line) => ({
-        poLineId: line.id,
-        shippedQuantity: NaN, // Empty by default
-        ciUnitPrice: parseFloat(line.unitPrice) || NaN,
-        weightKg: NaN,
-        volumeCbm: NaN,
-      }));
+    if (!selectedPoId) {
+      syncedPoIdRef.current = '';
+      form.setValue('incoterm', '');
+      form.setValue('portOfLoading', '');
+      form.setValue('portOfDestination', '');
+      form.setValue('eta', '');
+      replace([]);
+      return;
+    }
+
+    if (poDetail && poDetail.id === selectedPoId && syncedPoIdRef.current !== poDetail.id) {
+      syncedPoIdRef.current = poDetail.id;
+      form.setValue('incoterm', poDetail.incoterm || '');
+      form.setValue('portOfLoading', poDetail.portOfLoading || '');
+      form.setValue('portOfDestination', poDetail.portOfDestination || '');
+      form.setValue(
+        'eta',
+        poDetail.estimatedArrivalDate
+          ? String(poDetail.estimatedArrivalDate).slice(0, 10)
+          : '',
+      );
+
+      const items = ((poDetail.poLines || []) as any[]).map((line) => {
+        const ordered = parseFloat(line.quantity || '0');
+        const previouslyShipped = parseFloat(line.shippedQuantity || '0');
+        const outstanding = Math.max(0, ordered - previouslyShipped);
+        return {
+          poLineId: line.id,
+          shippedQuantity: outstanding > 0 ? outstanding : NaN,
+          ciUnitPrice: parseFloat(line.unitPrice) || NaN,
+          weightKg: NaN,
+          volumeCbm: NaN,
+        };
+      });
       replace(items);
     }
-  }, [poDetail, replace, step]);
+  }, [selectedPoId, poDetail, form, replace]);
 
   const [containerInput, setContainerInput] = useState('');
 
@@ -199,6 +241,8 @@ export function ShipmentCreatePage() {
   };
 
   const onSubmit = async (data: FullFormData) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitError('');
     try {
       // Filter out items that have no shipped quantity or zero
@@ -229,6 +273,7 @@ export function ShipmentCreatePage() {
 
       const payload = {
         ...data,
+        dispatchRequestId: dispatchRequestIdRef.current,
         items: validItems,
         totalWeightKg: isNaN(data.totalWeightKg as number)
           ? undefined
@@ -252,6 +297,8 @@ export function ShipmentCreatePage() {
         message ||
           localize('Shipment could not be submitted. Please try again.'),
       );
+    } finally {
+      submittingRef.current = false;
     }
   };
 
@@ -291,6 +338,17 @@ export function ShipmentCreatePage() {
         </div>
       </div>
 
+      <div className="bg-white shadow rounded-lg border border-gray-200 px-6 py-4">
+        <Stepper
+          steps={[
+            { id: 'header', label: 'Manifest Header' },
+            { id: 'items', label: 'Line Items' },
+            { id: 'review', label: 'Review' },
+          ]}
+          currentStepIndex={step - 1}
+        />
+      </div>
+
       <div className="bg-white shadow rounded-lg border border-gray-200 p-6">
         <form
           onSubmit={form.handleSubmit(onSubmit, onInvalid)}
@@ -321,47 +379,87 @@ export function ShipmentCreatePage() {
                   name="poId"
                   control={form.control}
                   render={({ field }) => (
-                    <Combobox
-                      label="Purchase Order *"
-                      options={poOptions}
-                      value={field.value}
+                    <Select
+                      label={localize('Purchase Order *')}
+                      options={[
+                        {
+                          label: '-- Select a Purchase Order --',
+                          value: '',
+                        },
+                        ...poOptions,
+                      ]}
+                      value={field.value || ''}
                       onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      name={field.name}
                       error={form.formState.errors.poId?.message}
-                      placeholder={localize('Search shipment-eligible POs...')}
                     />
                   )}
                 />
 
                 {selectedPoListObj && (
-                  <div className="bg-blue-50 p-4 rounded border border-blue-100 flex justify-between items-center">
-                    <div>
-                      <p className="text-xs text-blue-800 font-bold uppercase tracking-wider mb-1">
-                        <LocalizedText
-                          text={
-                            '\n                        Auto-Linked Instrument\n                      '
-                          }
-                        />
-                      </p>
-                      {linkedLc ? (
-                        <p className="text-sm font-medium text-blue-900">
-                          <LocalizedText
-                            text={'\n                          LC: '}
-                          />
-                          {linkedLc.lcNumber}
-                        </p>
-                      ) : (
-                        <p className="text-sm text-blue-800">
+                  <div className="bg-blue-50 p-4 rounded border border-blue-100 space-y-2">
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <p className="text-xs text-blue-800 font-bold uppercase tracking-wider mb-1">
                           <LocalizedText
                             text={
-                              '\n                          No LC Required (Open Account / Cash)\n                        '
+                              '\n                        Auto-Linked PO & Instrument\n                      '
                             }
                           />
                         </p>
+                        {linkedLc ? (
+                          <p className="text-sm font-medium text-blue-900">
+                            <LocalizedText
+                              text={'\n                          LC: '}
+                            />
+                            {linkedLc.lcNumber}
+                          </p>
+                        ) : (
+                          <p className="text-sm text-blue-800">
+                            <LocalizedText
+                              text={
+                                '\n                          No LC Required (Open Account / Cash)\n                        '
+                              }
+                            />
+                          </p>
+                        )}
+                      </div>
+                      {linkedLc && (
+                        <Badge variant="info">{linkedLc.lcType}</Badge>
                       )}
                     </div>
-                    {linkedLc && (
-                      <Badge variant="info">{linkedLc.lcType}</Badge>
-                    )}
+                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-blue-200/70 text-xs text-blue-900">
+                      <div>
+                        <span className="text-blue-700">Supplier: </span>
+                        <span className="font-semibold">
+                          {poDetail?.supplier?.name ||
+                            selectedPoListObj.supplier?.name ||
+                            '—'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-blue-700">Incoterm: </span>
+                        <span className="font-semibold">
+                          {poDetail?.incoterm ||
+                            selectedPoListObj.incoterm ||
+                            '—'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-blue-700">Currency / FX: </span>
+                        <span className="font-semibold font-mono">
+                          {poDetail?.currency || selectedPoListObj.currency} @{' '}
+                          {poDetail?.fxRate || selectedPoListObj.fxRate}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-blue-700">PO Lines: </span>
+                        <span className="font-semibold">
+                          {poDetail?.poLines?.length ?? '—'}
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>

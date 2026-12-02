@@ -2,8 +2,11 @@ import React from 'react';
 import { createBrowserRouter } from 'react-router-dom';
 import { LoginPage } from '@/features/auth';
 import { DashboardPage } from '@/features/dashboard';
-import { SuppliersListPage } from '@/features/suppliers';
-import { SupplierDetailPage } from '@/features/suppliers/pages/SupplierDetailPage';
+import {
+  SuppliersListPage,
+  SupplierDetailPage,
+  SupplierPaymentsPage,
+} from '@/features/suppliers';
 import { ItemsListPage } from '@/features/items';
 import { PurchaseOrdersListPage } from '@/features/purchase-orders';
 import { PurchaseOrderDetailPage } from '@/features/purchase-orders/pages/PurchaseOrderDetailPage';
@@ -14,6 +17,7 @@ import {
 } from '@/features/letters-of-credit';
 import { NotificationsPage } from '@/features/notifications';
 import { UsersPage } from '@/features/users';
+import { PermissionCatalogPage } from '@/features/roles';
 import { SettingsPage } from '@/features/settings';
 import { CostCategoriesPage } from '@/features/cost-categories';
 import { NbeRatesPage } from '@/features/exchange-rates';
@@ -60,6 +64,14 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: '/admin/permission-catalog',
+        element: (
+          <ProtectedRoute requiredPermission={['roles:read', 'roles:write']}>
+            <PermissionCatalogPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
         path: '/admin/settings',
         element: (
           <ProtectedRoute requiredPermission="settings:read">
@@ -94,7 +106,9 @@ export const router = createBrowserRouter([
       {
         path: '/suppliers',
         element: (
-          <ProtectedRoute requiredPermission="suppliers:read">
+          <ProtectedRoute
+            requiredPermission={['suppliers:read', 'supplier_payments:read']}
+          >
             <SuppliersListPage />
           </ProtectedRoute>
         ),
@@ -110,8 +124,18 @@ export const router = createBrowserRouter([
       {
         path: '/suppliers/:id',
         element: (
-          <ProtectedRoute requiredPermission="suppliers:read">
+          <ProtectedRoute
+            requiredPermission={['suppliers:read', 'supplier_payments:read']}
+          >
             <SupplierDetailPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: '/supplier-payments',
+        element: (
+          <ProtectedRoute requiredPermission="supplier_payments:read">
+            <SupplierPaymentsPage />
           </ProtectedRoute>
         ),
       },

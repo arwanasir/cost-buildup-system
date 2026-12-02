@@ -91,6 +91,12 @@ export class CustomsController {
     return this.customsService.getTariffByHsCode(hsCode);
   }
 
+  @Get('shipment-context/:shipmentId')
+  @RequiredPermission(Permission.CUSTOMS_READ)
+  async getShipmentContext(@Param('shipmentId') shipmentId: string) {
+    return this.customsService.getShipmentContext(shipmentId);
+  }
+
   @Get(':id')
   @RequiredPermission(Permission.CUSTOMS_READ)
   async findOne(@Param('id') id: string) {

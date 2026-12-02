@@ -56,4 +56,85 @@ describe('AddCostEntryForm', () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it('marks synced and already-recorded categories as disabled to prevent duplicates', async () => {
+    server.use(
+      http.get(`${API_URL}/cost-categories`, () =>
+        HttpResponse.json([
+          {
+            id: 'cat-bank',
+            code: 'BANK_CHARGES',
+            name: 'Bank & LC Opening Charges',
+            isActive: true,
+          },
+          {
+            id: 'cat-clearing',
+            code: 'CLEARING',
+            name: 'Customs Clearing Agent Fee',
+            isActive: true,
+          },
+          {
+            id: 'cat-transport',
+            code: 'INLAND_TRANSPORT',
+            name: 'Inland Transport',
+            isActive: true,
+          },
+        ]),
+      ),
+    );
+
+    const existingEntries: any[] = [
+      {
+        id: 'e1',
+        shipmentId: 'ship-1',
+        costCategoryId: 'cat-bank',
+        source: 'lc_bank_charge',
+        isEstimated: false,
+        reversedByEntryId: null,
+        reversesEntryId: null,
+      },
+      {
+        id: 'e2',
+        shipmentId: 'ship-1',
+        costCategoryId: 'cat-clearing',
+        source: 'manual',
+        isEstimated: false,
+        reversedByEntryId: null,
+        reversesEntryId: null,
+      },
+    ];
+
+    const { container } = renderWithProviders(
+      <AddCostEntryForm
+        isOpen={true}
+        onClose={() => {}}
+        shipmentId="ship-1"
+        existingEntries={existingEntries}
+      />,
+    );
+
+    const catSelect = container.querySelector(
+      'select[name="costCategoryId"]',
+    ) as HTMLSelectElement;
+
+    await waitFor(() => {
+      expect(catSelect.options.length).toBeGreaterThan(1);
+    });
+
+    const bankOption = Array.from(catSelect.options).find(
+      (o) => o.value === 'cat-bank',
+    );
+    const clearingOption = Array.from(catSelect.options).find(
+      (o) => o.value === 'cat-clearing',
+    );
+    const transportOption = Array.from(catSelect.options).find(
+      (o) => o.value === 'cat-transport',
+    );
+
+    expect(bankOption?.disabled).toBe(true);
+    expect(bankOption?.textContent).toMatch(/Synced from LC/i);
+    expect(clearingOption?.disabled).toBe(true);
+    expect(clearingOption?.textContent).toMatch(/Already Added/i);
+    expect(transportOption?.disabled).toBe(false);
+  });
 });

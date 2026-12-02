@@ -49,6 +49,7 @@ export function CustomsDeclarationDetailPage() {
     new Date().toISOString().split('T')[0],
   );
   const [releaseReference, setReleaseReference] = useState('');
+  const [customsOfficer, setCustomsOfficer] = useState('');
 
   if (isLoading)
     return (
@@ -196,6 +197,38 @@ export function CustomsDeclarationDetailPage() {
           </div>
         </div>
 
+        {declaration.status === 'released' && (
+          <div
+            data-testid="customs-release-record"
+            className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-6 rounded-md border border-green-200 bg-green-50 p-4"
+          >
+            <div>
+              <p className="text-sm font-medium text-gray-500">
+                <LocalizedText text={'Release Date'} />
+              </p>
+              <p className="mt-1 font-semibold">
+                {declaration.releaseDate || '—'}
+              </p>
+            </div>
+            <div>
+              <p className="text-sm font-medium text-gray-500">
+                <LocalizedText text={'Release Reference / Document #'} />
+              </p>
+              <p className="mt-1 font-semibold">
+                {declaration.releaseReference || '—'}
+              </p>
+            </div>
+            <div>
+              <p className="text-sm font-medium text-gray-500">
+                <LocalizedText text={'Customs Officer'} />
+              </p>
+              <p className="mt-1 font-semibold">
+                {declaration.customsOfficer || '—'}
+              </p>
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mt-8">
           <div>
             <p className="text-sm font-medium text-gray-500">
@@ -284,16 +317,19 @@ export function CustomsDeclarationDetailPage() {
                     }
                   />
                 </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  <LocalizedText
-                    text={'\n                  Actions\n                '}
-                  />
-                </th>
+                {declaration.status === 'draft' && (
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <LocalizedText
+                      text={'\n                  Actions\n                '}
+                    />
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {declaration.items?.map((item) => {
-                const poItem = item.shipmentItem?.poLine?.item;
+                const poItem =
+                  item.shipmentItem?.poLine?.item || item.shipmentItem?.item;
                 const shippedQty = item.shipmentItem?.shippedQuantity || 0;
                 const unitPriceForeign =
                   item.shipmentItem?.ciUnitPrice ||
@@ -345,23 +381,29 @@ export function CustomsDeclarationDetailPage() {
                       <div>E: {formatAmount4(item.exciseEtb)}</div>
                       <div>W: {formatAmount4(item.withholdingEtb)}</div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      {declaration.status === 'draft' && (
-                        <button
-                          onClick={() => {
-                            setSelectedItemId(item.id);
-                            setOverrideModalOpen(true);
-                          }}
-                          className="text-primary-600 hover:text-primary-900"
-                        >
-                          <LocalizedText
-                            text={
-                              '\n                          Override Rate\n                        '
-                            }
-                          />
-                        </button>
-                      )}
-                    </td>
+                    {declaration.status === 'draft' && (
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <PermissionGate permission="customs:write">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="min-h-0 px-3 py-1.5 text-xs"
+                            onClick={() => {
+                              setSelectedItemId(item.id);
+                              setDutyRateOverride(
+                                item.dutyRate
+                                  ? String(parseFloat(item.dutyRate))
+                                  : '',
+                              );
+                              setOverrideReason(item.overrideReason || '');
+                              setOverrideModalOpen(true);
+                            }}
+                          >
+                            <LocalizedText text={'Override Rate'} />
+                          </Button>
+                        </PermissionGate>
+                      </td>
+                    )}
                   </tr>
                 );
               })}
@@ -489,6 +531,11 @@ export function CustomsDeclarationDetailPage() {
             value={releaseReference}
             onChange={(e) => setReleaseReference(e.target.value)}
           />
+          <Input
+            label={localize('Customs Officer (optional)')}
+            value={customsOfficer}
+            onChange={(e) => setCustomsOfficer(e.target.value)}
+          />
           <div className="flex justify-end gap-2 pt-4">
             <Button
               variant="secondary"
@@ -502,6 +549,9 @@ export function CustomsDeclarationDetailPage() {
                 handleReleaseSubmit({
                   releaseDate,
                   releaseReference,
+                  ...(customsOfficer.trim()
+                    ? { customsOfficer: customsOfficer.trim() }
+                    : {}),
                 })
               }
               isLoading={releaseMutation.isPending}

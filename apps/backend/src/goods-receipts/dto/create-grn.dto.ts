@@ -9,6 +9,7 @@ import {
   IsOptional,
   Min,
   IsIn,
+  MaxLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -40,6 +41,16 @@ export class CreateGrnItemDto {
   @IsString()
   @ApiProperty()
   rejectionReason?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  @ApiProperty({
+    required: false,
+    description:
+      'Lot / batch reference posted to Inventory. Defaults to the GRN number.',
+  })
+  lotBatchReference?: string;
 }
 
 export class CreateGrnDto {

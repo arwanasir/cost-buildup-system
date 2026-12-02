@@ -105,7 +105,7 @@ export class AllocationService {
         .where(eq(schema.importCostEntries.id, entryId));
       if (!entry) throw new NotFoundException('Cost entry not found');
 
-      if (entry.source === 'commercial_invoice') {
+      if (entry.source === 'commercial_invoice' || entry.includedInInvoice) {
         await tx
           .delete(schema.costAllocations)
           .where(eq(schema.costAllocations.costEntryId, entryId));
@@ -187,6 +187,7 @@ export class AllocationService {
           and(
             eq(schema.importCostEntries.shipmentId, shipmentId),
             isNull(schema.importCostEntries.reversedByEntryId),
+            isNull(schema.importCostEntries.reversesEntryId),
           ),
         );
 
@@ -198,7 +199,11 @@ export class AllocationService {
         .where(inArray(schema.costAllocations.costEntryId, entryIds));
 
       const allocatableEntries = entries.filter(
-        (entry: any) => entry.source !== 'commercial_invoice',
+        (entry: any) =>
+          entry.source !== 'commercial_invoice' &&
+          !entry.includedInInvoice &&
+          !entry.reversedByEntryId &&
+          !entry.reversesEntryId,
       );
 
       const allInsertData: any[] = [];
@@ -272,12 +277,25 @@ export class AllocationService {
         allocationMethod: schema.costAllocations.allocationMethod,
         allocatedEtb: schema.costAllocations.allocatedEtb,
         isResidualHolder: schema.costAllocations.isResidualHolder,
+        itemName: schema.items.name,
+        itemCode: schema.items.itemCode,
+        costCategoryName: schema.costCategories.name,
+        costSubcategory: schema.importCostEntries.costSubcategory,
         itemDetail: schema.shipmentItems,
       })
       .from(schema.costAllocations)
       .innerJoin(
         schema.shipmentItems,
         eq(schema.costAllocations.shipmentItemId, schema.shipmentItems.id),
+      )
+      .leftJoin(schema.items, eq(schema.shipmentItems.itemId, schema.items.id))
+      .leftJoin(
+        schema.importCostEntries,
+        eq(schema.costAllocations.costEntryId, schema.importCostEntries.id),
+      )
+      .leftJoin(
+        schema.costCategories,
+        eq(schema.importCostEntries.costCategoryId, schema.costCategories.id),
       )
       .where(and(...conditions));
 

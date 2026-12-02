@@ -229,5 +229,242 @@ describe('Letters Of Credit Module Tests', () => {
         expect(result.status).toBe(t.to);
       }
     });
+
+    it('blocks direct status transition to amended and requires amendment fee to advance from amended', async () => {
+      mockTx.query.lettersOfCredit.findFirst.mockResolvedValueOnce({
+        id: 'lc1',
+        status: 'opened',
+      });
+      await expect(
+        statusService.transition('lc1', 'amended', 'user1'),
+      ).rejects.toThrow(BadRequestException);
+
+      mockTx.query.lettersOfCredit.findFirst.mockResolvedValueOnce({
+        id: 'lc1',
+        status: 'amended',
+      });
+      mockTx.query.lcAmendments = {
+        findMany: jest.fn().mockResolvedValueOnce([{ id: 'amd-1' }]),
+      };
+      mockTx.query.lcBankCharges = {
+        findMany: jest.fn().mockResolvedValueOnce([]),
+      };
+
+      await expect(
+        statusService.transition('lc1', 'docs_submitted', 'user1'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('forbids transitioning backward from amended to advised', async () => {
+      mockTx.query.lettersOfCredit.findFirst.mockResolvedValueOnce({
+        id: 'lc1',
+        status: 'amended',
+      });
+
+      await expect(
+        statusService.transition('lc1', 'advised', 'user1'),
+      ).rejects.toThrow(/Invalid status transition from amended to advised/);
+    });
+
+    it('blocks advancing to docs_submitted unless all required docs are marked as received', async () => {
+      mockTx.query.lettersOfCredit.findFirst.mockResolvedValueOnce({
+        id: 'lc1',
+        status: 'advised',
+      });
+      mockTx.query.lcRequiredDocuments = {
+        findMany: jest.fn().mockResolvedValueOnce([
+          { id: 'doc-1', isRequired: true, isReceived: false, objectKey: null },
+        ]),
+      };
+
+      await expect(
+        statusService.transition('lc1', 'docs_submitted', 'user1'),
+      ).rejects.toThrow(BadRequestException);
+
+      mockTx.query.lettersOfCredit.findFirst.mockResolvedValueOnce({
+        id: 'lc1',
+        status: 'advised',
+      });
+      mockTx.query.lcRequiredDocuments = {
+        findMany: jest.fn().mockResolvedValueOnce([
+          {
+            id: 'doc-1',
+            isRequired: true,
+            isReceived: true,
+            objectKey: null,
+          },
+        ]),
+      };
+      mockTx.returning.mockResolvedValueOnce([
+        { id: 'lc1', status: 'docs_submitted' },
+      ]);
+
+      const updated = await statusService.transition(
+        'lc1',
+        'docs_submitted',
+        'user1',
+      );
+      expect(updated.status).toBe('docs_submitted');
+    });
+
+    it('saves discrepancyNotes when transitioning to discrepancies_found', async () => {
+      mockTx.query.lettersOfCredit.findFirst.mockResolvedValueOnce({
+        id: 'lc1',
+        status: 'docs_checked',
+      });
+      mockTx.query.lcRequiredDocuments = {
+        findMany: jest.fn().mockResolvedValueOnce([
+          {
+            id: 'doc-1',
+            isRequired: true,
+            isReceived: true,
+            objectKey: 'letters-of-credit/lc1/bl/file.pdf',
+          },
+        ]),
+      };
+      mockTx.returning.mockResolvedValueOnce([
+        {
+          id: 'lc1',
+          status: 'discrepancies_found',
+          discrepancyNotes: 'Late presentation',
+        },
+      ]);
+
+      await statusService.transition(
+        'lc1',
+        'discrepancies_found',
+        'user1',
+        'Late presentation',
+      );
+      expect(mockTx.set).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: 'discrepancies_found',
+          discrepancyNotes: 'Late presentation',
+        }),
+      );
+    });
+  });
+
+  describe('LC Amendment Fee, Bank Charges & Document Guards', () => {
+    it('rejects amend() without a positive amendmentFeeEtb', async () => {
+      mockTx.query.lettersOfCredit.findFirst.mockResolvedValueOnce({
+        id: 'lc1',
+        status: 'opened',
+      });
+      mockTx.query.lcAmendments = {
+        findMany: jest.fn().mockResolvedValueOnce([]),
+      };
+
+      await expect(
+        lcService.amend(
+          'lc1',
+          { description: 'Extend expiry' } as any,
+          'user1',
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects re-amending an LC that was already amended or already has an amendment fee', async () => {
+      mockTx.query.lettersOfCredit.findFirst.mockResolvedValueOnce({
+        id: 'lc1',
+        status: 'amended',
+      });
+      await expect(
+        lcService.amend(
+          'lc1',
+          { description: 'Second amend', amendmentFeeEtb: 500 } as any,
+          'user1',
+        ),
+      ).rejects.toThrow(/already been amended/i);
+
+      mockTx.query.lettersOfCredit.findFirst.mockResolvedValueOnce({
+        id: 'lc1',
+        status: 'advised',
+      });
+      mockTx.query.lcAmendments = {
+        findMany: jest.fn().mockResolvedValueOnce([{ id: 'amd-1' }]),
+      };
+      await expect(
+        lcService.amend(
+          'lc1',
+          { description: 'Second amend', amendmentFeeEtb: 500 } as any,
+          'user1',
+        ),
+      ).rejects.toThrow(/already been amended/i);
+
+      mockTx.query.lettersOfCredit.findFirst.mockResolvedValueOnce({
+        id: 'lc1',
+        status: 'advised',
+      });
+      mockTx.query.lcAmendments = {
+        findMany: jest.fn().mockResolvedValueOnce([]),
+      };
+      mockTx.query.lcBankCharges = {
+        findMany: jest.fn().mockResolvedValueOnce([
+          { id: 'chg-1', chargeType: 'amendment_fee', amountEtb: '1000.0000' },
+        ]),
+      };
+      await expect(
+        lcService.amend(
+          'lc1',
+          { description: 'Duplicate fee amend', amendmentFeeEtb: 500 } as any,
+          'user1',
+        ),
+      ).rejects.toThrow(/amendment fee has already been recorded/i);
+    });
+
+    it('rejects adding amendment_fee through general bank charges', async () => {
+      await expect(
+        lcService.addCharge(
+          'lc1',
+          {
+            chargeType: 'amendment_fee' as any,
+            amountEtb: 500,
+            chargeDate: '2026-11-29',
+          },
+          'user1',
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects adding a duplicate bank charge type on the same LC', async () => {
+      mockTx.query.lettersOfCredit.findFirst.mockResolvedValueOnce({
+        id: 'lc1',
+        issuingBank: 'CBE',
+      });
+      mockTx.query.lcBankCharges = {
+        findMany: jest.fn().mockResolvedValueOnce([
+          { id: 'chg-1', chargeType: 'opening_fee', amountEtb: '1000.0000' },
+        ]),
+      };
+
+      await expect(
+        lcService.addCharge(
+          'lc1',
+          {
+            chargeType: 'opening_fee' as any,
+            amountEtb: 500,
+            chargeDate: '2026-11-29',
+          },
+          'user1',
+        ),
+      ).rejects.toThrow(/already been recorded for this LC/i);
+    });
+
+    it('allows marking a document received directly via switch without requiring LC upload', async () => {
+      mockDb.query.lcRequiredDocuments = {
+        findFirst: jest.fn().mockResolvedValueOnce({
+          id: 'doc-1',
+          lcId: 'lc1',
+          objectKey: null,
+        }),
+      };
+      mockDb.returning.mockResolvedValueOnce([
+        { id: 'doc-1', lcId: 'lc1', isReceived: true },
+      ]);
+
+      const updated = await lcService.markDocumentReceived('lc1', 'doc-1', true);
+      expect(updated.isReceived).toBe(true);
+    });
   });
 });

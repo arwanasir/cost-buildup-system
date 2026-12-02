@@ -9,6 +9,7 @@ import { useMarkCostEntryActual, type CostEntry } from '../api';
 import { formatAmount4 } from '@/lib/money';
 
 const formSchema = z.object({
+  providerName: z.string().min(1, 'Provider name is required'),
   invoiceNumber: z.string().min(1, 'Invoice number is required'),
   invoiceDate: z.string().min(1, 'Invoice date is required'),
   amountForeign: z.number().min(0, 'Amount must be positive'),
@@ -28,10 +29,12 @@ export function MarkActualModal({
 }) {
   const localize = useUiText();
   const markActualMutation = useMarkCostEntryActual();
+  const [submitError, setSubmitError] = React.useState<string | null>(null);
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
     defaultValues: {
+      providerName: '',
       invoiceNumber: '',
       invoiceDate: new Date().toISOString().split('T')[0],
       amountForeign: 0,
@@ -42,7 +45,9 @@ export function MarkActualModal({
   // Pre-fill form when opened
   React.useEffect(() => {
     if (isOpen && entry) {
+      setSubmitError(null);
       form.reset({
+        providerName: entry.providerName || '',
         invoiceNumber: entry.invoiceNumber || '',
         invoiceDate:
           entry.invoiceDate || new Date().toISOString().split('T')[0],
@@ -61,6 +66,7 @@ export function MarkActualModal({
 
   const onSubmit = async (data: FormData) => {
     if (!entry) return;
+    setSubmitError(null);
     try {
       await markActualMutation.mutateAsync({
         id: entry.id,
@@ -70,8 +76,12 @@ export function MarkActualModal({
         },
       });
       onClose();
-    } catch (e) {
-      console.error(e);
+    } catch (e: any) {
+      const msg =
+        e.response?.data?.message ||
+        e.message ||
+        'Failed to convert estimate to actual';
+      setSubmitError(Array.isArray(msg) ? msg.join(', ') : msg);
     }
   };
 
@@ -95,6 +105,19 @@ export function MarkActualModal({
       </div>
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        {submitError && (
+          <div
+            role="alert"
+            className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
+          >
+            {submitError}
+          </div>
+        )}
+        <Input
+          label={localize('Provider Name *')}
+          {...form.register('providerName')}
+          error={form.formState.errors.providerName?.message}
+        />
         <div className="grid grid-cols-2 gap-4">
           <Input
             label={localize('Actual Invoice Number *')}

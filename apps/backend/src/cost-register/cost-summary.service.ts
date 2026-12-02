@@ -1,7 +1,7 @@
 import { Injectable, Inject, NotFoundException } from '@nestjs/common';
 import { DRIZZLE } from '@/db/db.token';
 import * as schema from '@/db/schema';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import Decimal from 'decimal.js';
 
 @Injectable()
@@ -36,6 +36,7 @@ export class CostSummaryService {
           and(
             eq(schema.importCostEntries.shipmentId, shipmentId),
             ne(schema.importCostEntries.source, 'commercial_invoice'),
+            eq(schema.importCostEntries.includedInInvoice, false),
           ),
         );
 
@@ -47,20 +48,43 @@ export class CostSummaryService {
       let actualTotal = new Decimal(0);
       let totalAdditionalChargesEtb = new Decimal(0);
 
-      const chargesByCategory = new Map();
+      const chargesByCategory = new Map<
+        string,
+        {
+          categoryId: string;
+          categoryName: string;
+          estimated: InstanceType<typeof Decimal>;
+          actual: InstanceType<typeof Decimal>;
+          total: InstanceType<typeof Decimal>;
+        }
+      >();
 
       for (const entry of costEntries) {
-        // Exclude reversed entries to avoid double counting
-        if (entry.reversedByEntryId) continue;
+        // Exclude both reversed originals and negative reversal offset rows (net impact = 0)
+        if (entry.reversedByEntryId || entry.reversesEntryId) continue;
 
         const amountEtb = new Decimal(String(entry.amountEtb));
         totalAdditionalChargesEtb = totalAdditionalChargesEtb.plus(amountEtb);
 
         // Group by category
-        const catName =
-          categoryMap.get(entry.costCategoryId) || 'Unknown Category';
-        const currentSum = chargesByCategory.get(catName) || new Decimal(0);
-        chargesByCategory.set(catName, currentSum.plus(amountEtb));
+        const catId = String(entry.costCategoryId || 'unknown');
+        const catName = String(
+          categoryMap.get(entry.costCategoryId) || 'Unknown Category',
+        );
+        const current = chargesByCategory.get(catId) || {
+          categoryId: catId,
+          categoryName: catName,
+          estimated: new Decimal(0),
+          actual: new Decimal(0),
+          total: new Decimal(0),
+        };
+        current.total = current.total.plus(amountEtb);
+        if (entry.isEstimated) {
+          current.estimated = current.estimated.plus(amountEtb);
+        } else {
+          current.actual = current.actual.plus(amountEtb);
+        }
+        chargesByCategory.set(catId, current);
 
         // Estimate vs Actual
         if (entry.isEstimated) {
@@ -76,10 +100,15 @@ export class CostSummaryService {
 
       // Format charges by category
       const chargesByCategoryFormatted = Array.from(
-        chargesByCategory.entries(),
-      ).map(([category, amount]) => ({
-        category,
-        amountEtb: amount.toFixed(4),
+        chargesByCategory.values(),
+      ).map((cat) => ({
+        categoryId: cat.categoryId,
+        categoryName: cat.categoryName,
+        category: cat.categoryName,
+        estimatedAmountEtb: cat.estimated.toFixed(4),
+        actualAmountEtb: cat.actual.toFixed(4),
+        totalAmountEtb: cat.total.toFixed(4),
+        amountEtb: cat.total.toFixed(4),
       }));
 
       // Variance Math: (Actual - Estimated)
@@ -93,6 +122,21 @@ export class CostSummaryService {
       const grandTotalEtb = totalSupplierCostEtb.plus(
         totalAdditionalChargesEtb,
       );
+
+      const itemMetaMap = new Map<string, any>();
+      if (tx.query?.items?.findMany && items.length > 0) {
+        const uniqueItemIds = Array.from(
+          new Set(items.map((item: any) => item.itemId).filter(Boolean)),
+        ) as string[];
+        if (uniqueItemIds.length > 0) {
+          const itemRecords = await tx.query.items.findMany({
+            where: inArray(schema.items.id, uniqueItemIds),
+          });
+          for (const rec of itemRecords) {
+            itemMetaMap.set(rec.id, rec);
+          }
+        }
+      }
 
       // 6. Draft Per-Unit Landed Cost Preview (Allocation by Value)
       const itemPreviews = items.map((item: any) => {
@@ -111,9 +155,12 @@ export class CostSummaryService {
           ? new Decimal(0)
           : totalItemLandedCost.dividedBy(qty);
 
+        const itemMeta = itemMetaMap.get(item.itemId);
         return {
           shipmentItemId: item.id,
           itemId: item.itemId,
+          itemName: itemMeta?.name ?? null,
+          itemCode: itemMeta?.itemCode ?? null,
           ciValueEtb: itemValue.toFixed(4),
           allocatedDraftCostsEtb: allocatedCosts.toFixed(4),
           totalItemLandedCostEtb: totalItemLandedCost.toFixed(4),

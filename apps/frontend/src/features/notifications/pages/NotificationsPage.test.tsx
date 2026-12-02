@@ -1,16 +1,39 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithProviders } from '@/test/utils';
 import { api } from '@/lib/api-client';
 import { NotificationBell } from '@/components/ui/NotificationBell';
 import { NotificationsPage } from './NotificationsPage';
+import { useAuthStore } from '@/store/auth.store';
 
 vi.mock('@/lib/api-client', () => ({
   api: { get: vi.fn(), patch: vi.fn() },
 }));
 
 describe('notification API integration', () => {
-  beforeEach(() => vi.resetAllMocks());
+  beforeEach(() => {
+    vi.resetAllMocks();
+    useAuthStore.setState({
+      user: {
+        id: 'user-1',
+        email: 'user@company.com',
+        fullName: 'Test User',
+        role: 'IMPORTER',
+      },
+      permissions: [],
+      accessToken: 'test-token',
+      initialized: true,
+    });
+  });
+
+  afterEach(() => {
+    useAuthStore.setState({
+      user: null,
+      permissions: [],
+      accessToken: null,
+      initialized: false,
+    });
+  });
 
   it('reads the unread count contract and links to notifications', async () => {
     vi.mocked(api.get).mockResolvedValueOnce({ data: { count: 2 } });

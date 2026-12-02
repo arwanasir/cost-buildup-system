@@ -21,7 +21,7 @@ export function GoodsReceiptFormPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { data: shipmentsResponse, isLoading: loadingShipments } =
-    useShipments();
+    useShipments({ status: 'cleared,partially_received,received' });
   const shipments = Array.isArray(shipmentsResponse)
     ? shipmentsResponse
     : shipmentsResponse?.data || [];
@@ -50,6 +50,7 @@ export function GoodsReceiptFormPage() {
         acceptedQuantity: string;
         rejectedQuantity: string;
         rejectionReason: string;
+        lotBatchReference: string;
       }
     >
   >({});
@@ -65,6 +66,7 @@ export function GoodsReceiptFormPage() {
           acceptedQuantity: item.shippedQuantity.toString(),
           rejectedQuantity: '0',
           rejectionReason: '',
+          lotBatchReference: '',
         };
       });
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -110,6 +112,7 @@ export function GoodsReceiptFormPage() {
         acceptedQuantity: parseFloat(state.acceptedQuantity || '0').toString(),
         rejectedQuantity: parseFloat(state.rejectedQuantity || '0').toString(),
         rejectionReason: state.rejectionReason || undefined,
+        lotBatchReference: state.lotBatchReference.trim() || undefined,
       };
     });
 
@@ -266,10 +269,17 @@ export function GoodsReceiptFormPage() {
                     <div className="flex-1 space-y-3">
                       <div className="flex items-center gap-2">
                         <h4 className="font-bold text-gray-800">
-                          <LocalizedText
-                            text={'\n                          Item: '}
-                          />
-                          {item.itemId || item.id.slice(0, 8)}
+                          <LocalizedText text={'Item: '} />
+                          {item.item?.name ||
+                            item.itemName ||
+                            item.poLine?.item?.name ||
+                            item.itemId ||
+                            item.id.slice(0, 8)}
+                          {(item.item?.itemCode || item.itemCode) && (
+                            <span className="ml-2 text-xs font-normal text-gray-500">
+                              ({item.item?.itemCode || item.itemCode})
+                            </span>
+                          )}
                         </h4>
                         {isDiscrepant ? (
                           <Badge
@@ -352,6 +362,18 @@ export function GoodsReceiptFormPage() {
                           }
                         />
                       </h5>
+                      <Input
+                        label={localize('Lot / Batch Reference (optional)')}
+                        placeholder={localize('Defaults to the GRN number')}
+                        value={state.lotBatchReference}
+                        onChange={(e) =>
+                          handleItemChange(
+                            item.id,
+                            'lotBatchReference',
+                            e.target.value,
+                          )
+                        }
+                      />
                       <Select
                         value={state.inspectionResult}
                         onChange={(e) =>

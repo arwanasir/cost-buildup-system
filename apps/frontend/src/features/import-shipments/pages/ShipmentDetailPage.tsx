@@ -9,6 +9,7 @@ import { DocumentsTab } from '../components/DocumentsTab';
 import { CommercialInvoiceTab } from '../components/CommercialInvoiceTab';
 import { usePurchaseOrder } from '@/features/purchase-orders/api';
 import { BackButton } from '@/components/ui/BackButton';
+import { useAuthStore } from '@/store/auth.store';
 
 const STATUS_PIPELINE = [
   'ordered',
@@ -23,6 +24,7 @@ export function ShipmentDetailPage() {
   const localize = useUiText();
   const { id } = useParams<{ id: string }>();
   const { data: shipmentData, isLoading, isError, refetch } = useShipment(id!);
+  const hasPermission = useAuthStore((state) => state.hasPermission);
 
   const [activeTab, setActiveTab] = useState<
     'documents' | 'invoice' | 'costs' | 'landed' | 'grn'
@@ -46,6 +48,27 @@ export function ShipmentDetailPage() {
   const currentIndex = STATUS_PIPELINE.indexOf(shipment.status);
   const nextStatus = STATUS_PIPELINE[currentIndex + 1] as
     Shipment['status'] | undefined;
+
+  const itemWeightSum = (shipment.items || []).reduce(
+    (sum, item) => sum + (Number(item.weightKg) || 0),
+    0,
+  );
+  const itemVolumeSum = (shipment.items || []).reduce(
+    (sum, item) => sum + (Number(item.volumeCbm) || 0),
+    0,
+  );
+  const resolvedTotalWeightKg =
+    shipment.totalWeightKg && Number(shipment.totalWeightKg) > 0
+      ? shipment.totalWeightKg
+      : itemWeightSum > 0
+        ? itemWeightSum.toFixed(4)
+        : null;
+  const resolvedTotalVolumeCbm =
+    shipment.totalVolumeCbm && Number(shipment.totalVolumeCbm) > 0
+      ? shipment.totalVolumeCbm
+      : itemVolumeSum > 0
+        ? itemVolumeSum.toFixed(4)
+        : null;
 
   return (
     <div className="max-w-7xl mx-auto py-8 space-y-6">
@@ -226,8 +249,8 @@ export function ShipmentDetailPage() {
                   <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
                     <LocalizedText
                       text={
-                        shipment.totalWeightKg
-                          ? `${shipment.totalWeightKg} KG`
+                        resolvedTotalWeightKg
+                          ? `${resolvedTotalWeightKg} KG`
                           : 'Unknown KG'
                       }
                     />
@@ -235,8 +258,8 @@ export function ShipmentDetailPage() {
                     /<LocalizedText text={' '} />
                     <LocalizedText
                       text={
-                        shipment.totalVolumeCbm
-                          ? `${shipment.totalVolumeCbm} CBM`
+                        resolvedTotalVolumeCbm
+                          ? `${resolvedTotalVolumeCbm} CBM`
                           : 'Unknown CBM'
                       }
                     />
@@ -264,7 +287,7 @@ export function ShipmentDetailPage() {
                     >
                       <LocalizedText
                         text={
-                          '\n                      Item ID\n                    '
+                          '\n                      Item\n                    '
                         }
                       />
                     </th>
@@ -288,6 +311,18 @@ export function ShipmentDetailPage() {
                         }
                       />
                     </th>
+                    <th
+                      scope="col"
+                      className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase"
+                    >
+                      <LocalizedText text={'Weight (KG)'} />
+                    </th>
+                    <th
+                      scope="col"
+                      className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase"
+                    >
+                      <LocalizedText text={'Volume (CBM)'} />
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
@@ -309,6 +344,12 @@ export function ShipmentDetailPage() {
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-mono">
                           {item.ciUnitPrice}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-mono">
+                          {item.weightKg ?? '—'}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-mono">
+                          {item.volumeCbm ?? '—'}
                         </td>
                       </tr>
                     );
@@ -338,12 +379,18 @@ export function ShipmentDetailPage() {
                     }
                   />
                 </p>
-                <Link
-                  to={`/purchase-orders`}
-                  className="text-sm font-medium text-blue-900 hover:underline"
-                >
-                  {po?.poNumber || 'Loading...'}
-                </Link>
+                {po?.id && hasPermission('po:read') ? (
+                  <Link
+                    to={`/purchase-orders/${po.id}`}
+                    className="text-sm font-medium text-blue-900 hover:underline"
+                  >
+                    {po.poNumber}
+                  </Link>
+                ) : (
+                  <span className="text-sm font-medium text-blue-900">
+                    {po?.poNumber || localize('Loading...')}
+                  </span>
+                )}
               </div>
 
               {shipment.lcId && (
@@ -355,15 +402,21 @@ export function ShipmentDetailPage() {
                       }
                     />
                   </p>
-                  <Link
-                    to={`/letters-of-credit/${shipment.lcId}`}
-                    className="text-sm font-medium text-indigo-900 hover:underline"
-                  >
-                    <LocalizedText
-                      text={'\n                    View Instrument (ID: '}
-                    />
-                    {shipment.lcId.split('-')[0]})
-                  </Link>
+                  {hasPermission('lc:read') ? (
+                    <Link
+                      to={`/letters-of-credit/${shipment.lcId}`}
+                      className="text-sm font-medium text-indigo-900 hover:underline"
+                    >
+                      <LocalizedText
+                        text={'\n                    View Instrument (ID: '}
+                      />
+                      {shipment.lcId.split('-')[0]})
+                    </Link>
+                  ) : (
+                    <span className="text-sm font-medium text-indigo-900">
+                      {shipment.lcId.split('-')[0]}
+                    </span>
+                  )}
                 </div>
               )}
             </div>

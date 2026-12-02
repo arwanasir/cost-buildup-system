@@ -80,7 +80,8 @@ describe('ERP Sync & Inventory Posting (SRS 7.1)', () => {
         },
       ]) // goodsReceiptItems
       .mockResolvedValueOnce([{ id: 'si-1', itemId: 'item-1' }]) // shipmentItems
-      .mockResolvedValueOnce([{ shipmentItemId: 'si-1', ciValueEtb: '1000' }]); // importLandedCostResults
+      .mockResolvedValueOnce([{ shipmentItemId: 'si-1', ciValueEtb: '1000' }]) // importLandedCostResults
+      .mockResolvedValueOnce([{ id: 'item-1', itemCode: 'ITM-001' }]); // items
   };
 
   it('should set posted_to_inventory and transaction_id on successful ERP sync', async () => {
@@ -108,6 +109,57 @@ describe('ERP Sync & Inventory Posting (SRS 7.1)', () => {
         inventoryTransactionId: 'ERP-INV-8080',
       }),
     );
+  });
+
+  it('posts item code, quantity, unit cost, lot/batch reference and date (SRS 7.1)', async () => {
+    selectWhereMock
+      .mockResolvedValueOnce([
+        {
+          id: 'grn-1',
+          shipmentId: 'ship-1',
+          grnNumber: 'GRN-001',
+          receiptDate: '2026-12-01',
+          usesEstimatedCost: false,
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          shipmentItemId: 'si-1',
+          acceptedQuantity: '10',
+          perUnitLandedCostEtb: '150.00',
+          lotBatchReference: 'LOT-77',
+        },
+        {
+          shipmentItemId: 'si-2',
+          acceptedQuantity: '5',
+          perUnitLandedCostEtb: '20.00',
+          lotBatchReference: null,
+        },
+      ])
+      .mockResolvedValueOnce([
+        { id: 'si-1', itemId: 'item-1' },
+        { id: 'si-2', itemId: 'item-2' },
+      ])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        { id: 'item-1', itemCode: 'ITM-001' },
+        { id: 'item-2', itemCode: 'ITM-002' },
+      ]);
+
+    const { items } = await service.getPayloadForGrn('GRN-001');
+
+    expect(items[0]).toMatchObject({
+      item_code: 'ITM-001',
+      quantity_received: '10',
+      per_unit_landed_cost_etb: '150.00',
+      lot_batch_reference: 'LOT-77',
+      receipt_date: '2026-12-01',
+    });
+    // No lot entered: falls back to the GRN number.
+    expect(items[1]).toMatchObject({
+      item_code: 'ITM-002',
+      lot_batch_reference: 'GRN-001',
+    });
   });
 
   it('preserves the adjustment flag when inventory was posted using estimates', async () => {

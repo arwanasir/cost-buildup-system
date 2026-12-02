@@ -3,7 +3,14 @@ import { LocalizedText } from '@/components/ui/LocalizedText';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCustomsDeclarations } from '../api';
-import { Badge, Button, Input, Skeleton } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Input,
+  PageHeader,
+  PermissionGate,
+  Skeleton,
+} from '@/components/ui';
 import { formatAmount4 } from '@/lib/money';
 
 const STATUS_TABS = [
@@ -25,28 +32,30 @@ export function CustomsListPage() {
   });
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-semibold text-gray-900">
-          <LocalizedText text={'\n          Customs Declarations\n        '} />
-        </h1>
-        <Link to="/customs/new">
-          <Button variant="primary">
-            <LocalizedText text={'New Declaration'} />
-          </Button>
-        </Link>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Customs Declarations"
+        description="Track HS code duty assessments, tax payments, and customs release status."
+      >
+        <PermissionGate permission="customs:write">
+          <Link to="/customs/new">
+            <Button variant="primary">
+              <LocalizedText text={'New Declaration'} />
+            </Button>
+          </Link>
+        </PermissionGate>
+      </PageHeader>
 
       <div className="bg-white shadow-sm rounded-lg border border-gray-200">
         <div className="p-4 border-b border-gray-200 flex flex-col md:flex-row gap-4 items-center justify-between">
-          <div className="flex space-x-2">
+          <div className="flex flex-wrap gap-2">
             {STATUS_TABS.map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setStatusTab(tab.id)}
-                className={`px-3 py-1.5 rounded-full text-sm font-medium ${
+                className={`px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors ${
                   statusTab === tab.id
-                    ? 'bg-primary-100 text-primary-800'
+                    ? 'bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-200'
                     : 'text-gray-600 hover:bg-gray-100'
                 }`}
               >

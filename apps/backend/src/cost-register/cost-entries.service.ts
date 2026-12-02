@@ -58,6 +58,80 @@ export class CostEntriesService {
         );
       }
 
+      if (dto.includedInInvoice && category.code !== 'INSURANCE') {
+        throw new BadRequestException(
+          'Only Insurance entries can be marked as already included in the supplier invoice value.',
+        );
+      }
+
+      // 2b. Prevent duplicate cost entries and re-entry of already synced charges
+      if (dto.shipmentId) {
+        const existingEntries = await tx
+          .select()
+          .from(schema.importCostEntries)
+          .where(
+            and(
+              eq(schema.importCostEntries.shipmentId, dto.shipmentId),
+              isNull(schema.importCostEntries.reversedByEntryId),
+              isNull(schema.importCostEntries.reversesEntryId),
+            ),
+          );
+
+        const syncedEntry = existingEntries.find(
+          (e: any) =>
+            e.costCategoryId === dto.costCategoryId &&
+            (e.source === 'customs' || e.source === 'lc_bank_charge'),
+        );
+        if (syncedEntry) {
+          const sourceLabel =
+            syncedEntry.source === 'lc_bank_charge'
+              ? 'linked Letter of Credit'
+              : 'Customs Declaration';
+          throw new BadRequestException(
+            `Costs for "${category.name}" are already synced from the ${sourceLabel} and cannot be added manually again.`,
+          );
+        }
+
+        const normalizedInvoice = (dto.invoiceNumber || '').trim().toLowerCase();
+        const duplicateInvoice =
+          normalizedInvoice.length > 0 &&
+          existingEntries.some(
+            (e: any) =>
+              e.costCategoryId === dto.costCategoryId &&
+              (e.invoiceNumber || '').trim().toLowerCase() ===
+                normalizedInvoice,
+          );
+        if (duplicateInvoice) {
+          throw new BadRequestException(
+            `A cost entry for "${category.name}" with invoice number "${dto.invoiceNumber}" already exists on this shipment.`,
+          );
+        }
+
+        if (!dto.isEstimated) {
+          const normalizedSub = (dto.costSubcategory || '')
+            .trim()
+            .toLowerCase();
+          const duplicateCategoryEntry = existingEntries.find((e: any) => {
+            if (e.costCategoryId !== dto.costCategoryId || e.isEstimated) {
+              return false;
+            }
+            if (category.code === 'OTHER') {
+              const existingSub = (e.costSubcategory || '')
+                .trim()
+                .toLowerCase();
+              return existingSub === normalizedSub;
+            }
+            return true;
+          });
+
+          if (duplicateCategoryEntry) {
+            throw new BadRequestException(
+              `A cost entry for "${category.name}" has already been recorded for this shipment. Reverse the existing entry first if a correction is needed.`,
+            );
+          }
+        }
+      }
+
       // 3. Check FX Tolerance
       const fxResult = await this.fxToleranceService.checkTolerance(
         dto.currency,
@@ -65,11 +139,20 @@ export class CostEntriesService {
         tx,
       );
 
-      // 4. Compute Amount ETB
+      // 4. Compute Amount ETB & foreign amount (ETB entries are local currency)
+      const isEtb = dto.currency.toUpperCase() === 'ETB';
       let amountEtb: string;
-      if (dto.currency.toUpperCase() === 'ETB' && dto.amountEtb !== undefined) {
-        amountEtb = new Decimal(dto.amountEtb).toString();
+      let storedAmountForeign: string | null = null;
+      let storedFxRate = dto.fxRate.toString();
+
+      if (isEtb) {
+        const etbSource =
+          dto.amountEtb !== undefined ? dto.amountEtb : dto.amountForeign;
+        amountEtb = new Decimal(etbSource).toString();
+        storedAmountForeign = null;
+        storedFxRate = '1.000000';
       } else {
+        storedAmountForeign = new Decimal(dto.amountForeign).toString();
         amountEtb = new Decimal(dto.amountForeign).times(dto.fxRate).toString();
       }
 
@@ -94,13 +177,14 @@ export class CostEntriesService {
           providerName: dto.providerName,
           invoiceNumber: dto.invoiceNumber,
           invoiceDate: dto.invoiceDate,
-          amountForeign: dto.amountForeign.toString(),
+          amountForeign: storedAmountForeign,
           currency: dto.currency.toUpperCase(),
-          fxRate: dto.fxRate.toString(),
+          fxRate: storedFxRate,
           amountEtb,
           allocationMethod:
             dto.allocationMethod || category.defaultAllocationMethod,
           isEstimated: dto.isEstimated,
+          includedInInvoice: dto.includedInInvoice ?? false,
           isItemSpecific: dto.allocationMethod === 'item_specific',
           attachmentKey,
           hasFxWarning: fxResult.hasFxWarning,
@@ -158,14 +242,13 @@ export class CostEntriesService {
         const currentFx = new Decimal(entry.fxRate);
 
         if (entry.currency.toUpperCase() === 'ETB') {
-          // If ETB, Foreign and ETB are the same
+          // If ETB, local amount lives in amountEtb; keep amountForeign null
           if (dto.amountEtb !== undefined) {
             newAmountEtb = new Decimal(dto.amountEtb).toString();
-            newAmountForeign = newAmountEtb;
           } else if (dto.amountForeign !== undefined) {
-            newAmountForeign = new Decimal(dto.amountForeign).toString();
-            newAmountEtb = newAmountForeign;
+            newAmountEtb = new Decimal(dto.amountForeign).toString();
           }
+          newAmountForeign = null;
         } else {
           // If not ETB, derive ETB from foreign via immutable FX rate
           if (dto.amountForeign !== undefined) {
@@ -244,16 +327,15 @@ export class CostEntriesService {
       // 4. Calculate new amounts using the natively locked immutable FX rate
       const currentFx = new Decimal(entry.fxRate);
       let newAmountEtb: string;
-      let newAmountForeign: string;
+      let newAmountForeign: string | null;
 
       if (entry.currency.toUpperCase() === 'ETB') {
         if (dto.amountEtb !== undefined) {
           newAmountEtb = new Decimal(dto.amountEtb).toString();
-          newAmountForeign = newAmountEtb;
         } else {
-          newAmountForeign = new Decimal(dto.amountForeign).toString();
-          newAmountEtb = newAmountForeign;
+          newAmountEtb = new Decimal(dto.amountForeign).toString();
         }
+        newAmountForeign = null;
       } else {
         newAmountForeign = new Decimal(dto.amountForeign).toString();
         newAmountEtb = new Decimal(dto.amountForeign)
@@ -308,9 +390,10 @@ export class CostEntriesService {
       }
 
       // 4. Calculate negative mirrored amounts
-      const negativeAmountForeign = new Decimal(entry.amountForeign)
-        .negated()
-        .toString();
+      const negativeAmountForeign =
+        entry.amountForeign != null
+          ? new Decimal(entry.amountForeign).negated().toString()
+          : null;
       const negativeAmountEtb = new Decimal(entry.amountEtb)
         .negated()
         .toString();
@@ -333,6 +416,7 @@ export class CostEntriesService {
           amountEtb: negativeAmountEtb,
           allocationMethod: entry.allocationMethod,
           isEstimated: entry.isEstimated,
+          includedInInvoice: entry.includedInInvoice,
           isItemSpecific: entry.isItemSpecific,
           shipmentItemId: entry.shipmentItemId,
           source: entry.source,

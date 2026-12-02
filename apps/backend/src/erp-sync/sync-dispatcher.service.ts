@@ -57,15 +57,25 @@ export class SyncDispatcher {
         if (log.entityType === 'inventory_posting') {
           await this.inventoryPostingService.post(log.entityId, log.id);
         } else if (log.entityType === 'journal_entry') {
-          const payload = log.payload;
-          // The source_id is the grnId. Our postGrnJournal uses grnId.
-          await this.financePostingService.postGrnJournal(
-            payload.source_id,
-            log.id,
-          );
+          await this.financePostingService.postQueuedJournalLog(log.id);
         }
-      } catch (error) {
-        // Services handle their own try/catch and decrementing logic safely now.
+      } catch (error: any) {
+        const [latest] = await this.db
+          .select()
+          .from(schema.erpSyncLog)
+          .where(eq(schema.erpSyncLog.id, log.id));
+        if (latest && latest.status === 'pending' && latest.attempts === log.attempts) {
+          const nextAttempts = latest.attempts + 1;
+          await this.db
+            .update(schema.erpSyncLog)
+            .set({
+              status: nextAttempts >= 3 ? 'failed' : 'pending',
+              attempts: nextAttempts,
+              lastError: error?.message || 'ERP dispatch error',
+              sentAt: new Date().toISOString(),
+            })
+            .where(eq(schema.erpSyncLog.id, log.id));
+        }
       }
     }
   }

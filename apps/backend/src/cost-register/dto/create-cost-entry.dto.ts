@@ -76,6 +76,15 @@ export class CreateCostEntryDto {
   @ApiProperty()
   isEstimated!: boolean;
 
+  @IsBoolean()
+  @IsOptional()
+  @ApiProperty({
+    required: false,
+    description:
+      'Insurance only: the premium is already included in the supplier CI value. Recorded as evidence but excluded from landed-cost totals.',
+  })
+  includedInInvoice?: boolean;
+
   @IsString()
   @IsOptional()
   @ApiProperty()

@@ -8,20 +8,38 @@ export interface CostEntry {
   shipmentId: string;
   costCategoryId: string;
   costSubcategory: string | null;
-  providerName: string;
-  invoiceNumber: string;
-  invoiceDate: string;
+  providerName: string | null;
+  invoiceNumber: string | null;
+  invoiceDate: string | null;
   amountForeign: string | null;
   currency: string;
   fxRate: string;
   amountEtb: string;
   isEstimated: boolean;
-  status: 'draft' | 'actual' | 'reversed';
-  source: 'manual' | 'system';
+  includedInInvoice?: boolean;
+  isItemSpecific?: boolean;
+  shipmentItemId?: string | null;
+  itemName?: string | null;
+  itemCode?: string | null;
+  status?: 'draft' | 'actual' | 'reversed';
+  source:
+    | 'manual'
+    | 'system'
+    | 'customs'
+    | 'lc_bank_charge'
+    | 'po_estimate'
+    | 'commercial_invoice'
+    | string;
   allocationMethod: string;
-  attachment: string | null;
+  attachment?: string | null;
+  attachmentKey?: string | null;
+  reversedByEntryId?: string | null;
+  reversesEntryId?: string | null;
+  reversalReason?: string | null;
+  hasFxWarning?: boolean;
+  fxWarningMessage?: string | null;
   createdAt: string;
-  updatedAt: string;
+  updatedAt?: string;
   // Related
   costCategory?: any;
 }
@@ -32,11 +50,13 @@ export interface CostSummary {
   totalAdditionalChargesEtb: string;
   grandTotalEtb: string;
   chargesByCategory: {
-    categoryId: string;
-    categoryName: string;
-    totalAmountEtb: string;
-    estimatedAmountEtb: string;
-    actualAmountEtb: string;
+    categoryId?: string;
+    categoryName?: string;
+    category?: string;
+    totalAmountEtb?: string;
+    amountEtb?: string;
+    estimatedAmountEtb?: string;
+    actualAmountEtb?: string;
   }[];
   variance: {
     estimatedTotalEtb: string;
@@ -47,6 +67,8 @@ export interface CostSummary {
   itemPreviews: {
     shipmentItemId: string;
     itemId: string;
+    itemName?: string | null;
+    itemCode?: string | null;
     ciValueEtb: string;
     allocatedDraftCostsEtb: string;
     totalItemLandedCostEtb: string;
@@ -78,12 +100,14 @@ export interface CreateCostEntryDto {
   fxRate: number;
   allocationMethod?: string;
   isEstimated: boolean;
+  includedInInvoice?: boolean;
   attachment?: string;
 }
 
 export type UpdateCostEntryDto = Partial<CreateCostEntryDto>;
 
 export interface MarkActualCostEntryDto {
+  providerName: string;
   amountForeign: number;
   fxRate: number;
   amountEtb?: number;
@@ -111,7 +135,12 @@ export const useCreateCostEntry = () => {
       queryClient.invalidateQueries({
         queryKey: ['shipment-cost-summary', id],
       });
+      queryClient.invalidateQueries({
+        queryKey: ['shipment-allocations', id],
+      });
       queryClient.invalidateQueries({ queryKey: ['shipments', id] });
+      queryClient.invalidateQueries({ queryKey: ['landed-cost'] });
+      queryClient.invalidateQueries({ queryKey: ['finalisation-check'] });
     },
   });
 };
@@ -168,7 +197,12 @@ export const useAllocateShipmentCosts = () => {
       queryClient.invalidateQueries({
         queryKey: ['shipment-allocations', shipmentId],
       });
+      queryClient.invalidateQueries({
+        queryKey: ['shipment-cost-summary', shipmentId],
+      });
       queryClient.invalidateQueries({ queryKey: ['shipments'] });
+      queryClient.invalidateQueries({ queryKey: ['landed-cost'] });
+      queryClient.invalidateQueries({ queryKey: ['finalisation-check'] });
     },
   });
 };
@@ -183,6 +217,9 @@ export const useUpdateCostEntry = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['shipment-cost-entries'] });
       queryClient.invalidateQueries({ queryKey: ['shipment-cost-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['shipment-allocations'] });
+      queryClient.invalidateQueries({ queryKey: ['landed-cost'] });
+      queryClient.invalidateQueries({ queryKey: ['finalisation-check'] });
     },
   });
 };
@@ -195,6 +232,9 @@ export const useMarkCostEntryActual = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['shipment-cost-entries'] });
       queryClient.invalidateQueries({ queryKey: ['shipment-cost-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['shipment-allocations'] });
+      queryClient.invalidateQueries({ queryKey: ['landed-cost'] });
+      queryClient.invalidateQueries({ queryKey: ['finalisation-check'] });
     },
   });
 };
@@ -207,6 +247,9 @@ export const useReverseCostEntry = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['shipment-cost-entries'] });
       queryClient.invalidateQueries({ queryKey: ['shipment-cost-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['shipment-allocations'] });
+      queryClient.invalidateQueries({ queryKey: ['landed-cost'] });
+      queryClient.invalidateQueries({ queryKey: ['finalisation-check'] });
     },
   });
 };
@@ -219,17 +262,20 @@ export const useDeleteCostEntry = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['shipment-cost-entries'] });
       queryClient.invalidateQueries({ queryKey: ['shipment-cost-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['shipment-allocations'] });
+      queryClient.invalidateQueries({ queryKey: ['landed-cost'] });
+      queryClient.invalidateQueries({ queryKey: ['finalisation-check'] });
     },
   });
 };
 
-export const useCostEntryAttachment = (id: string) => {
+export const useCostEntryAttachment = (id: string, hasAttachment = true) => {
   return useQuery({
     queryKey: ['cost-entry-attachment', id],
     queryFn: () =>
       api
         .get<{ url: string }>(`/cost-entries/${id}/attachment`)
         .then((res) => res.data),
-    enabled: !!id,
+    enabled: !!id && hasAttachment,
   });
 };

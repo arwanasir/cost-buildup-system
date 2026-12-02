@@ -300,6 +300,15 @@ export function GoodsReceiptDetailPage() {
                       }
                     />
                   </th>
+                  <th className="px-4 py-3 text-right text-xs font-bold text-gray-600 uppercase">
+                    <LocalizedText text={'Accepted Qty'} />
+                  </th>
+                  <th className="px-4 py-3 text-right text-xs font-bold text-gray-600 uppercase">
+                    <LocalizedText text={'Rejected Qty'} />
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase">
+                    <LocalizedText text={'Rejection Reason'} />
+                  </th>
                   <th className="px-4 py-3 text-center text-xs font-bold text-gray-600 uppercase">
                     <LocalizedText
                       text={'\n                    Status\n                  '}
@@ -332,10 +341,28 @@ export function GoodsReceiptDetailPage() {
                 {items.map((item: any) => (
                   <tr key={item.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 text-sm font-medium text-gray-900">
-                      {item.shipmentItemId.slice(0, 8)}
+                      <div>
+                        {item.itemName ||
+                          item.item?.name ||
+                          item.shipmentItemId.slice(0, 8)}
+                      </div>
+                      {item.itemCode && (
+                        <div className="text-[11px] font-normal text-gray-500">
+                          {item.itemCode}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-sm text-right text-gray-600">
                       {parseFloat(item.receivedQuantity).toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-right font-medium text-emerald-700">
+                      {parseFloat(item.acceptedQuantity || '0').toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-right font-medium text-rose-700">
+                      {parseFloat(item.rejectedQuantity || '0').toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-600">
+                      {item.rejectionReason || '—'}
                     </td>
                     <td className="px-4 py-3 text-center">
                       {item.inspectionResult === 'accepted' ? (

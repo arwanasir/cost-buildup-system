@@ -22,8 +22,6 @@ import { ConfigService } from '@nestjs/config';
 import { AuditService } from '@/audit/audit.service';
 // import { RolePermission, Role } from './permissions';
 
-// TODO
-
 const max_failed_attempt = 5;
 const lockout_duration_ms = 15 * 60 * 1000;
 const attempt_ms = 10 * 60 * 1000;
@@ -137,11 +135,20 @@ export class AuthService {
       clientIp,
     );
 
+    const roleRecord = this.db.query.roles?.findFirst
+      ? await this.db.query.roles.findFirst({
+          where: eq(schema.roles.code, user.role),
+        })
+      : undefined;
     const rolePerms = await this.db.query.rolePermissions.findMany({
       where: eq(schema.rolePermissions.roleCode, user.role),
     });
     const permissions = rolePerms.map((rp) => rp.permissionCode);
-    const userWithPermissions = { ...user, permissions };
+    const userWithPermissions = {
+      ...user,
+      roleName: roleRecord?.name ?? user.role,
+      permissions,
+    };
 
     await this.auditService.record({
       entityType: 'users',
@@ -254,6 +261,11 @@ export class AuthService {
       throw new UnauthorizedException('User not found or inactive');
     }
 
+    const roleRecord = this.db.query.roles?.findFirst
+      ? await this.db.query.roles.findFirst({
+          where: eq(schema.roles.code, user.role),
+        })
+      : undefined;
     const rolePerms = await this.db.query.rolePermissions.findMany({
       where: eq(schema.rolePermissions.roleCode, user.role),
     });
@@ -264,6 +276,7 @@ export class AuthService {
       email: user.email,
       fullName: user.fullName,
       role: user.role,
+      roleName: roleRecord?.name ?? user.role,
       preferred_language: user.preferredLanguage || 'en',
       permissions: permissions,
     };

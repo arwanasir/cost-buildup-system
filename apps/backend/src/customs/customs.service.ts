@@ -15,6 +15,9 @@ import { CreateDeclarationDto } from './dto/create-declaration.dto';
 import { DutyCalculatorService } from './duty-calculator.service';
 import Decimal from 'decimal.js';
 
+const normalizeHsCode = (value: string | null | undefined) =>
+  value?.trim().toUpperCase() || '';
+
 @Injectable()
 export class CustomsService {
   constructor(
@@ -48,9 +51,15 @@ export class CustomsService {
       if (!shipment) throw new NotFoundException('Shipment not found');
 
       // 2. Fetch tariffs for the HS codes associated with the shipment items
-      const hsCodes = shipment.items
-        .map((i: any) => i.poLine.item.defaultHsCode)
-        .filter((c: any) => !!c);
+      const getShipmentHsCode = (item: any) =>
+        (item.poLine.hsCode || item.poLine.item.defaultHsCode || '').trim();
+      const hsCodes: string[] = Array.from(
+        new Set<string>(
+          shipment.items
+            .map((item: any) => getShipmentHsCode(item))
+            .filter((code: string) => Boolean(code)),
+        ),
+      );
 
       let tariffs: any[] = [];
       if (hsCodes.length > 0) {
@@ -59,7 +68,28 @@ export class CustomsService {
         });
       }
 
-      const tariffMap = new Map(tariffs.map((t) => [t.hsCode, t]));
+      // Tariff codes entered through the admin form may contain accidental
+      // surrounding whitespace. Fall back to normalized matching so those
+      // saved records remain usable for declaration calculations.
+      const tariffMap = new Map(
+        tariffs.map((tariff) => [normalizeHsCode(tariff.hsCode), tariff]),
+      );
+      const missingCodes = hsCodes.filter(
+        (code) => !tariffMap.has(normalizeHsCode(code)),
+      );
+      if (missingCodes.length > 0) {
+        const allTariffs = await tx.query.tariffRates.findMany();
+        for (const tariff of allTariffs) {
+          const normalizedCode = normalizeHsCode(tariff.hsCode);
+          if (
+            missingCodes.some(
+              (code) => normalizeHsCode(code) === normalizedCode,
+            )
+          ) {
+            tariffMap.set(normalizedCode, tariff);
+          }
+        }
+      }
       const overridesMap = new Map(
         dto.itemOverrides?.map((o) => [o.shipmentItemId, o]) || [],
       );
@@ -75,7 +105,7 @@ export class CustomsService {
       const itemsToInsert = [];
 
       for (const shipItem of shipment.items) {
-        const hsCode = shipItem.poLine.item.defaultHsCode;
+        const hsCode = getShipmentHsCode(shipItem);
         if (!hsCode) {
           throw new BadRequestException(
             `Item ${shipItem.poLine.item.itemCode} does not have an HS Code assigned.`,
@@ -83,7 +113,7 @@ export class CustomsService {
         }
 
         const override = overridesMap.get(shipItem.id);
-        const tariff = tariffMap.get(hsCode);
+        const tariff = tariffMap.get(normalizeHsCode(hsCode));
 
         if (!tariff && !override?.isRateOverridden) {
           throw new BadRequestException(
@@ -223,7 +253,95 @@ export class CustomsService {
     });
   }
 
+  async getShipmentContext(shipmentId: string) {
+    const shipment = await this.db.query.importShipments.findFirst({
+      where: eq(schema.importShipments.id, shipmentId),
+      with: {
+        po: {
+          with: {
+            suppliers: {
+              columns: { id: true, name: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (!shipment) {
+      throw new NotFoundException(`Shipment ${shipmentId} not found`);
+    }
+
+    const currency = (shipment.po?.currency || 'USD').trim().toUpperCase();
+    let latestRateRow: any = null;
+    if (currency !== 'ETB' && this.db.query?.nbeExchangeRates?.findFirst) {
+      latestRateRow = await this.db.query.nbeExchangeRates.findFirst({
+        where: eq(schema.nbeExchangeRates.currency, currency),
+        orderBy: [
+          desc(schema.nbeExchangeRates.rateDate),
+          desc(schema.nbeExchangeRates.createdAt),
+        ],
+      });
+    }
+
+    const poFxRate = shipment.po?.fxRate ? Number(shipment.po.fxRate) : null;
+    const latestFxRate = latestRateRow?.rate
+      ? Number(latestRateRow.rate)
+      : null;
+    const resolvedFxRate =
+      currency === 'ETB' ? 1 : (latestFxRate ?? poFxRate ?? 1);
+
+    return {
+      shipmentId: shipment.id,
+      shipmentNumber: shipment.shipmentNumber,
+      incoterm: shipment.incoterm || shipment.po?.incoterm || null,
+      poId: shipment.poId,
+      poNumber: shipment.po?.poNumber || null,
+      supplierName: shipment.po?.suppliers?.name || null,
+      currency,
+      poFxRate: shipment.po?.fxRate || null,
+      latestFxRate: latestRateRow?.rate || null,
+      latestRateDate: latestRateRow?.rateDate || null,
+      fxRate: resolvedFxRate,
+    };
+  }
+
   async findOne(id: string) {
+    if (this.db.query?.customsDeclarations?.findFirst) {
+      const declaration = await this.db.query.customsDeclarations.findFirst({
+        where: eq(schema.customsDeclarations.id, id),
+        with: {
+          shipment: {
+            with: {
+              po: {
+                with: {
+                  suppliers: {
+                    columns: { id: true, name: true },
+                  },
+                },
+              },
+            },
+          },
+          items: {
+            with: {
+              shipmentItem: {
+                with: {
+                  item: true,
+                  poLine: {
+                    with: {
+                      item: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+          payments: true,
+        },
+      });
+      if (!declaration) throw new NotFoundException('Declaration not found');
+      return declaration;
+    }
+
     const [declaration] = await this.db
       .select()
       .from(schema.customsDeclarations)

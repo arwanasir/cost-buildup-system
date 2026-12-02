@@ -46,10 +46,17 @@ export class LandedCostService {
     });
   }
 
-  async finalise(shipmentId: string, actor: { id: string; role: string }) {
-    if (actor.role !== 'finance_manager' && actor.role !== 'general_manager') {
+  async finalise(
+    shipmentId: string,
+    actor: { id: string; role: string; permissions?: string[] },
+  ) {
+    const hasFinalizePermission = Array.isArray(actor.permissions)
+      ? actor.permissions.includes('admin:all') ||
+        actor.permissions.includes('cost:finalize')
+      : actor.role === 'finance_manager' || actor.role === 'general_manager';
+    if (!hasFinalizePermission) {
       throw new ForbiddenException(
-        'Only Finance Manager or General Manager can finalize landed costs.',
+        'Only roles with cost:finalize permission can finalize landed costs.',
       );
     }
 
@@ -143,6 +150,7 @@ export class LandedCostService {
         and(
           eq(schema.importCostEntries.shipmentId, shipmentId),
           isNull(schema.importCostEntries.reversedByEntryId),
+          eq(schema.importCostEntries.includedInInvoice, false),
         ),
       );
 
@@ -174,6 +182,9 @@ export class LandedCostService {
 
         // FR-08.1 has a dedicated Import VAT line. Keep only VAT in that
         // column; other assessed taxes remain in Other Allocated Charges.
+        // Both 'VAT' and 'IMPORT_VAT' map to the same column — the DB may
+        // seed either code depending on the migration version (audit #6 fix).
+        case 'IMPORT_VAT':
         case 'VAT':
           itemCosts.importVatEtb = itemCosts.importVatEtb.plus(amount);
           break;
@@ -246,7 +257,8 @@ export class LandedCostService {
 
     let totalCostEntriesEtb = new Decimal(0);
     for (const entry of activeEntries) {
-      if (entry.source === 'commercial_invoice') continue;
+      if (entry.source === 'commercial_invoice' || entry.includedInInvoice)
+        continue;
       totalCostEntriesEtb = totalCostEntriesEtb.plus(entry.amountEtb);
     }
 
@@ -357,13 +369,78 @@ export class LandedCostService {
         });
     }
 
+    if (tx.query?.items?.findMany) {
+      const uniqueItemIds = Array.from(
+        new Set(items.map((item: any) => item.itemId).filter(Boolean)),
+      ) as string[];
+      if (uniqueItemIds.length > 0) {
+        const itemRecords = await tx.query.items.findMany({
+          where: inArray(schema.items.id, uniqueItemIds),
+        });
+        const itemMetaMap = new Map<string, any>(
+          itemRecords.map((item: any) => [item.id, item]),
+        );
+        return landedCostResults.map((result: any) => {
+          const meta = itemMetaMap.get(result.itemId);
+          return {
+            ...result,
+            itemName: meta?.name ?? null,
+            itemCode: meta?.itemCode ?? null,
+            hsCode: meta?.defaultHsCode ?? null,
+          };
+        });
+      }
+    }
+
     return landedCostResults;
   }
 
   async getLandedCostResults(shipmentId: string) {
     return this.db
-      .select()
+      .select({
+        id: schema.importLandedCostResults.id,
+        shipmentId: schema.importLandedCostResults.shipmentId,
+        itemId: schema.importLandedCostResults.itemId,
+        itemName: schema.items.name,
+        itemCode: schema.items.itemCode,
+        hsCode: schema.items.defaultHsCode,
+        poLineId: schema.importLandedCostResults.poLineId,
+        shipmentItemId: schema.importLandedCostResults.shipmentItemId,
+        quantityReceived: schema.importLandedCostResults.quantityReceived,
+        ciValueEtb: schema.importLandedCostResults.ciValueEtb,
+        customsDutyEtb: schema.importLandedCostResults.customsDutyEtb,
+        importVatEtb: schema.importLandedCostResults.importVatEtb,
+        freightAllocatedEtb: schema.importLandedCostResults.freightAllocatedEtb,
+        insuranceAllocatedEtb:
+          schema.importLandedCostResults.insuranceAllocatedEtb,
+        bankChargesAllocatedEtb:
+          schema.importLandedCostResults.bankChargesAllocatedEtb,
+        portChargesAllocatedEtb:
+          schema.importLandedCostResults.portChargesAllocatedEtb,
+        clearingFeeAllocatedEtb:
+          schema.importLandedCostResults.clearingFeeAllocatedEtb,
+        otherChargesAllocatedEtb:
+          schema.importLandedCostResults.otherChargesAllocatedEtb,
+        totalLandedCostEtb: schema.importLandedCostResults.totalLandedCostEtb,
+        perUnitLandedCostEtb:
+          schema.importLandedCostResults.perUnitLandedCostEtb,
+        isEstimated: schema.importLandedCostResults.isEstimated,
+        isFinalised: schema.importLandedCostResults.isFinalised,
+        computedAt: schema.importLandedCostResults.computedAt,
+        finalisedBy: schema.importLandedCostResults.finalisedBy,
+        finalisedAt: schema.importLandedCostResults.finalisedAt,
+        postedToInventory: schema.importLandedCostResults.postedToInventory,
+        postedAt: schema.importLandedCostResults.postedAt,
+        inventoryTransactionId:
+          schema.importLandedCostResults.inventoryTransactionId,
+        inventoryAdjustmentTransactionId:
+          schema.importLandedCostResults.inventoryAdjustmentTransactionId,
+      })
       .from(schema.importLandedCostResults)
+      .leftJoin(
+        schema.items,
+        eq(schema.importLandedCostResults.itemId, schema.items.id),
+      )
       .where(eq(schema.importLandedCostResults.shipmentId, shipmentId));
   }
 }

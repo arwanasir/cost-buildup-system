@@ -7,6 +7,23 @@ export interface ShipmentItem {
   id: string;
   poLineId: string;
   itemId?: string;
+  itemName?: string | null;
+  itemCode?: string | null;
+  item?: {
+    id?: string;
+    name?: string;
+    itemCode?: string;
+    defaultHsCode?: string;
+  } | null;
+  poLine?: {
+    id?: string;
+    description?: string;
+    item?: {
+      id?: string;
+      name?: string;
+      itemCode?: string;
+    } | null;
+  } | null;
   shippedQuantity: number | string;
   ciUnitPrice: number | string;
   weightKg?: number | string;
@@ -37,6 +54,7 @@ export interface Shipment {
   eta?: string;
   totalWeightKg?: string;
   totalVolumeCbm?: string;
+  isFinalised?: boolean;
   items: ShipmentItem[];
   commercialInvoice?: CommercialInvoice;
   commercialInvoices?: CommercialInvoice[];

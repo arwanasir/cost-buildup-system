@@ -1,7 +1,37 @@
 import * as schema from './schema';
 import { relations } from 'drizzle-orm';
 
-export const usersRelations = relations(schema.users, ({ many }) => ({
+export const rolesRelations = relations(schema.roles, ({ many }) => ({
+  rolePermissions: many(schema.rolePermissions),
+  users: many(schema.users),
+}));
+
+export const permissionsRelations = relations(
+  schema.permissions,
+  ({ many }) => ({
+    rolePermissions: many(schema.rolePermissions),
+  }),
+);
+
+export const rolePermissionsRelations = relations(
+  schema.rolePermissions,
+  ({ one }) => ({
+    role: one(schema.roles, {
+      fields: [schema.rolePermissions.roleCode],
+      references: [schema.roles.code],
+    }),
+    permission: one(schema.permissions, {
+      fields: [schema.rolePermissions.permissionCode],
+      references: [schema.permissions.code],
+    }),
+  }),
+);
+
+export const usersRelations = relations(schema.users, ({ one, many }) => ({
+  roleRef: one(schema.roles, {
+    fields: [schema.users.role],
+    references: [schema.roles.code],
+  }),
   createdPos: many(schema.importPurchaseOrders, {
     relationName: 'poCreatedBy',
   }),
@@ -37,19 +67,43 @@ export const usersRelations = relations(schema.users, ({ many }) => ({
   }),
   auditLogs: many(schema.auditLedger, { relationName: 'auditActor' }),
   notifications: many(schema.notifications),
+  createdSupplierPayments: many(schema.supplierPayments, {
+    relationName: 'supplierPaymentCreatedBy',
+  }),
 }));
 
 export const suppliersRelations = relations(schema.suppliers, ({ many }) => ({
   purchaseOrders: many(schema.importPurchaseOrders),
   bankAccounts: many(schema.suppliersBankAccounts),
+  payments: many(schema.supplierPayments),
 }));
 
 export const suppliersBankAccountsRelations = relations(
   schema.suppliersBankAccounts,
-  ({ one }) => ({
+  ({ one, many }) => ({
     supplier: one(schema.suppliers, {
       fields: [schema.suppliersBankAccounts.supplierId],
       references: [schema.suppliers.id],
+    }),
+    payments: many(schema.supplierPayments),
+  }),
+);
+
+export const supplierPaymentsRelations = relations(
+  schema.supplierPayments,
+  ({ one }) => ({
+    supplier: one(schema.suppliers, {
+      fields: [schema.supplierPayments.supplierId],
+      references: [schema.suppliers.id],
+    }),
+    bankAccount: one(schema.suppliersBankAccounts, {
+      fields: [schema.supplierPayments.supplierBankAccountId],
+      references: [schema.suppliersBankAccounts.id],
+    }),
+    createdByUser: one(schema.users, {
+      fields: [schema.supplierPayments.createdBy],
+      references: [schema.users.id],
+      relationName: 'supplierPaymentCreatedBy',
     }),
   }),
 );
@@ -430,6 +484,21 @@ export const costVariancesRelations = relations(
       fields: [schema.costVariances.approverId],
       references: [schema.users.id],
       relationName: 'varianceApprovedBy',
+    }),
+  }),
+);
+
+export const costVarianceHistoryRelations = relations(
+  schema.costVarianceHistory,
+  ({ one }) => ({
+    shipment: one(schema.importShipments, {
+      fields: [schema.costVarianceHistory.shipmentId],
+      references: [schema.importShipments.id],
+    }),
+    actor: one(schema.users, {
+      fields: [schema.costVarianceHistory.actorId],
+      references: [schema.users.id],
+      relationName: 'varianceHistoryActor',
     }),
   }),
 );

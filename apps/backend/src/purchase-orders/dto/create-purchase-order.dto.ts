@@ -16,12 +16,17 @@ import {
 import { Type } from 'class-transformer';
 
 export enum Incoterm {
-  FOB = 'FOB',
-  CIF = 'CIF',
   EXW = 'EXW',
+  FCA = 'FCA',
+  FAS = 'FAS',
+  FOB = 'FOB',
   CFR = 'CFR',
+  CIF = 'CIF',
   CPT = 'CPT',
+  CIP = 'CIP',
   DAP = 'DAP',
+  DPU = 'DPU',
+  DDP = 'DDP',
 }
 
 export class CreatePoLineDto {

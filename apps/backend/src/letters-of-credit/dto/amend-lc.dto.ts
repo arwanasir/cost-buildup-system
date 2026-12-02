@@ -29,7 +29,6 @@ export class AmendLcDto {
 
   @IsNumber()
   @IsPositive()
-  @IsOptional()
   @ApiProperty()
-  amendmentFeeEtb?: number;
+  amendmentFeeEtb!: number;
 }

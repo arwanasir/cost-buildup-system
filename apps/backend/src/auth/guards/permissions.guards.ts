@@ -41,7 +41,9 @@ export class PermissionGuard implements CanActivate {
     }
     const request = context
       .switchToHttp()
-      .getRequest<Request & { user?: { role?: string } }>();
+      .getRequest<
+        Request & { user?: { role?: string; permissions?: Permission[] } }
+      >();
     const user = request.user;
 
     if (!user || !user.role) {
@@ -58,6 +60,7 @@ export class PermissionGuard implements CanActivate {
     const userPermissions = dbPermissions.map(
       (row) => row.permission as Permission,
     );
+    user.permissions = userPermissions;
 
     if (userPermissions.includes(Permission.ADMIN_ALL)) {
       return true;

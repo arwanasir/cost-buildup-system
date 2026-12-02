@@ -15,6 +15,7 @@ import {
   DualAmount,
   PermissionGate,
   Toast,
+  FormError,
 } from '@/components/ui';
 import { BankChargesPanel } from '../components/BankChargesPanel';
 import { RequiredDocumentsChecklist } from '../components/RequiredDocumentsChecklist';
@@ -23,7 +24,6 @@ import {
   useUpdateLcStatus,
   useGmApproveLc,
   useAmendLc,
-  useMarkDocumentReceived,
   type LcStatus,
 } from '../api';
 import { useSettings } from '@/features/settings/api';
@@ -34,7 +34,7 @@ const ALLOWED_TRANSITIONS: Record<string, string[]> = {
   applied: ['opened'],
   opened: ['advised', 'amended'],
   advised: ['docs_submitted', 'amended'],
-  amended: ['advised', 'docs_submitted'],
+  amended: ['docs_submitted'],
   docs_submitted: ['docs_received'],
   docs_received: ['docs_checked'],
   docs_checked: ['accepted', 'discrepancies_found'],
@@ -63,9 +63,21 @@ const amendSchema = z.object({
   newExpiryDate: z.string().optional(),
   newLastShipmentDate: z.string().optional(),
   description: z.string().min(1, 'Reason for amendment is required'),
-  amendmentFeeEtb: z.number().positive('Fee must be positive').optional(),
+  amendmentFeeEtb: z
+    .number({ message: 'Amendment fee (ETB) is strictly required' })
+    .positive('Amendment fee must be greater than zero'),
 });
 type AmendFormData = z.infer<typeof amendSchema>;
+
+const DOC_GATED_TARGETS = new Set([
+  'docs_submitted',
+  'docs_received',
+  'docs_checked',
+  'accepted',
+  'discrepancies_found',
+  'payment_authorised',
+  'settled',
+]);
 
 export function LetterOfCreditDetailPage() {
   const localize = useUiText();
@@ -76,9 +88,10 @@ export function LetterOfCreditDetailPage() {
   const updateStatus = useUpdateLcStatus();
   const gmApprove = useGmApproveLc();
   const amendLc = useAmendLc();
-  const markDoc = useMarkDocumentReceived();
 
   const [isAmendModalOpen, setAmendModalOpen] = useState(false);
+  const [isDiscrepancyModalOpen, setDiscrepancyModalOpen] = useState(false);
+  const [discrepancyRemarks, setDiscrepancyRemarks] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
 
   const amendForm = useForm<AmendFormData>({
@@ -107,25 +120,67 @@ export function LetterOfCreditDetailPage() {
     lc.status === 'applied' ? !needsGmApproval || !!lc.gmApprovedBy : true;
 
   const allowedNext = ALLOWED_TRANSITIONS[lc.status] || [];
+  const alreadyAmended =
+    lc.status === 'amended' ||
+    (lc.amendments?.length ?? 0) > 0 ||
+    (lc.charges || []).some(
+      (c: any) => c.chargeType === 'amendment_fee' && Number(c.amountEtb) > 0,
+    );
+  const visibleNext = allowedNext.filter(
+    (next) => !(next === 'amended' && alreadyAmended),
+  );
+  const requiredDocs = (lc.documents || []).filter(
+    (d) => d.isRequired !== false,
+  );
+  const docsNotReceivedCount = requiredDocs.filter(
+    (d) => !d.isReceived,
+  ).length;
+  const docsAllReady = docsNotReceivedCount === 0;
+  const hasDocGatedNext = visibleNext.some((next) =>
+    DOC_GATED_TARGETS.has(next),
+  );
 
-  const handleAdvanceStatus = async (nextStatus: string) => {
+  const handleAdvanceStatus = async (nextStatus: string, remarks?: string) => {
     setActionError(null);
+
+    if (DOC_GATED_TARGETS.has(nextStatus) && !docsAllReady) {
+      setActionError(
+        localize(
+          'All required documents must be marked as received (switch ON) before advancing.',
+        ),
+      );
+      return;
+    }
+
+    if (nextStatus === 'discrepancies_found' && remarks === undefined) {
+      setDiscrepancyRemarks(lc.discrepancyNotes || '');
+      setDiscrepancyModalOpen(true);
+      return;
+    }
+
     try {
       await updateStatus.mutateAsync({
         id: lc.id,
         status: nextStatus as LcStatus,
+        remarks,
       });
+      if (nextStatus === 'discrepancies_found') {
+        setDiscrepancyModalOpen(false);
+        setDiscrepancyRemarks('');
+      }
     } catch (e: any) {
-      setActionError(
+      const msg =
         e?.response?.data?.message ||
-          e?.message ||
-          'Failed to advance LC status.',
-      );
+        e?.message ||
+        'Failed to advance LC status.';
+      setActionError(Array.isArray(msg) ? msg.join(', ') : msg);
     }
   };
 
   const handleAmendSubmit = async (data: AmendFormData) => {
+    if (amendLc.isPending || alreadyAmended) return;
     setActionError(null);
+    amendLc.reset();
     try {
       await amendLc.mutateAsync({
         id: lc.id,
@@ -142,16 +197,12 @@ export function LetterOfCreditDetailPage() {
       setAmendModalOpen(false);
       amendForm.reset();
     } catch (e: any) {
-      setActionError(
+      const msg =
         e?.response?.data?.message ||
-          e?.message ||
-          'Failed to submit amendment.',
-      );
+        e?.message ||
+        'Failed to submit amendment.';
+      setActionError(Array.isArray(msg) ? msg.join(', ') : msg);
     }
-  };
-
-  const toggleDoc = async (docId: string, current: boolean) => {
-    await markDoc.mutateAsync({ id: lc.id, docId, isReceived: !current });
   };
 
   return (
@@ -175,15 +226,28 @@ export function LetterOfCreditDetailPage() {
             </Badge>
           </h2>
           <p className="mt-1 text-sm text-gray-500">
-            <LocalizedText text={'\n            Issuing Bank:'} />
-            <LocalizedText text={' '} />
-            <span className="font-medium text-gray-900">{lc.issuingBank}</span>
-            <LocalizedText text={' '} />
-            <LocalizedText text={'\n            | Type:'} />
-            <LocalizedText text={' '} />
+            {lc.supplier?.name && (
+              <>
+                <LocalizedText text={'Supplier:'} />{' '}
+                <span className="font-medium text-gray-900">
+                  {lc.supplier.name}
+                </span>{' '}
+                |{' '}
+              </>
+            )}
+            <LocalizedText text={'Issuing Bank:'} />{' '}
+            <span className="font-medium text-gray-900">{lc.issuingBank}</span>{' '}
+            | <LocalizedText text={'Type:'} />{' '}
             <span className="font-medium text-gray-900">
               {localize(lc.lcType.replaceAll('_', ' '))}
             </span>
+            {lc.incoterm && (
+              <>
+                {' '}
+                | <LocalizedText text={'Incoterm:'} />{' '}
+                <span className="font-medium text-gray-900">{lc.incoterm}</span>
+              </>
+            )}
           </p>
         </div>
         <div className="mt-4 flex md:ml-4 md:mt-0 gap-3">
@@ -203,12 +267,15 @@ export function LetterOfCreditDetailPage() {
 
           {/* Advance Status Dropdown or Buttons */}
           {canAdvance &&
-            allowedNext.map((next) =>
+            visibleNext.map((next) =>
               next === 'amended' ? (
                 <PermissionGate permission="lc:write" key={next}>
                   <Button
                     variant="secondary"
-                    onClick={() => setAmendModalOpen(true)}
+                    onClick={() => {
+                      amendLc.reset();
+                      setAmendModalOpen(true);
+                    }}
                   >
                     <LocalizedText
                       text={
@@ -220,11 +287,13 @@ export function LetterOfCreditDetailPage() {
               ) : (
                 <PermissionGate permission="lc:write" key={next}>
                   <Button
-                    variant="primary"
+                    variant={
+                      next === 'discrepancies_found' ? 'warning' : 'primary'
+                    }
                     onClick={() => handleAdvanceStatus(next)}
                     isLoading={updateStatus.isPending}
                   >
-                    <LocalizedText text={'\n                    Advance to '} />
+                    <LocalizedText text={'Advance to '} />
                     {localize(next.replaceAll('_', ' '))}
                   </Button>
                 </PermissionGate>
@@ -232,6 +301,29 @@ export function LetterOfCreditDetailPage() {
             )}
         </div>
       </div>
+
+      {hasDocGatedNext && !docsAllReady && (
+        <div
+          role="status"
+          className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+        >
+          <LocalizedText
+            text={
+              'Mark every required document as received (switch ON) before advancing to document presentation stages.'
+            }
+          />
+        </div>
+      )}
+
+      {(lc.status === 'discrepancies_found' || lc.discrepancyNotes) && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          <strong className="font-semibold">
+            <LocalizedText text={'Discrepancy Found:'} />
+          </strong>{' '}
+          {lc.discrepancyNotes ||
+            localize('No discrepancy description recorded.')}
+        </div>
+      )}
 
       {/* 11-Step Timeline */}
       <div className="bg-white p-6 rounded-lg shadow border border-gray-200 overflow-x-auto">
@@ -473,6 +565,7 @@ export function LetterOfCreditDetailPage() {
           onSubmit={amendForm.handleSubmit(handleAmendSubmit)}
           className="space-y-4 mt-4"
         >
+          <FormError error={amendLc.error} />
           <Input
             label={localize('Reason for Amendment *')}
             {...amendForm.register('description')}
@@ -482,13 +575,16 @@ export function LetterOfCreditDetailPage() {
             label={localize('Amount Delta (Foreign)')}
             type="number"
             step="0.01"
-            {...amendForm.register('amountDelta', { valueAsNumber: true })}
+            {...amendForm.register('amountDelta', {
+              setValueAs: (v) => (v === '' || Number.isNaN(Number(v)) ? undefined : Number(v)),
+            })}
           />
           <Input
-            label={localize('Amendment Fee (ETB)')}
+            label={localize('Amendment Fee (ETB) *')}
             type="number"
             step="0.01"
             {...amendForm.register('amendmentFeeEtb', { valueAsNumber: true })}
+            error={amendForm.formState.errors.amendmentFeeEtb?.message}
           />
           <Input
             label={localize('New Expiry Date')}
@@ -522,6 +618,58 @@ export function LetterOfCreditDetailPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Discrepancy Found Modal */}
+      <Modal
+        isOpen={isDiscrepancyModalOpen}
+        onClose={() => setDiscrepancyModalOpen(false)}
+        title={localize('Record Document Discrepancy')}
+      >
+        <div className="space-y-4 mt-4">
+          <p className="text-sm text-gray-600">
+            <LocalizedText
+              text={
+                'Specify any discrepancies found during bank document inspection (if any).'
+              }
+            />
+          </p>
+          <div>
+            <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+              <LocalizedText text={'Discrepancy Found (if any)'} />
+            </label>
+            <textarea
+              rows={3}
+              className="block w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
+              placeholder={localize(
+                'e.g. Late presentation, spelling mismatch on B/L, or leave blank if none',
+              )}
+              value={discrepancyRemarks}
+              onChange={(e) => setDiscrepancyRemarks(e.target.value)}
+            />
+          </div>
+          <div className="flex gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setDiscrepancyModalOpen(false)}
+              className="w-full"
+            >
+              <LocalizedText text={'Cancel'} />
+            </Button>
+            <Button
+              type="button"
+              variant="warning"
+              className="w-full"
+              isLoading={updateStatus.isPending}
+              onClick={() =>
+                handleAdvanceStatus('discrepancies_found', discrepancyRemarks)
+              }
+            >
+              <LocalizedText text={'Save & Mark Discrepancies Found'} />
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );
