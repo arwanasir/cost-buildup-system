@@ -6,13 +6,14 @@ import {
 } from '@nestjs/common';
 import { DRIZZLE } from '@/db/db.token';
 import * as schema from '@/db/schema';
-import { eq, inArray, and } from 'drizzle-orm';
+import { eq, inArray, and, or } from 'drizzle-orm';
 import { CreateGrnDto } from './dto/create-grn.dto';
 import { QuantityDiscrepancyService } from './quantity-discrepancy.service';
 import { LandedCostService } from '@/landed-cost/landed-cost.service';
 import { InventoryPostingService } from '@/erp-sync/inventory-posting.service';
 import { FinancePostingService } from '@/erp-sync/finance-posting.service';
 import { NumberingService } from '@/core/numbering/numbering.service';
+import { NotificationsService } from '@/notifications/notifications.service';
 import Decimal from 'decimal.js';
 
 @Injectable()
@@ -24,6 +25,7 @@ export class GoodsReceiptsService {
     private readonly inventoryPostingService: InventoryPostingService,
     private readonly financePostingService: FinancePostingService,
     private readonly numberingService: NumberingService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async createGrn(dto: CreateGrnDto, actorId: string) {
@@ -84,7 +86,9 @@ export class GoodsReceiptsService {
           receiptDate: dto.receiptDate,
           warehouseLocation: dto.warehouseLocation,
           receivedBy: actorId, // maps to current warehouse_manager
-          inspectedBy: dto.inspectedBy || null,
+          // FR-09.1 "Inspected By": the warehouse manager recording the GRN
+          // is the inspector unless another user is named.
+          inspectedBy: dto.inspectedBy || actorId,
           status: 'draft',
         })
         .returning();
@@ -98,6 +102,18 @@ export class GoodsReceiptsService {
         if (!acc.plus(rej).equals(rcv)) {
           throw new BadRequestException(
             `FR-09.2: For item ${item.shipmentItemId}, accepted_quantity (${acc.toString()}) + rejected_quantity (${rej.toString()}) must equal received_quantity (${rcv.toString()}).`,
+          );
+        }
+
+        // FR-09.2: the inspection result must agree with the quantities.
+        if (item.inspectionResult === 'rejected' && acc.greaterThan(0)) {
+          throw new BadRequestException(
+            `FR-09.2: item ${item.shipmentItemId} is marked 'rejected' but has accepted_quantity above 0.`,
+          );
+        }
+        if (item.inspectionResult === 'accepted' && rej.greaterThan(0)) {
+          throw new BadRequestException(
+            `FR-09.2: item ${item.shipmentItemId} is marked 'accepted' but has rejected_quantity above 0. Use 'accepted_with_conditions' for partial acceptance.`,
           );
         }
 
@@ -145,6 +161,7 @@ export class GoodsReceiptsService {
   }
 
   async confirmGrn(grnId: string, actorId: string) {
+    let flaggedGrn: { id: string; grnNumber: string } | null = null;
     const result = await this.db.transaction(async (tx: any) => {
       const [grn] = await tx
         .select()
@@ -230,13 +247,25 @@ export class GoodsReceiptsService {
         await tx.insert(schema.rejectedGoodsClaims).values(claimsToInsert);
       }
 
-      // Update PO Lines and PO Status
+      // Update PO Lines and PO Status. A shipment can cover several POs
+      // (FR-04.1), so include the PO of every line received on this GRN.
+      const touchedLineIds = Array.from(poLinesToUpdate.keys());
       const allPoLines = await tx
         .select()
         .from(schema.poLines)
-        .where(eq(schema.poLines.poId, grn.poId));
-      let allPoLinesFullyReceived = true;
-      let anyPoLineReceived = false;
+        .where(
+          touchedLineIds.length > 0
+            ? or(
+                eq(schema.poLines.poId, grn.poId),
+                inArray(schema.poLines.id, touchedLineIds),
+              )
+            : eq(schema.poLines.poId, grn.poId),
+        );
+      const touchedPoIds = new Set<string>([grn.poId]);
+      for (const pl of allPoLines) {
+        if (poLinesToUpdate.has(pl.id)) touchedPoIds.add(pl.poId);
+      }
+      const poProgress = new Map<string, { all: boolean; any: boolean }>();
 
       for (const pl of allPoLines) {
         let currentRcv = new Decimal(String(pl.receivedQuantity || 0));
@@ -250,25 +279,28 @@ export class GoodsReceiptsService {
             .where(eq(schema.poLines.id, pl.id));
         }
 
-        if (currentRcv.greaterThan(0)) {
-          anyPoLineReceived = true;
-        }
-
+        const progress = poProgress.get(pl.poId) ?? { all: true, any: false };
+        if (currentRcv.greaterThan(0)) progress.any = true;
         if (currentRcv.lessThan(new Decimal(String(pl.quantity)))) {
-          allPoLinesFullyReceived = false;
+          progress.all = false;
         }
+        poProgress.set(pl.poId, progress);
       }
 
-      const poStatus = allPoLinesFullyReceived
-        ? 'fully_received'
-        : anyPoLineReceived
-          ? 'partially_received'
-          : null;
-      if (poStatus) {
-        await tx
-          .update(schema.importPurchaseOrders)
-          .set({ status: poStatus })
-          .where(eq(schema.importPurchaseOrders.id, grn.poId));
+      for (const poId of touchedPoIds) {
+        const progress = poProgress.get(poId);
+        if (!progress) continue;
+        const poStatus = progress.all
+          ? 'fully_received'
+          : progress.any
+            ? 'partially_received'
+            : null;
+        if (poStatus) {
+          await tx
+            .update(schema.importPurchaseOrders)
+            .set({ status: poStatus })
+            .where(eq(schema.importPurchaseOrders.id, poId));
+        }
       }
 
       // Update Shipment Status
@@ -365,8 +397,20 @@ export class GoodsReceiptsService {
         .where(eq(schema.goodsReceiptItems.grnId, grnId));
 
       for (const gi of grnItems) {
-        const perUnit = new Decimal(String(lcMap.get(gi.shipmentItemId) || 0));
         const acceptedQty = new Decimal(String(gi.acceptedQuantity));
+        const rawUnitCost = lcMap.get(gi.shipmentItemId);
+        // Never post a zero/missing unit cost to Inventory (FR-09.3, BR06).
+        if (
+          acceptedQty.greaterThan(0) &&
+          (rawUnitCost === undefined ||
+            rawUnitCost === null ||
+            !new Decimal(String(rawUnitCost)).greaterThan(0))
+        ) {
+          throw new BadRequestException(
+            'No landed cost (estimated or final) is available for one or more received items. Compute the shipment landed cost before confirming this GRN.',
+          );
+        }
+        const perUnit = new Decimal(String(rawUnitCost || 0));
         const lineValue = perUnit.times(acceptedQty);
 
         await tx2
@@ -383,28 +427,24 @@ export class GoodsReceiptsService {
         .from(schema.goodsReceipts)
         .where(eq(schema.goodsReceipts.id, grnId));
 
-      // FR-09.3 Notification
+      // FR-09.3: remember GRNs posted at estimated cost; alert after commit.
       if (grn.usesEstimatedCost) {
-        const financeManagers = await tx2
-          .select()
-          .from(schema.users)
-          .where(eq(schema.users.role, 'finance_manager'));
-
-        const notifications = financeManagers.map((fm: any) => ({
-          userId: fm.id,
-          type: 'variance',
-          channel: 'in_app',
-          titleEn: 'GRN Flagged for Adjustment',
-          bodyEn: `GRN ${grn.grnNumber} was posted using estimated landed costs. It is flagged for adjustment when final invoices arrive.`,
-          entityType: 'goods_receipt',
-          entityId: grnId,
-        }));
-
-        if (notifications.length > 0) {
-          await tx2.insert(schema.notifications).values(notifications);
-        }
+        flaggedGrn = { id: grnId, grnNumber: grn.grnNumber };
       }
     });
+
+    if (flaggedGrn) {
+      const flagged = flaggedGrn as { id: string; grnNumber: string };
+      await this.notificationsService.notifyRoles(
+        'flagged_for_adjustment',
+        { type: 'goods_receipt', id: flagged.id },
+        {
+          entityName: `GRN ${flagged.grnNumber}`,
+          reason:
+            'posted at estimated landed cost; adjust when final costs are confirmed',
+        },
+      );
+    }
 
     // SRS 7.1 ERP Inventory Posting Sync
     try {
@@ -456,6 +496,7 @@ export class GoodsReceiptsService {
         inspectionResult: schema.goodsReceiptItems.inspectionResult,
         rejectionReason: schema.goodsReceiptItems.rejectionReason,
         quarantineFlag: schema.goodsReceiptItems.quarantineFlag,
+        lotBatchReference: schema.goodsReceiptItems.lotBatchReference,
         perUnitLandedCostEtb: schema.goodsReceiptItems.perUnitLandedCostEtb,
         lineValueEtb: schema.goodsReceiptItems.lineValueEtb,
       })
@@ -466,7 +507,25 @@ export class GoodsReceiptsService {
       )
       .leftJoin(schema.items, eq(schema.shipmentItems.itemId, schema.items.id))
       .where(eq(schema.goodsReceiptItems.grnId, id));
-    return { grn, items };
+
+    // FR-09.1: show who received and who inspected, not just user ids.
+    const userIds = [grn.receivedBy, grn.inspectedBy].filter(Boolean);
+    const people = userIds.length
+      ? await this.db
+          .select({ id: schema.users.id, name: schema.users.fullName })
+          .from(schema.users)
+          .where(inArray(schema.users.id, userIds))
+      : [];
+    const nameOf = (uid?: string | null) =>
+      people.find((p: any) => p.id === uid)?.name ?? null;
+    return {
+      grn: {
+        ...grn,
+        receivedByName: nameOf(grn.receivedBy),
+        inspectedByName: nameOf(grn.inspectedBy),
+      },
+      items,
+    };
   }
 
   async updateGrn(id: string, dto: any) {

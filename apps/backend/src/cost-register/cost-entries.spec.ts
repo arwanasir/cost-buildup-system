@@ -406,9 +406,11 @@ describe('CostEntries & Summary Services', () => {
 
     // Variances
     expect(summary.variance.actualTotalEtb).toBe('2000.0000');
-    expect(summary.variance.estimatedTotalEtb).toBe('4000.0000');
-    expect(summary.variance.varianceAmountEtb).toBe('-2000.0000'); // Actual (2000) - Est (4000)
-    expect(summary.variance.variancePercent).toBe('-50.00'); // -2000 / 4000 * 100
+    // Charges still estimated are pending, not a saving (FR-06.3).
+    expect(summary.variance.pendingEstimateEtb).toBe('4000.0000');
+    expect(summary.variance.estimatedTotalEtb).toBe('0.0000');
+    expect(summary.variance.varianceAmountEtb).toBe('2000.0000');
+    expect(summary.variance.variancePercent).toBe('0.00');
 
     // Previews (Proportional allocation by ciValueEtb)
     // Item 1: 5k (25% weight). 25% of 6000 = 1500. Total = 6500. Per unit (qty 10) = 650.

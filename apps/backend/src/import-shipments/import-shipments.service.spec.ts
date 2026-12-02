@@ -54,6 +54,11 @@ describe('Import Shipments Services', () => {
       query: mockTx.query,
       insert: mockTx.insert,
       update: mockTx.update,
+      select: jest.fn(() => ({
+        from: () => ({
+          innerJoin: () => ({ where: () => Promise.resolve([]) }),
+        }),
+      })),
     };
 
     const mockEventEmitter = { emit: jest.fn() };
@@ -92,6 +97,95 @@ describe('Import Shipments Services', () => {
         shipmentsService.create({ poId: 'po-1', items: [] } as any, 'user-1'),
       ).rejects.toThrow(BadRequestException);
     });
+
+    it('rejects a multi-PO shipment when the POs have different suppliers (FR-04.1)', async () => {
+      mockTx.query.importPurchaseOrders.findFirst.mockResolvedValueOnce({
+        id: 'po-1',
+        status: 'approved',
+        supplierId: 'sup-1',
+      });
+      mockTx.query.importPurchaseOrders.findMany = jest
+        .fn()
+        .mockResolvedValue([
+          { id: 'po-2', status: 'approved', supplierId: 'sup-2' },
+        ]);
+
+      await expect(
+        shipmentsService.create(
+          { poId: 'po-1', additionalPoIds: ['po-2'], items: [] } as any,
+          'user-1',
+        ),
+      ).rejects.toThrow(/same supplier/);
+    });
+
+    it('creates one shipment covering lines from two POs of the same supplier', async () => {
+      mockTx.query.importPurchaseOrders.findFirst.mockResolvedValueOnce({
+        id: 'po-1',
+        status: 'approved',
+        supplierId: 'sup-1',
+        fxRate: '100',
+        estimatedFreightEtb: '0',
+      });
+      mockTx.query.importPurchaseOrders.findMany = jest.fn().mockResolvedValue([
+        {
+          id: 'po-2',
+          status: 'approved',
+          supplierId: 'sup-1',
+          fxRate: '110',
+          estimatedFreightEtb: '0',
+        },
+      ]);
+      mockTx.query.poLines.findMany.mockResolvedValue([
+        {
+          id: 'l1',
+          poId: 'po-1',
+          itemId: 'i1',
+          quantity: '10',
+          shippedQuantity: '0',
+        },
+        {
+          id: 'l2',
+          poId: 'po-2',
+          itemId: 'i2',
+          quantity: '10',
+          shippedQuantity: '0',
+        },
+      ]);
+      mockTx.query.users.findFirst.mockResolvedValue({
+        id: 'user-1',
+        role: 'procurement_manager',
+      });
+      mockTx.query.costCategories.findMany.mockResolvedValue([]);
+
+      await shipmentsService.create(
+        {
+          poId: 'po-1',
+          additionalPoIds: ['po-2'],
+          items: [
+            { poLineId: 'l1', shippedQuantity: 10, ciUnitPrice: 1 },
+            { poLineId: 'l2', shippedQuantity: 10, ciUnitPrice: 1 },
+          ],
+        } as any,
+        'user-1',
+      );
+
+      const links = valuesMock.mock.calls.find(
+        (c) =>
+          Array.isArray(c[0]) &&
+          c[0][0]?.poId &&
+          c[0][0]?.shipmentId &&
+          !c[0][0]?.shippedQuantity,
+      );
+      expect(links?.[0].map((l: any) => l.poId)).toEqual(['po-1', 'po-2']);
+      const items = valuesMock.mock.calls.find(
+        (c) => Array.isArray(c[0]) && c[0][0]?.shippedQuantity,
+      );
+      // Each line is converted at its own PO's FX rate.
+      expect(items?.[0].map((i: any) => i.ciValueEtb)).toEqual([
+        '1000',
+        '1100',
+      ]);
+    });
   });
 
   describe('Quantity Flags & Estimated Entries', () => {
@@ -108,6 +202,7 @@ describe('Import Shipments Services', () => {
       mockTx.query.poLines.findMany.mockResolvedValue([
         {
           id: 'line-1',
+          poId: 'po-1',
           itemId: 'item-1',
           quantity: '100',
           shippedQuantity: '50',
@@ -267,6 +362,7 @@ describe('Import Shipments Services', () => {
       mockTx.query.poLines.findMany.mockResolvedValue([
         {
           id: 'line-1',
+          poId: 'po-1',
           itemId: 'item-1',
           quantity: '10',
           shippedQuantity: '0',

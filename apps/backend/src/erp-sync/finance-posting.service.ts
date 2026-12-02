@@ -523,23 +523,13 @@ export class FinancePostingService {
           .returning();
 
         // FR-09.3 Queue for Finance Manager approval (approval_request notification)
-        const financeManagers = await this.db
-          .select()
-          .from(schema.users)
-          .where(eq(schema.users.role, 'finance_manager'));
-        const notifications = financeManagers.map((fm: any) => ({
-          userId: fm.id,
-          type: 'approval_request',
-          channel: 'in_app',
-          titleEn: 'GRN Adjustment Journal Requires Approval',
-          bodyEn: `GRN ${grn.grnNumber} finalised costs require a journal adjustment of ${absAdjustment} ETB. Please review Journal Entry ${journalEntry.id}.`,
-          entityType: 'journal_entry',
-          entityId: journalEntry.id,
-        }));
-
-        if (notifications.length > 0) {
-          await this.db.insert(schema.notifications).values(notifications);
-        }
+        await this.notificationsService.notifyRoles(
+          'approval_request',
+          { type: 'journal_entry', id: journalEntry.id },
+          {
+            entityName: `GRN ${grn.grnNumber} adjustment journal (${absAdjustment} ETB, journal ${journalEntry.id})`,
+          },
+        );
       }
     } catch (err: any) {
       this.logger.error(

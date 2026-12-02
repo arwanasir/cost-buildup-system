@@ -117,10 +117,20 @@ export class LcAlertScheduler {
       });
 
       if (!recentNote) {
-        const presentationDate = addDays(
-          new Date(lc.updatedAt || today),
-          lc.presentationPeriodDays || 21,
-        );
+        // The presentation period runs from shipment (B/L date), not from the
+        // last time the LC row was edited.
+        const lcShipments = await this.db
+          .select()
+          .from(schema.importShipments)
+          .where(eq(schema.importShipments.lcId, lc.id));
+        const blDates = (lcShipments ?? [])
+          .map((sh: any) => sh.blDate)
+          .filter(Boolean)
+          .sort();
+        const base = blDates.length
+          ? new Date(`${blDates[blDates.length - 1]}T12:00:00Z`)
+          : new Date(lc.updatedAt || today);
+        const presentationDate = addDays(base, lc.presentationPeriodDays || 21);
         await this.notificationsService.notifyRoles(
           'lc_presentation',
           { type: 'letter_of_credit', id: lc.id },

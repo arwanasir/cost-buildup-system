@@ -1,3 +1,4 @@
+import { NotificationsService } from '@/notifications/notifications.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { LandedCostService } from './landed-cost.service';
 import { FinalisationGuardService } from './finalisation-guard.service';
@@ -86,10 +87,15 @@ describe('Integration (TC-VAR-01): Finalise Refused with Pending Variance', () =
       transaction: jest.fn(async (cb) => cb(dbMock)),
       select: jest.fn(() => ({ from: fromMock })),
       update: updateMock,
+      insert: jest.fn(() => ({ values: jest.fn().mockResolvedValue([]) })),
     };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        {
+          provide: NotificationsService,
+          useValue: { create: jest.fn(), notifyRoles: jest.fn() },
+        },
         LandedCostService,
         FinalisationGuardService,
         VariancesService,

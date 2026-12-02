@@ -16,6 +16,7 @@ import { NumberingService } from '@/core/numbering/numbering.service';
 import { PoCalculationService } from './po-calculation.service';
 import { ApprovalRoutingService } from './approval-routing.service';
 import { eq, inArray, and, gte, lte } from 'drizzle-orm';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class PurchaseOrdersService {
@@ -24,6 +25,7 @@ export class PurchaseOrdersService {
     private readonly numberingService: NumberingService,
     private readonly poCalculationService: PoCalculationService,
     private readonly approvalRoutingService: ApprovalRoutingService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async create(createPoDto: CreatePurchaseOrderDto, userId: string) {
@@ -430,7 +432,9 @@ export class PurchaseOrdersService {
     return this.findOne(poId);
   }
   async submit(poId: string, userId: string) {
-    return this.db.transaction(async (tx) => {
+    let approverIds: string[] = [];
+    let submitted: { id: string; poNumber: string } | null = null;
+    const result = await this.db.transaction(async (tx) => {
       const po = await tx.query.importPurchaseOrders.findFirst({
         where: eq(schema.importPurchaseOrders.id, poId),
       });
@@ -470,23 +474,21 @@ export class PurchaseOrdersService {
         ),
       });
 
-      // Insert Notifications for each approver
-      if (approvers.length > 0) {
-        const notificationsToInsert = approvers.map((approver) => ({
-          userId: approver.id,
-          type: 'approval_request' as any,
-          channel: 'in_app' as any,
-          titleEn: `PO Approval Required: ${po.poNumber}`,
-          bodyEn: `Purchase Order ${po.poNumber} has been submitted and requires your approval.`,
-          titleAm: `የግዢ ትዕዛዝ ማጽደቅ ያስፈልጋል: ${po.poNumber}`,
-          bodyAm: `የግዢ ትዕዛዝ ${po.poNumber} ቀርቧል፤ የእርስዎን ማጽደቅ ይጠብቃል።`,
-          entityType: 'import_purchase_orders',
-          entityId: po.id,
-        }));
-
-        await tx.insert(schema.notifications).values(notificationsToInsert);
-      }
+      approverIds = approvers.map((approver) => approver.id);
+      submitted = { id: po.id, poNumber: po.poNumber };
     });
+
+    // FR-02.2 / §7.4: approval requests go out via in-app, email and Telegram
+    // (English and Amharic) once the submission has committed.
+    if (submitted && approverIds.length > 0) {
+      await this.notificationsService.create(
+        approverIds,
+        'approval_request',
+        { type: 'import_purchase_orders', id: (submitted as any).id },
+        { entityName: `Purchase Order ${(submitted as any).poNumber}` },
+      );
+    }
+    return result;
   }
   private async getActorApprovalLevel(
     tx: any,

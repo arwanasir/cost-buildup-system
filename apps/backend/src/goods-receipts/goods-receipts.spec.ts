@@ -5,6 +5,7 @@ import { LandedCostService } from '@/landed-cost/landed-cost.service';
 import { InventoryPostingService } from '@/erp-sync/inventory-posting.service';
 import { FinancePostingService } from '@/erp-sync/finance-posting.service';
 import { DRIZZLE } from '@/db/db.token';
+import { NotificationsService } from '@/notifications/notifications.service';
 import { BadRequestException } from '@nestjs/common';
 import { NumberingService } from '@/core/numbering/numbering.service';
 import * as schema from '@/db/schema';
@@ -34,6 +35,10 @@ describe('Goods Receipts & Discrepancies (BR01A, FR-09.1, FR-09.2)', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+      {
+        provide: NotificationsService,
+        useValue: { create: jest.fn(), notifyRoles: jest.fn() },
+      },
         GoodsReceiptsService,
         QuantityDiscrepancyService,
         {

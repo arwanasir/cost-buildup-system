@@ -4,6 +4,7 @@ import { DRIZZLE, DrizzleDB } from '@/db/db.token';
 import * as schema from '@/db/schema';
 import { eq, inArray } from 'drizzle-orm';
 import Decimal from 'decimal.js';
+import { NotificationsService } from '../notifications/notifications.service';
 import { CreateCommercialInvoiceDto } from './dto/create-commercial-invoice.dto';
 
 @Injectable()
@@ -11,9 +12,11 @@ export class CommercialInvoicesService {
   constructor(
     @Inject(DRIZZLE) private readonly db: DrizzleDB,
     private readonly eventEmitter: EventEmitter2,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async create(shipmentId: string, dto: CreateCommercialInvoiceDto) {
+    let varianceAlert: { id: string; text: string } | null = null;
     const invoice = await this.db.transaction(async (tx) => {
       const shipment = await tx.query.importShipments.findFirst({
         where: eq(schema.importShipments.id, shipmentId),
@@ -117,23 +120,12 @@ export class CommercialInvoicesService {
         })
         .returning();
 
-      // BR11: Create Notification for Procurement Managers if blocked
+      // BR11: alert Procurement Managers (after commit) if blocked
       if (isVarianceAboveThreshold) {
-        const procManagers = await tx.query.users.findMany({
-          where: eq(schema.users.role, 'procurement_manager' as any),
-        });
-        const notificationsToInsert = procManagers.map((m) => ({
-          userId: m.id,
-          type: 'approval_request' as any,
-          channel: 'in_app' as any,
-          titleEn: `CI Price Variance Alert`,
-          bodyEn: `Commercial Invoice ${dto.invoiceNumber} exceeds PO price by ${variancePct.toDecimalPlaces(2)}%. Acknowledgment required.`,
-          entityType: 'commercial_invoices',
-          entityId: ci.id,
-        }));
-        if (notificationsToInsert.length > 0) {
-          await tx.insert(schema.notifications).values(notificationsToInsert);
-        }
+        varianceAlert = {
+          id: ci.id,
+          text: `Commercial Invoice ${dto.invoiceNumber}: ${variancePct.toDecimalPlaces(2)}% above PO price`,
+        };
       }
 
       // 2. Update Shipment Items
@@ -151,6 +143,15 @@ export class CommercialInvoicesService {
       return ci;
     });
     this.eventEmitter.emit('cost.changed', { shipmentId });
+    if (varianceAlert) {
+      const alert = varianceAlert as { id: string; text: string };
+      await this.notificationsService.notifyRoles(
+        'price_variance',
+        { type: 'commercial_invoices', id: alert.id },
+        { entityName: alert.text, amount: 'acknowledgment required' },
+      );
+    }
+
     return invoice;
   }
 

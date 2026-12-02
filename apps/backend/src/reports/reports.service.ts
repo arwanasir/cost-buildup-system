@@ -12,6 +12,18 @@ const inclusiveDateTo = (value?: string) =>
 export class ReportsService {
   constructor(@Inject(DRIZZLE) private readonly db: any) {}
 
+  /** FR-11: item filter for shipment-scoped reports = shipments that contain the item. */
+  private itemScope(filters: ReportFilterDto) {
+    if (!filters.item_id) return undefined;
+    return inArray(
+      schema.importShipments.id,
+      this.db
+        .select({ id: schema.shipmentItems.shipmentId })
+        .from(schema.shipmentItems)
+        .where(eq(schema.shipmentItems.itemId, filters.item_id)),
+    );
+  }
+
   async getLandedCostByShipment(filters: ReportFilterDto) {
     const shipmentConditions = [];
     if (filters.shipment_id)
@@ -304,6 +316,8 @@ export class ReportsService {
 
   async getLandedCostBySupplier(filters: ReportFilterDto) {
     const conditions = [];
+    const itemScope = this.itemScope(filters);
+    if (itemScope) conditions.push(itemScope);
     if (filters.supplier_id)
       conditions.push(
         eq(schema.importShipments.supplierId, filters.supplier_id),
@@ -382,6 +396,8 @@ export class ReportsService {
 
   async getImportCostSummary(filters: ReportFilterDto) {
     const conditions = [];
+    const itemScope = this.itemScope(filters);
+    if (itemScope) conditions.push(itemScope);
     if (filters.supplier_id)
       conditions.push(
         eq(schema.importShipments.supplierId, filters.supplier_id),
@@ -500,6 +516,21 @@ export class ReportsService {
 
   async getLcStatusReport(filters: ReportFilterDto) {
     const conditions = [];
+    if (filters.item_id) {
+      conditions.push(
+        inArray(
+          schema.lettersOfCredit.id,
+          this.db
+            .select({ id: schema.importPurchaseOrders.lcId })
+            .from(schema.importPurchaseOrders)
+            .innerJoin(
+              schema.poLines,
+              eq(schema.poLines.poId, schema.importPurchaseOrders.id),
+            )
+            .where(eq(schema.poLines.itemId, filters.item_id)),
+        ),
+      );
+    }
     if (!filters.status) {
       conditions.push(ne(schema.lettersOfCredit.status, 'settled'));
     } else {
@@ -614,6 +645,8 @@ export class ReportsService {
 
   async getCustomsDutyReport(filters: ReportFilterDto) {
     const conditions = [];
+    const itemScope = this.itemScope(filters);
+    if (itemScope) conditions.push(itemScope);
     if (filters.shipment_id)
       conditions.push(eq(schema.importShipments.id, filters.shipment_id));
     if (filters.supplier_id)
@@ -768,6 +801,8 @@ export class ReportsService {
 
   async getShipmentStatusReport(filters: ReportFilterDto) {
     const conditions = [];
+    const itemScope = this.itemScope(filters);
+    if (itemScope) conditions.push(itemScope);
     if (filters.shipment_id)
       conditions.push(eq(schema.importShipments.id, filters.shipment_id));
     if (filters.supplier_id)
@@ -859,6 +894,8 @@ export class ReportsService {
 
   async getCostVarianceReport(filters: ReportFilterDto) {
     const conditions = [];
+    const itemScope = this.itemScope(filters);
+    if (itemScope) conditions.push(itemScope);
     const varianceConditions = [];
     if (filters.shipment_id)
       conditions.push(eq(schema.importShipments.id, filters.shipment_id));
@@ -1024,6 +1061,8 @@ export class ReportsService {
 
   async getSupplierPerformanceReport(filters: ReportFilterDto) {
     const shipmentConditions = [];
+    const itemScope = this.itemScope(filters);
+    if (itemScope) shipmentConditions.push(itemScope);
     if (filters.supplier_id)
       shipmentConditions.push(
         eq(schema.importShipments.supplierId, filters.supplier_id),

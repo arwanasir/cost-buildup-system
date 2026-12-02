@@ -111,6 +111,12 @@ export class SuppliersController {
     return this.suppliersService.deactivate(id);
   }
 
+  @Patch(':id/reactivate')
+  @RequiredPermission(Permission.SUPPLIER_WRITE)
+  reactivate(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.suppliersService.reactivate(id);
+  }
+
   @Post(':id/bank-accounts')
   @RequiredPermission(Permission.SUPPLIER_WRITE)
   addBankAccount(

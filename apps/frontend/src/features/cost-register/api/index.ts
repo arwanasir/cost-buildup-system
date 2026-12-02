@@ -124,10 +124,32 @@ export interface ReverseCostEntryDto {
 export const useCreateCostEntry = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: CreateCostEntryDto }) =>
-      api
-        .post(`/import-shipments/${id}/cost-entries`, data)
-        .then((res) => res.data),
+    mutationFn: ({
+      id,
+      data,
+      file,
+    }: {
+      id: string;
+      data: CreateCostEntryDto;
+      file?: File | null;
+    }) => {
+      if (!file) {
+        return api
+          .post(`/import-shipments/${id}/cost-entries`, data)
+          .then((res) => res.data);
+      }
+      // SRS FR-06.2: supporting invoice is uploaded and stored with the entry.
+      const form = new FormData();
+      Object.entries(data).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '') {
+          form.append(key, String(value));
+        }
+      });
+      form.append('file', file);
+      return api
+        .post(`/import-shipments/${id}/cost-entries`, form)
+        .then((res) => res.data);
+    },
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({
         queryKey: ['shipment-cost-entries', id],

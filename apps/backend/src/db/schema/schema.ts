@@ -488,6 +488,24 @@ export const importShipments = pgTable(
   ],
 );
 
+// FR-04.1: a shipment may cover several POs of the same supplier.
+// import_shipments.po_id stays as the primary PO; every covered PO (primary included) is listed here.
+export const shipmentPurchaseOrders = pgTable(
+  'shipment_purchase_orders',
+  {
+    shipmentId: uuid('shipment_id')
+      .notNull()
+      .references(() => importShipments.id, { onDelete: 'cascade' }),
+    poId: uuid('po_id')
+      .notNull()
+      .references(() => importPurchaseOrders.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    uniqueIndex('uq_shipment_purchase_orders').on(table.shipmentId, table.poId),
+    index('idx_shipment_purchase_orders_po_id').on(table.poId),
+  ],
+);
+
 export const shipmentItems = pgTable(
   'shipment_items',
   {

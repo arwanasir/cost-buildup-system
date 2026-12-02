@@ -1,3 +1,4 @@
+import { NotificationsModule } from '../notifications/notifications.module';
 import { Module } from '@nestjs/common';
 import { VariancesService } from './variances.service';
 import {
@@ -9,7 +10,7 @@ import { PermissionGuard } from '@/auth/guards/permissions.guards';
 import { JwtAuthGuard } from '@/auth/guards/jwt-auth.guard';
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, NotificationsModule],
   controllers: [VariancesController, ShipmentVariancesController],
   providers: [VariancesService, PermissionGuard, JwtAuthGuard],
   exports: [VariancesService],

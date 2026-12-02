@@ -135,6 +135,8 @@ export const shipmentDocumentTypeEnum = pgEnum('shipment_document_type_enum', [
   'release_note',
   'insurance_certificate',
   'inspection_report',
+  'phytosanitary',
+  'quality_certificate',
   'other',
 ]);
 

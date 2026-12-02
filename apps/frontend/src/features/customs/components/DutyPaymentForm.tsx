@@ -1,3 +1,4 @@
+import { usePolicyNumber } from '@/features/settings/api';
 import { useUiText } from '@/lib/ui-text';
 import { LocalizedText } from '@/components/ui/LocalizedText';
 import React, { useEffect, useMemo } from 'react';
@@ -58,6 +59,7 @@ export function DutyPaymentForm({
 
   const watchedAmount = form.watch('amountPaidEtb');
 
+  const dutyTolerancePct = usePolicyNumber('duty_payment_tolerance_pct', 1);
   const varianceAnalysis = useMemo(() => {
     const assessed = parseFloat(totalAssessmentEtb.toString());
     const paid = watchedAmount || 0;
@@ -67,11 +69,11 @@ export function DutyPaymentForm({
     const varianceAmount = paid - assessed;
     const variancePct = Math.abs((varianceAmount / assessed) * 100);
 
-    // FR-05.2 Tolerance assumption is 1% (from backend policy 'duty_payment_tolerance_pct')
-    const isFlagged = variancePct > 1.0;
+    // FR-05.2 tolerance comes from policy 'duty_payment_tolerance_pct' (default 1%)
+    const isFlagged = variancePct > dutyTolerancePct;
 
     return { variancePct, isFlagged, varianceAmount };
-  }, [watchedAmount, totalAssessmentEtb]);
+  }, [watchedAmount, totalAssessmentEtb, dutyTolerancePct]);
 
   const handleFormSubmit = async (data: PaymentFormData) => {
     await onSubmit(data);
@@ -107,7 +109,7 @@ export function DutyPaymentForm({
               <strong>{varianceAnalysis.variancePct.toFixed(2)}%</strong>
               <LocalizedText
                 text={
-                  '.\n              This exceeds the 1% policy tolerance and will automatically flag\n              the payment for audit review upon saving.\n            '
+                  '.\n              This exceeds the policy tolerance and will automatically flag\n              the payment for audit review upon saving.\n            '
                 }
               />
             </p>

@@ -2,7 +2,12 @@ import { useUiText } from '@/lib/ui-text';
 import { LocalizedText } from '@/components/ui/LocalizedText';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useSuppliers, useDeactivateSupplier, type Supplier } from '../api';
+import {
+  useSuppliers,
+  useDeactivateSupplier,
+  useReactivateSupplier,
+  type Supplier,
+} from '../api';
 import { SupplierFormModal } from '../components/SupplierFormModal';
 import {
   Table,
@@ -44,6 +49,7 @@ export function SuppliersListPage({
   });
 
   const deactivateMutation = useDeactivateSupplier();
+  const reactivateMutation = useReactivateSupplier();
 
   // Handle Search Debounce
   React.useEffect(() => {
@@ -123,6 +129,18 @@ export function SuppliersListPage({
               <LocalizedText text={'\n            Edit\n          '} />
             </button>
           </PermissionGate>
+          {!row.isActive && (
+            <PermissionGate permission="suppliers:write">
+              <button
+                type="button"
+                disabled={reactivateMutation.isPending}
+                onClick={() => reactivateMutation.mutate(row.id)}
+                className="text-emerald-600 hover:text-emerald-900 font-medium text-sm"
+              >
+                <LocalizedText text="Reactivate" />
+              </button>
+            </PermissionGate>
+          )}
           {row.isActive && (
             <PermissionGate permission="suppliers:write">
               <button

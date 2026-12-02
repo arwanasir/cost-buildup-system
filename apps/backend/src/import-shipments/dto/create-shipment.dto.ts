@@ -47,6 +47,16 @@ export class CreateShipmentDto {
   @ApiProperty()
   poId!: string;
 
+  @IsArray()
+  @IsUUID('all', { each: true })
+  @IsOptional()
+  @ApiProperty({
+    required: false,
+    description:
+      'Additional POs (same supplier) covered by this shipment (FR-04.1).',
+  })
+  additionalPoIds?: string[];
+
   @IsString()
   @IsOptional()
   @ApiProperty()

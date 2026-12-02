@@ -56,6 +56,10 @@ const mockConfigService = {
     if (key === 'JWT_ACCESS_SECRET') return 'test-secret';
     return null;
   }),
+  getOrThrow: jest.fn((key: string) => {
+    if (key === 'JWT_ACCESS_SECRET') return 'test-secret';
+    throw new Error(`missing ${key}`);
+  }),
 };
 
 import { AuditService } from '../audit/audit.service';
