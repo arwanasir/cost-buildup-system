@@ -10,6 +10,7 @@ export interface DiscrepancyResult {
   shippedQuantity: string;
   poQuantity: string;
   flag: string;
+  flags: string[];
 }
 
 @Injectable()
@@ -74,7 +75,17 @@ export class QuantityDiscrepancyService {
           .set({ quantityFlag: flag })
           .where(eq(schema.shipmentItems.id, shipmentItem.id));
 
+        // FR-09.1: report both comparisons (vs PO and vs shipped), not just
+        // the first that differs.
+        const flags: string[] = [];
+        if (received.greaterThan(poQty)) flags.push('OVER_PO');
+        else if (received.lessThan(poQty)) flags.push('SHORT_PO');
+        if (received.greaterThan(shipped)) flags.push('OVER_SHIPPED');
+        else if (received.lessThan(shipped)) flags.push('SHORT_SHIPPED');
+        if (flags.length === 0) flags.push('EXACT_MATCH');
+
         results.push({
+          flags,
           shipmentItemId: shipmentItem.id,
           receivedQuantity: received.toString(),
           shippedQuantity: shipped.toString(),

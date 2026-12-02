@@ -9,13 +9,19 @@ import * as schema from '@/db/schema';
 import { eq, and, ne } from 'drizzle-orm';
 import { OnEvent } from '@nestjs/event-emitter';
 import Decimal from 'decimal.js';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class VariancesService {
-  constructor(@Inject(DRIZZLE) private readonly db: any) {}
+  constructor(
+    @Inject(DRIZZLE) private readonly db: any,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   async evaluate(shipmentId: string) {
-    return this.db.transaction(async (tx: any) => {
+    // Notifications fan out to email/Telegram, so send them only after commit.
+    const afterCommit: Array<() => Promise<void>> = [];
+    const result = await this.db.transaction(async (tx: any) => {
       // 1. Fetch Shipment, PO, and CI
       const [shipment] = await tx
         .select()
@@ -240,31 +246,27 @@ export class VariancesService {
           ),
       );
       if (pendingRows.length > 0) {
-        const financeManagers = await tx
-          .select()
-          .from(schema.users)
-          .where(eq(schema.users.role, 'finance_manager'));
         const pendingTypes = pendingRows
           .map((r: any) => r.varianceType)
           .join(', ');
 
-        const notifications = financeManagers.map((fm: any) => ({
-          userId: fm.id,
-          type: 'variance', // Maps correctly to enum
-          channel: 'in_app',
-          titleEn: 'Landed Cost Variance Approval Required',
-          bodyEn: `Shipment ${shipment.shipmentNumber} has cost variances (${pendingTypes}) exceeding the ${thresholdPct.toString()}% threshold against total estimated landed cost.`,
-          entityType: 'import_shipment',
-          entityId: shipmentId,
-        }));
-
-        if (notifications.length > 0) {
-          await tx.insert(schema.notifications).values(notifications);
-        }
+        afterCommit.push(() =>
+          this.notificationsService.notifyRoles(
+            'variance',
+            { type: 'import_shipment', id: shipmentId },
+            {
+              entityName: `Shipment ${shipment.shipmentNumber}`,
+              amount: `${pendingTypes} (above the ${thresholdPct.toString()}% threshold)`,
+            },
+          ),
+        );
       }
 
       return insertedRows;
     });
+
+    for (const notify of afterCommit) await notify();
+    return result;
   }
   private canApproveVariances(actor: any): boolean {
     if (Array.isArray(actor?.permissions)) {

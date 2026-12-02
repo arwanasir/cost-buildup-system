@@ -57,6 +57,7 @@ describe('Allocation Performance (AC13, SRS 5.1)', () => {
     // 3. Sequential Mocking
     const whereMock = jest
       .fn()
+      .mockResolvedValueOnce([{ isFinalised: false }]) // finalisation check
       .mockResolvedValueOnce(mockItems) // First query: shipmentItems
       .mockResolvedValueOnce(mockEntries); // Second query: importCostEntries
 

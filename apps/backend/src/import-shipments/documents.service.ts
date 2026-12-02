@@ -140,6 +140,12 @@ export class DocumentsService {
       requiredMap.set('packing_list', true);
     }
 
+    // FR-04.2: an Insurance Certificate is expected when the Incoterm is CIF.
+    const incotermValue = String(shipment.incoterm || '').toUpperCase();
+    if (incotermValue === 'CIF') {
+      requiredMap.set('insurance_certificate', true);
+    }
+
     // 3. Merge into Checklist
     const checklist = [];
     const allTypes = new Set([...requiredMap.keys(), ...uploadedByType.keys()]);

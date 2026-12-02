@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsUUID,
   IsString,
@@ -66,16 +67,24 @@ export class CreateCostEntryDto {
     'by_weight',
     'by_volume',
     'by_quantity',
+    'equal_split',
     'item_specific',
     'manual',
   ])
   @ApiProperty()
   allocationMethod?: string;
 
+  // Multipart uploads deliver booleans as the strings 'true'/'false'.
+  @Transform(({ value }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
   @IsBoolean()
   @ApiProperty()
   isEstimated!: boolean;
 
+  @Transform(({ value }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
   @IsBoolean()
   @IsOptional()
   @ApiProperty({

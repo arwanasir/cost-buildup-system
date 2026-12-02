@@ -227,10 +227,9 @@ export class AuthService {
   ) {
     const payload = { sub: userId, email, role };
     const accessToken = this.jwtService.sign(payload, {
-      secret:
-        this.configService.get<string>('JWT_ACCESS_SECRET') ||
-        'defaultAccessSecretKey',
-      expiresIn: '15m',
+      secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
+      expiresIn: (this.configService.get<string>('JWT_ACCESS_EXPIRATION') ||
+        '15m') as any,
     });
 
     const rawRefreshToken = crypto.randomBytes(64).toString('hex');

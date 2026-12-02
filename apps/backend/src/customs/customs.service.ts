@@ -5,6 +5,7 @@ import {
   Injectable,
   Inject,
   NotFoundException,
+  ConflictException,
   BadRequestException,
 } from '@nestjs/common';
 
@@ -49,6 +50,11 @@ export class CustomsService {
       });
 
       if (!shipment) throw new NotFoundException('Shipment not found');
+      if (shipment.isFinalised) {
+        throw new ConflictException(
+          'Shipment is finalised; use a reversal entry instead',
+        );
+      }
 
       // 2. Fetch tariffs for the HS codes associated with the shipment items
       const getShipmentHsCode = (item: any) =>
@@ -392,6 +398,7 @@ export class CustomsService {
         .from(schema.customsDeclarations)
         .where(eq(schema.customsDeclarations.id, declarationId));
       if (!declaration) throw new NotFoundException('Declaration not found');
+      await this.assertShipmentNotFinalised(tx, declaration.shipmentId);
       if (declaration.status !== 'draft') {
         throw new BadRequestException(
           'Can only override rates while declaration is in draft status',
@@ -528,6 +535,7 @@ export class CustomsService {
         .from(schema.customsDeclarationItems)
         .where(eq(schema.customsDeclarationItems.declarationId, declarationId));
       declaration.items = items;
+      await this.assertShipmentNotFinalised(tx, declaration.shipmentId);
 
       if (declaration.status !== 'draft') {
         throw new BadRequestException(
@@ -681,5 +689,22 @@ export class CustomsService {
 
       return updatedDeclaration;
     });
+  }
+
+  /** Finalised landed cost is immutable (BR-02, BR-14): changes need a reversal / journal adjustment. */
+  private async assertShipmentNotFinalised(
+    tx: any,
+    shipmentId?: string | null,
+  ) {
+    if (!shipmentId) return;
+    const rows = await tx
+      .select({ isFinalised: schema.importShipments.isFinalised })
+      .from(schema.importShipments)
+      .where(eq(schema.importShipments.id, shipmentId));
+    if (rows?.[0]?.isFinalised) {
+      throw new ConflictException(
+        'Shipment is finalised; use a reversal entry instead',
+      );
+    }
   }
 }

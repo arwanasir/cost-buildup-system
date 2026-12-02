@@ -54,7 +54,7 @@ export class NotificationsService implements OnModuleInit {
         variance: ['finance_manager'],
         approval_request: ['general_manager', 'finance_manager'],
         posting_failed: ['system_admin'],
-        price_variance: ['finance_manager'],
+        price_variance: ['procurement_manager', 'finance_manager'],
         flagged_for_adjustment: ['finance_manager', 'system_admin'],
       };
 

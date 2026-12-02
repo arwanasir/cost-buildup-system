@@ -72,6 +72,14 @@ export const useDeactivateSupplier = () => {
   });
 };
 
+export const useReactivateSupplier = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.patch(`/suppliers/${id}/reactivate`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['suppliers'] }),
+  });
+};
+
 export interface BankAccount {
   id: string;
   bankName: string;

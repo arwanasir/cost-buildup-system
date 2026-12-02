@@ -20,6 +20,7 @@ import { ClaimsTab } from '../components/ClaimsTab';
 import { formatAmount4 } from '@/lib/money';
 import {
   useGrn,
+  useGrnDiscrepancies,
   useConfirmGrn,
   usePostGrnToErp,
   useRetryGrnPosting,
@@ -38,6 +39,13 @@ export function GoodsReceiptDetailPage() {
   );
 
   const { data: grnData, isLoading, isError, refetch } = useGrn(id || '');
+  const { data: discrepancyData } = useGrnDiscrepancies(id || '');
+  const discrepancyByItem = new Map<string, string[]>(
+    ((discrepancyData as any[]) || []).map((d: any) => [
+      d.shipmentItemId,
+      d.flags || [d.flag],
+    ]),
+  );
   const confirmMutation = useConfirmGrn();
   const postMutation = usePostGrnToErp();
   const retryMutation = useRetryGrnPosting();
@@ -159,7 +167,7 @@ export function GoodsReceiptDetailPage() {
       <div className="flex flex-col md:flex-row md:justify-between md:items-start gap-4">
         <PageHeader
           title={`Goods Receipt: ${grn.grnNumber}`}
-          description={`Date: ${new Date(grn.receiptDate).toLocaleDateString()} | Warehouse: ${grn.warehouseLocation}`}
+          description={`Date: ${new Date(grn.receiptDate).toLocaleDateString()} | Warehouse: ${grn.warehouseLocation} | Received by: ${grn.receivedByName || '—'} | Inspected by: ${grn.inspectedByName || '—'}`}
         />
         <div className="flex flex-col items-end gap-2">
           {getStatusBadge(grn.status)}
@@ -309,6 +317,12 @@ export function GoodsReceiptDetailPage() {
                   <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase">
                     <LocalizedText text={'Rejection Reason'} />
                   </th>
+                  <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase">
+                    <LocalizedText text={'Lot / Batch'} />
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase">
+                    <LocalizedText text={'Quantity Check'} />
+                  </th>
                   <th className="px-4 py-3 text-center text-xs font-bold text-gray-600 uppercase">
                     <LocalizedText
                       text={'\n                    Status\n                  '}
@@ -363,6 +377,14 @@ export function GoodsReceiptDetailPage() {
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-600">
                       {item.rejectionReason || '—'}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-600">
+                      {item.lotBatchReference || grn.grnNumber}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-600">
+                      {(discrepancyByItem.get(item.shipmentItemId) || ['—'])
+                        .map((flag) => flag.replace(/_/g, ' ').toLowerCase())
+                        .join(', ')}
                     </td>
                     <td className="px-4 py-3 text-center">
                       {item.inspectionResult === 'accepted' ? (

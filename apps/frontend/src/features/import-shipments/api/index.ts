@@ -64,6 +64,7 @@ export interface Shipment {
 
 export interface CreateShipmentDto {
   poId: string;
+  additionalPoIds?: string[];
   vesselName?: string;
   blNumber?: string;
   blDate?: string;

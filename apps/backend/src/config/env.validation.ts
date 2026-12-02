@@ -14,9 +14,16 @@ export const envValidationSchema = joi.object({
   POSTGRES_DB: joi.string().required(),
   DATABASE_URL: joi.string().optional(),
 
-  JWT_ACCESS_SECRET: joi.string().required(),
+  // In production secrets must be long and random (>= 32 chars).
+  JWT_ACCESS_SECRET: joi
+    .string()
+    .required()
+    .when('NODE_ENV', { is: 'production', then: joi.string().min(32) }),
   JWT_ACCESS_EXPIRATION: joi.string().default('15m'),
-  JWT_REFRESH_SECRET: joi.string().required(),
+  JWT_REFRESH_SECRET: joi
+    .string()
+    .required()
+    .when('NODE_ENV', { is: 'production', then: joi.string().min(32) }),
   JWT_REFRESH_EXPIRATION: joi.string().default('30d'),
 
   MINIO_ENDPOINT: joi.string().default('localhost'),

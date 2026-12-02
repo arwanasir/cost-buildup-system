@@ -323,6 +323,12 @@ export function ShipmentDetailPage() {
                     >
                       <LocalizedText text={'Volume (CBM)'} />
                     </th>
+                    <th
+                      scope="col"
+                      className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase"
+                    >
+                      <LocalizedText text={'Quantity vs PO'} />
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
@@ -350,6 +356,33 @@ export function ShipmentDetailPage() {
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-mono">
                           {item.volumeCbm ?? '—'}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm">
+                          {(() => {
+                            // FR-04.3: flag over-shipments and shortfalls.
+                            const ordered = Number(poLine?.quantity ?? 0);
+                            const shippedTotal = Number(
+                              poLine?.shippedQuantity ?? item.shippedQuantity,
+                            );
+                            if (!ordered) return '—';
+                            if (shippedTotal > ordered)
+                              return (
+                                <span className="font-medium text-rose-700">
+                                  Over-shipment (+{shippedTotal - ordered})
+                                </span>
+                              );
+                            if (shippedTotal < ordered)
+                              return (
+                                <span className="font-medium text-amber-700">
+                                  Shortfall ({ordered - shippedTotal} outstanding)
+                                </span>
+                              );
+                            return (
+                              <span className="font-medium text-emerald-700">
+                                Complete
+                              </span>
+                            );
+                          })()}
                         </td>
                       </tr>
                     );
@@ -391,6 +424,24 @@ export function ShipmentDetailPage() {
                     {po?.poNumber || localize('Loading...')}
                   </span>
                 )}
+                {((shipment as any).purchaseOrders || [])
+                  .filter((p: any) => p.id !== po?.id)
+                  .map((p: any) => (
+                    <div key={p.id}>
+                      {hasPermission('po:read') ? (
+                        <Link
+                          to={`/purchase-orders/${p.id}`}
+                          className="text-sm font-medium text-blue-900 hover:underline"
+                        >
+                          {p.poNumber}
+                        </Link>
+                      ) : (
+                        <span className="text-sm font-medium text-blue-900">
+                          {p.poNumber}
+                        </span>
+                      )}
+                    </div>
+                  ))}
               </div>
 
               {shipment.lcId && (

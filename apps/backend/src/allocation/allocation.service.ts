@@ -3,6 +3,7 @@ import {
   Inject,
   BadRequestException,
   NotFoundException,
+  ConflictException,
 } from '@nestjs/common';
 import {
   AllocationBasisService,
@@ -104,6 +105,7 @@ export class AllocationService {
         .from(schema.importCostEntries)
         .where(eq(schema.importCostEntries.id, entryId));
       if (!entry) throw new NotFoundException('Cost entry not found');
+      await this.assertShipmentNotFinalised(tx, entry.shipmentId);
 
       if (entry.source === 'commercial_invoice' || entry.includedInInvoice) {
         await tx
@@ -168,6 +170,7 @@ export class AllocationService {
 
   async allocateShipment(shipmentId: string) {
     return this.db.transaction(async (tx: any) => {
+      await this.assertShipmentNotFinalised(tx, shipmentId);
       // 1. Fetch shipment items
       const items = await tx
         .select()
@@ -300,5 +303,22 @@ export class AllocationService {
       .where(and(...conditions));
 
     return results;
+  }
+
+  /** Finalised landed cost is immutable (BR-02, BR-14): changes need a reversal / journal adjustment. */
+  private async assertShipmentNotFinalised(
+    tx: any,
+    shipmentId?: string | null,
+  ) {
+    if (!shipmentId) return;
+    const rows = await tx
+      .select({ isFinalised: schema.importShipments.isFinalised })
+      .from(schema.importShipments)
+      .where(eq(schema.importShipments.id, shipmentId));
+    if (rows?.[0]?.isFinalised) {
+      throw new ConflictException(
+        'Shipment is finalised; use a reversal entry instead',
+      );
+    }
   }
 }

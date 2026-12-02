@@ -311,6 +311,19 @@ export class InventoryPostingService {
 
       const responseJson = await this.inventoryClient.postReceipt(payloads);
 
+      // §7.1: Inventory answers {status: 'posted' | 'error', inventory_transaction_id}.
+      // Never treat an error response, or one without a transaction id, as posted.
+      const confirmedTxId =
+        responseJson?.inventory_transaction_id ||
+        responseJson?.transaction_id ||
+        responseJson?.postingId;
+      if (responseJson?.status === 'error' || !confirmedTxId) {
+        throw new Error(
+          responseJson?.message ||
+            'Inventory module did not confirm the posting (no inventory_transaction_id returned)',
+        );
+      }
+
       await this.db
         .update(schema.erpSyncLog)
         .set({
@@ -322,11 +335,7 @@ export class InventoryPostingService {
         })
         .where(eq(schema.erpSyncLog.id, log.id));
 
-      const invTxId =
-        responseJson.inventory_transaction_id ||
-        responseJson.transaction_id ||
-        responseJson.postingId ||
-        'INV-' + Date.now();
+      const invTxId = confirmedTxId;
 
       await this.db
         .update(schema.goodsReceipts)

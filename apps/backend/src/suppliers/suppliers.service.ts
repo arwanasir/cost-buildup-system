@@ -156,6 +156,17 @@ export class SuppliersService {
     return { message: 'Supplier deactivated successfully' };
   }
 
+  async reactivate(id: string) {
+    await this.findOne(id);
+
+    await this.db
+      .update(schema.suppliers)
+      .set({ isActive: true })
+      .where(eq(schema.suppliers.id, id));
+
+    return { message: 'Supplier reactivated successfully' };
+  }
+
   async addBankAccount(supplierId: string, dto: CreateBankAccountDto) {
     await this.findOne(supplierId); // Ensure supplier exists
 

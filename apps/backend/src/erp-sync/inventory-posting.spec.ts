@@ -214,6 +214,29 @@ describe('ERP Sync & Inventory Posting (SRS 7.1)', () => {
     );
   });
 
+  it.each([
+    ['an error status', { status: 'error', message: 'Item not found' }],
+    ['no transaction id', { status: 'posted' }],
+  ])(
+    'treats an Inventory response with %s as a failed posting (SRS 7.1)',
+    async (_label, erpResponse) => {
+      setupBaseSelects();
+      const inventoryClient = testingModule.get(InventoryClient);
+      jest
+        .spyOn(inventoryClient, 'postReceipt')
+        .mockResolvedValueOnce(erpResponse as any);
+
+      await expect(service.post('grn-1')).rejects.toThrow();
+
+      expect(updateSetMock).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'posting_failed' }),
+      );
+      expect(updateSetMock).not.toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'posted' }),
+      );
+    },
+  );
+
   it('should successfully retry and sync previously failed GRN', async () => {
     setupBaseSelects();
 

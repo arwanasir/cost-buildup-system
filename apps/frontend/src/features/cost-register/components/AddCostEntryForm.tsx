@@ -1,3 +1,4 @@
+import { usePolicyNumber } from '@/features/settings/api';
 import { useUiText } from '@/lib/ui-text';
 import { LocalizedText } from '@/components/ui/LocalizedText';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -42,6 +43,7 @@ export function AddCostEntryForm({
   const { data: categories } = useCostCategories();
   const createMutation = useCreateCostEntry();
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -110,13 +112,14 @@ export function AddCostEntryForm({
     }
   }, [currency, nbeRate, form]);
 
-  // Out of tolerance warning (5%)
+  // Out of tolerance warning (policy fx_tolerance_pct, default 5%)
+  const fxTolerancePct = usePolicyNumber('fx_tolerance_pct', 5);
   const showFxWarning = useMemo(() => {
     if (currency === 'ETB' || !nbeRate?.rate) return false;
     const nbeVal = parseFloat(nbeRate.rate);
     const diffPercent = Math.abs((fxRate - nbeVal) / nbeVal);
-    return diffPercent > 0.05; // >5% variance
-  }, [fxRate, nbeRate, currency]);
+    return diffPercent > fxTolerancePct / 100;
+  }, [fxRate, nbeRate, currency, fxTolerancePct]);
 
   // Computed ETB using exact Decimal math
   const computedEtb = useMemo(() => {
@@ -192,7 +195,9 @@ export function AddCostEntryForm({
             : false,
           amountEtb: computedEtb,
         },
+        file: attachmentFile,
       });
+      setAttachmentFile(null);
       form.reset();
       onClose();
     } catch (e: any) {
@@ -321,7 +326,7 @@ export function AddCostEntryForm({
               <p className="mt-1 text-xs text-rose-600">
                 <LocalizedText
                   text={
-                    'Warning: Rate differs by >5% from official NBE rate ('
+                    `Warning: Rate differs by >${fxTolerancePct}% from official NBE rate (`
                   }
                 />
                 {nbeRate?.rate})
@@ -378,11 +383,21 @@ export function AddCostEntryForm({
           </div>
         )}
 
-        <Input
-          label={localize('Attachment URL (Optional)')}
-          {...form.register('attachment')}
-          error={form.formState.errors.attachment?.message}
-        />
+        <div>
+          <label
+            htmlFor="cost-entry-attachment"
+            className="block text-sm font-medium text-gray-700 mb-1"
+          >
+            {localize('Supporting Invoice (Optional)')}
+          </label>
+          <input
+            id="cost-entry-attachment"
+            type="file"
+            accept="application/pdf,image/png,image/jpeg"
+            onChange={(e) => setAttachmentFile(e.target.files?.[0] ?? null)}
+            className="block w-full text-sm text-gray-700"
+          />
+        </div>
 
         <div className="flex justify-end gap-2 pt-4">
           <Button

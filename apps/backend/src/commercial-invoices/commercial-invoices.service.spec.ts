@@ -1,7 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { CommercialInvoicesService } from './commercial-invoices.service';
 import { DRIZZLE } from '@/db/db.token';
+import { NotificationsService } from '@/notifications/notifications.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+
+const notificationsMock = { create: jest.fn(), notifyRoles: jest.fn() };
 
 describe('CommercialInvoicesService', () => {
   let service: CommercialInvoicesService;
@@ -49,6 +52,10 @@ describe('CommercialInvoicesService', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+      {
+        provide: NotificationsService,
+        useValue: notificationsMock,
+      },
         CommercialInvoicesService,
         { provide: DRIZZLE, useValue: mockDb },
         { provide: EventEmitter2, useValue: { emit: jest.fn() } },
@@ -116,11 +123,7 @@ describe('CommercialInvoicesService', () => {
       expect(ciHeader.acknowledgedAt).not.toBeNull(); // Auto-acknowledged
 
       // Verify no notifications fired
-      const notificationCall = valuesMock.mock.calls.find(
-        (call) =>
-          Array.isArray(call[0]) && call[0][0]?.type === 'approval_request',
-      );
-      expect(notificationCall).toBeUndefined();
+      expect(notificationsMock.notifyRoles).not.toHaveBeenCalled();
     });
 
     it('should block GRN (null acknowledge) and fire BR11 alert for a 6% variance', async () => {
@@ -146,12 +149,13 @@ describe('CommercialInvoicesService', () => {
       expect(ciHeaderCall[0].acknowledgedAt).toBeNull(); // GRN BLOCKED
 
       // 2. Verify notifications fired
-      const notificationCall = valuesMock.mock.calls.find(
-        (call) =>
-          Array.isArray(call[0]) && call[0][0]?.type === 'approval_request',
+      expect(notificationsMock.notifyRoles).toHaveBeenCalledWith(
+        'price_variance',
+        expect.objectContaining({ type: 'commercial_invoices' }),
+        expect.objectContaining({
+          entityName: expect.stringContaining('INV-002'),
+        }),
       );
-      expect(notificationCall).toBeDefined();
-      expect(notificationCall[0][0].userId).toBe('mgr-1');
     });
   });
 

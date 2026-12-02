@@ -13,6 +13,9 @@ import {
 } from '@/features/purchase-orders/api';
 import { useLettersOfCredit } from '@/features/letters-of-credit/api';
 import { useCreateShipment } from '../api';
+import { useQueries } from '@tanstack/react-query';
+import { api } from '@/lib/api-client';
+import { normalizePurchaseOrder } from '@/features/purchase-orders/api';
 
 export function getShipmentEligiblePurchaseOrders(
   approved: PurchaseOrder[],
@@ -111,10 +114,10 @@ export function ShipmentCreatePage() {
   const { data: lcData } = useLettersOfCredit();
   const createShipment = useCreateShipment();
 
-  const pos = getShipmentEligiblePurchaseOrders(
-    approvedPoData?.data || [],
-    [...(lcAppliedPoData?.data || []), ...(shippedPoData?.data || [])],
-  );
+  const pos = getShipmentEligiblePurchaseOrders(approvedPoData?.data || [], [
+    ...(lcAppliedPoData?.data || []),
+    ...(shippedPoData?.data || []),
+  ]);
   const lcs = lcData?.data || [];
 
   const poOptions = pos.map((po) => ({
@@ -154,10 +157,80 @@ export function ShipmentCreatePage() {
   const poDetail = poDetailData;
   const syncedPoIdRef = useRef<string>('');
 
+  // FR-04.1: a shipment can cover several POs of the same supplier.
+  const [additionalPoIds, setAdditionalPoIds] = useState<string[]>([]);
+  const syncedExtraPoIdsRef = useRef<Set<string>>(new Set());
+  const extraPoQueries = useQueries({
+    queries: additionalPoIds.map((id) => ({
+      queryKey: ['purchase-orders', id],
+      queryFn: async () => {
+        const res = await api.get(`/purchase-orders/${id}`);
+        return normalizePurchaseOrder(res.data);
+      },
+    })),
+  });
+  const extraPoDetails = extraPoQueries
+    .map((q) => q.data)
+    .filter(Boolean) as any[];
+  const allPoLines: any[] = [
+    ...((poDetail?.poLines as any[]) || []),
+    ...extraPoDetails.flatMap((p) => (p.poLines as any[]) || []),
+  ];
+  const sameSupplierPos = pos.filter(
+    (p) =>
+      p.id !== selectedPoId &&
+      !!selectedPoListObj &&
+      p.supplierId === selectedPoListObj.supplierId,
+  );
+
+  const toggleAdditionalPo = (id: string) => {
+    setAdditionalPoIds((prev) => {
+      if (prev.includes(id)) {
+        syncedExtraPoIdsRef.current.delete(id);
+        const removed = extraPoDetails.find((p) => p.id === id);
+        const removedLineIds = new Set(
+          ((removed?.poLines as any[]) || []).map((l) => l.id),
+        );
+        const kept = form
+          .getValues('items')
+          .filter((it) => !removedLineIds.has(it.poLineId));
+        replace(kept);
+        return prev.filter((x) => x !== id);
+      }
+      return [...prev, id];
+    });
+  };
+
+  // Append line items of newly loaded additional POs.
+  useEffect(() => {
+    for (const p of extraPoDetails) {
+      if (syncedExtraPoIdsRef.current.has(p.id)) continue;
+      syncedExtraPoIdsRef.current.add(p.id);
+      const newItems = ((p.poLines || []) as any[]).map((line) => {
+        const outstanding = Math.max(
+          0,
+          parseFloat(line.quantity || '0') -
+            parseFloat(line.shippedQuantity || '0'),
+        );
+        return {
+          poLineId: line.id,
+          shippedQuantity: outstanding > 0 ? outstanding : NaN,
+          ciUnitPrice: parseFloat(line.unitPrice) || NaN,
+          weightKg: NaN,
+          volumeCbm: NaN,
+        };
+      });
+      replace([...form.getValues('items'), ...newItems]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [extraPoQueries.map((q) => q.data?.id).join(',')]);
+
   // Auto-fill header fields and PO line allocations when a Purchase Order is selected
   useEffect(() => {
     if (!selectedPoId) {
       syncedPoIdRef.current = '';
+      setAdditionalPoIds([]);
+      syncedExtraPoIdsRef.current = new Set();
       form.setValue('incoterm', '');
       form.setValue('portOfLoading', '');
       form.setValue('portOfDestination', '');
@@ -166,8 +239,14 @@ export function ShipmentCreatePage() {
       return;
     }
 
-    if (poDetail && poDetail.id === selectedPoId && syncedPoIdRef.current !== poDetail.id) {
+    if (
+      poDetail &&
+      poDetail.id === selectedPoId &&
+      syncedPoIdRef.current !== poDetail.id
+    ) {
       syncedPoIdRef.current = poDetail.id;
+      setAdditionalPoIds([]);
+      syncedExtraPoIdsRef.current = new Set();
       form.setValue('incoterm', poDetail.incoterm || '');
       form.setValue('portOfLoading', poDetail.portOfLoading || '');
       form.setValue('portOfDestination', poDetail.portOfDestination || '');
@@ -274,6 +353,7 @@ export function ShipmentCreatePage() {
       const payload = {
         ...data,
         dispatchRequestId: dispatchRequestIdRef.current,
+        additionalPoIds: additionalPoIds.length ? additionalPoIds : undefined,
         items: validItems,
         totalWeightKg: isNaN(data.totalWeightKg as number)
           ? undefined
@@ -461,6 +541,33 @@ export function ShipmentCreatePage() {
                       </div>
                     </div>
                   </div>
+                )}
+
+                {selectedPoListObj && sameSupplierPos.length > 0 && (
+                  <fieldset className="mt-4 rounded-md border border-gray-200 p-3">
+                    <legend className="px-1 text-sm font-medium text-gray-700">
+                      {localize(
+                        'Also cover other POs of this supplier (optional)',
+                      )}
+                    </legend>
+                    <div className="space-y-2">
+                      {sameSupplierPos.map((p) => (
+                        <label
+                          key={p.id}
+                          className="flex items-center gap-2 text-sm text-gray-700"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={additionalPoIds.includes(p.id)}
+                            onChange={() => toggleAdditionalPo(p.id)}
+                          />
+                          <span>
+                            {p.poNumber} ({p.currency} {p.totalAmount})
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
                 )}
               </div>
 
@@ -721,7 +828,7 @@ export function ShipmentCreatePage() {
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
                   {fields.map((field, index) => {
-                    const poLine = (poDetail?.poLines as any[])?.find(
+                    const poLine = allPoLines.find(
                       (l: any) => l.id === field.poLineId,
                     );
                     if (!poLine) return null;

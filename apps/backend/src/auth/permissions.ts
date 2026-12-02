@@ -176,7 +176,8 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
     code: Permission.SHIPMENT_WRITE,
     module: 'Import Shipments',
     label: 'Manage Import Shipments',
-    description: 'Create shipments, upload documents, and enter commercial invoices',
+    description:
+      'Create shipments, upload documents, and enter commercial invoices',
   },
   {
     code: Permission.CUSTOMS_READ,
@@ -188,13 +189,15 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
     code: Permission.CUSTOMS_WRITE,
     module: 'Customs',
     label: 'Manage Customs Declarations',
-    description: 'Create declarations, record duty payments, and release shipments',
+    description:
+      'Create declarations, record duty payments, and release shipments',
   },
   {
     code: Permission.COST_READ,
     module: 'Cost Buildup',
     label: 'View Cost Buildup & Landed Cost',
-    description: 'View import cost entries, allocations, and landed cost tables',
+    description:
+      'View import cost entries, allocations, and landed cost tables',
   },
   {
     code: Permission.COST_WRITE,
@@ -314,7 +317,8 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
     code: Permission.USERS_WRITE,
     module: 'Administration',
     label: 'Manage Users',
-    description: 'Create users, assign roles, reset passwords, and deactivate users',
+    description:
+      'Create users, assign roles, reset passwords, and deactivate users',
   },
   {
     code: Permission.ROLES_READ,
@@ -350,6 +354,7 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
     code: Permission.ADMIN_ALL,
     module: 'Administration',
     label: 'Full System Administrator (Superuser)',
-    description: 'Unrestricted access to all system modules, approvals, and administration',
+    description:
+      'Unrestricted access to all system modules, approvals, and administration',
   },
 ];

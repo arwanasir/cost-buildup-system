@@ -162,6 +162,20 @@
       "when": 1796083260000,
       "tag": "0022_supplier_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796083320000,
+      "tag": "0023_shipment_document_types",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796083380000,
+      "tag": "0024_shipment_purchase_orders",
+      "breakpoints": true
     }
   ]
 }

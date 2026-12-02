@@ -10,6 +10,7 @@ import i18next from 'i18next';
 export class EmailChannel {
   private readonly logger = new Logger(EmailChannel.name);
   private transporter: nodemailer.Transporter;
+  private readonly fromAddress: string;
 
   constructor(
     private readonly configService: ConfigService,
@@ -22,6 +23,11 @@ export class EmailChannel {
     const production =
       this.configService.get<string>('NODE_ENV') === 'production';
 
+    const smtpUser = this.configService.get<string>('SMTP_USER') || '';
+    const smtpPass = this.configService.get<string>('SMTP_PASS') || '';
+    this.fromAddress =
+      this.configService.get<string>('SMTP_FROM') || 'noreply@example.com';
+
     this.transporter = nodemailer.createTransport({
       host,
       port,
@@ -30,6 +36,7 @@ export class EmailChannel {
       ...(production || secure
         ? { tls: { minVersion: 'TLSv1.3' as const } }
         : {}),
+      ...(smtpUser ? { auth: { user: smtpUser, pass: smtpPass } } : {}),
       connectionTimeout: 5000,
       greetingTimeout: 5000,
       socketTimeout: 10000,
@@ -54,7 +61,7 @@ export class EmailChannel {
         const text = i18next.t(`${type}_body`, { ...params, lng: lang });
 
         await this.transporter.sendMail({
-          from: '"Cost Buildup System" <noreply@company.com>',
+          from: `"Cost Buildup System" <${this.fromAddress}>`,
           to: user.email,
           subject,
           text,

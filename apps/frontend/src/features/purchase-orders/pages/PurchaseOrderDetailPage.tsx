@@ -7,6 +7,8 @@ import { format } from 'date-fns';
 import {
   usePurchaseOrder,
   useApprovePo,
+  useSubmitPo,
+  useClosePo,
   useRejectPo,
   type PoStatus,
 } from '../api';
@@ -26,6 +28,7 @@ import {
 import { useAuthStore } from '@/store/auth.store';
 import { BackButton } from '@/components/ui/BackButton';
 import { formatAmount4 } from '@/lib/money';
+import { DraftLineEditor } from '../components/DraftLineEditor';
 
 export function PurchaseOrderDetailPage() {
   const localize = useUiText();
@@ -40,6 +43,8 @@ export function PurchaseOrderDetailPage() {
 
   const { data: po, isLoading, isError, refetch } = usePurchaseOrder(id!);
   const approveMutation = useApprovePo();
+  const submitMutation = useSubmitPo();
+  const closeMutation = useClosePo();
   const rejectMutation = useRejectPo();
 
   const currentUser = useAuthStore((state) => state.user);
@@ -267,6 +272,66 @@ export function PurchaseOrderDetailPage() {
           </p>
         </div>
         <div className="mt-4 sm:mt-0 flex gap-3">
+          {po.status === 'draft' && (
+            <PermissionGate permission="po:write">
+              <Button
+                variant="primary"
+                isLoading={submitMutation.isPending}
+                onClick={() =>
+                  submitMutation.mutate(po.id, {
+                    onSuccess: () =>
+                      setActionFeedback({
+                        type: 'success',
+                        message: 'Purchase order submitted for approval.',
+                      }),
+                    onError: (err: any) =>
+                      setActionFeedback({
+                        type: 'error',
+                        message:
+                          err?.response?.data?.message ||
+                          'Failed to submit purchase order.',
+                      }),
+                  })
+                }
+              >
+                <LocalizedText text={'Submit for Approval'} />
+              </Button>
+            </PermissionGate>
+          )}
+          {(po.status === 'shipped' ||
+            po.status === 'partially_received' ||
+            po.status === 'fully_received') && (
+            <PermissionGate permission="po:write">
+              <Button
+                variant="secondary"
+                isLoading={closeMutation.isPending}
+                onClick={() => {
+                  if (
+                    !window.confirm(
+                      'Close this purchase order? No further dispatches or receipts can be recorded.',
+                    )
+                  )
+                    return;
+                  closeMutation.mutate(po.id, {
+                    onSuccess: () =>
+                      setActionFeedback({
+                        type: 'success',
+                        message: 'Purchase order closed.',
+                      }),
+                    onError: (err: any) =>
+                      setActionFeedback({
+                        type: 'error',
+                        message:
+                          err?.response?.data?.message ||
+                          'Failed to close purchase order.',
+                      }),
+                  });
+                }}
+              >
+                <LocalizedText text={'Close PO'} />
+              </Button>
+            </PermissionGate>
+          )}
           {canRecordDispatch && (
             <PermissionGate permission="shipment:write">
               <Link to={`/shipments/new?poId=${po.id}`}>
@@ -372,6 +437,14 @@ export function PurchaseOrderDetailPage() {
               </h3>
             </div>
             <div className="p-4 overflow-x-auto">
+              {po.status === 'draft' && hasPermission('po:write') && (
+                <DraftLineEditor
+                  po={po}
+                  onMessage={(message, type) =>
+                    setActionFeedback({ message, type })
+                  }
+                />
+              )}
               <Table columns={lineColumns} data={po.poLines || []} />
             </div>
           </div>

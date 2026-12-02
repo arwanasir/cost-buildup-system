@@ -62,9 +62,9 @@ export default (): AppConfig => ({
       }`,
   },
   jwt: {
-    accessSecret: process.env.JWT_ACCESS_SECRET || 'default_access_secret',
+    accessSecret: process.env.JWT_ACCESS_SECRET as string,
     accessExpiresIn: process.env.JWT_ACCESS_EXPIRATION || '15m',
-    refreshSecret: process.env.JWT_REFRESH_SECRET || 'default_refresh_secret',
+    refreshSecret: process.env.JWT_REFRESH_SECRET as string,
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRATION || '30d',
   },
   minio: {
@@ -73,7 +73,7 @@ export default (): AppConfig => ({
     port: parseInt(process.env.MINIO_PORT || '9000', 10),
     useSSL: process.env.MINIO_USE_SSL === 'true',
     accessKey: process.env.MINIO_ROOT_USER || 'minioadmin',
-    secretKey: process.env.MINIO_ROOT_PASSWORD || 'minioadmin_password',
+    secretKey: process.env.MINIO_ROOT_PASSWORD as string,
     bucket: process.env.MINIO_BUCKET || 'cost-buildup-documents',
   },
   smtp: {
@@ -85,6 +85,6 @@ export default (): AppConfig => ({
   },
   erp: {
     baseUrl: process.env.ERP_BASE_URL || 'http://localhost:3001',
-    apiKey: process.env.ERP_API_KEY || 'mock_erp_key',
+    apiKey: process.env.ERP_API_KEY as string,
   },
 });

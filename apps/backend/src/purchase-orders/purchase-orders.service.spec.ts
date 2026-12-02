@@ -5,7 +5,10 @@ import { PoStatusService } from './po-status.service';
 import { PoCalculationService } from './po-calculation.service';
 import { NumberingService } from '@/core/numbering/numbering.service';
 import { DRIZZLE } from '@/db/db.token';
+import { NotificationsService } from '@/notifications/notifications.service';
 import { BadRequestException } from '@nestjs/common';
+
+const notificationsMock = { create: jest.fn(), notifyRoles: jest.fn() };
 
 describe('Purchase Orders Workflow', () => {
   let poService: PurchaseOrdersService;
@@ -45,6 +48,10 @@ describe('Purchase Orders Workflow', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+      {
+        provide: NotificationsService,
+        useValue: notificationsMock,
+      },
         {
           provide: NumberingService,
           useValue: {
@@ -71,28 +78,31 @@ describe('Purchase Orders Workflow', () => {
   });
 
   describe('ApprovalRoutingService: Routing by threshold', () => {
-    it('routes by ETB value using the configured upper threshold', async () => {
+    it('routes a USD PO by its USD value against the USD thresholds', async () => {
       mockDb.query.importPurchaseOrders.findFirst.mockResolvedValueOnce({
         id: 'po-1',
         currency: 'USD',
         totalValueForeign: '150000',
         totalValueEtb: '18000000',
       });
-      // Mock thresholds
+      // Mock thresholds (USD)
       mockDb.query.policySettings.findFirst
-        .mockResolvedValueOnce({ valueNumeric: '1000000' }) // t1 ETB
-        .mockResolvedValueOnce({ valueNumeric: '5000000' }); // t2 ETB
+        .mockResolvedValueOnce({ valueNumeric: '10000' })
+        .mockResolvedValueOnce({ valueNumeric: '50000' });
 
       const role =
         await approvalRoutingService.determineRequiredApproverRole('po-1');
       expect(role).toEqual('general_manager');
     });
 
-    it('routes foreign-currency POs using their stored ETB value', async () => {
+    it('routes non-USD POs by ETB value converted at the latest USD rate', async () => {
       mockDb.query.importPurchaseOrders.findFirst.mockResolvedValueOnce({
         id: 'po-1',
         currency: 'EUR',
-        totalValueEtb: '9000',
+        totalValueEtb: '900000',
+      });
+      mockDb.query.nbeExchangeRates.findFirst.mockResolvedValueOnce({
+        rate: '120',
       });
       mockDb.query.policySettings.findFirst
         .mockResolvedValueOnce({ valueNumeric: '10000' }) // t1 ETB
@@ -148,15 +158,15 @@ describe('Purchase Orders Workflow', () => {
 
       await poService.submit('po-1', 'creator-1');
 
-      const notificationRows =
-        mockValues.mock.calls[mockValues.mock.calls.length - 1]?.[0];
-      expect(notificationRows).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            titleAm: expect.stringContaining('PO-00001'),
-            bodyAm: expect.stringContaining('PO-00001'),
-          }),
-        ]),
+      // Delivered via NotificationsService, which stores en/am text and fans
+      // out to email and Telegram.
+      expect(notificationsMock.create).toHaveBeenCalledWith(
+        ['approver-1'],
+        'approval_request',
+        expect.objectContaining({ type: 'import_purchase_orders' }),
+        expect.objectContaining({
+          entityName: expect.stringContaining('PO-00001'),
+        }),
       );
     });
 
@@ -362,7 +372,7 @@ describe('Purchase Orders Workflow', () => {
 
   describe('Duplicate Item Prevention', () => {
     it('rejects creating a PO with duplicate itemId lines', async () => {
-      mockTx.query.suppliers = {
+      (mockTx.query as any).suppliers = {
         findFirst: jest.fn().mockResolvedValueOnce({ id: 'sup-1', isActive: true }),
       } as any;
 

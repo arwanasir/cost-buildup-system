@@ -25,6 +25,8 @@ const DOCUMENT_TYPES = [
   { label: 'Customs Declaration', value: 'customs_declaration' },
   { label: 'Release Note', value: 'release_note' },
   { label: 'Inspection Report', value: 'inspection_report' },
+  { label: 'Quality / Inspection Certificate', value: 'quality_certificate' },
+  { label: 'Phytosanitary Certificate', value: 'phytosanitary' },
   { label: 'Other', value: 'other' },
 ];
 

@@ -1,16 +1,19 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { VariancesService } from './variances.service';
 import { DRIZZLE } from '@/db/db.token';
+import { NotificationsService } from '@/notifications/notifications.service';
 
 describe('VariancesService - Evaluate', () => {
   let service: VariancesService;
   let insertedRows: any;
   let insertedNotifications: any;
+  const notificationsMock = { create: jest.fn(), notifyRoles: jest.fn() };
   let existingVarianceRows: any[];
 
   beforeEach(async () => {
     insertedRows = null;
     insertedNotifications = null;
+    notificationsMock.notifyRoles.mockClear();
     existingVarianceRows = [];
 
     class MockDb {
@@ -132,6 +135,10 @@ describe('VariancesService - Evaluate', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+      {
+        provide: NotificationsService,
+        useValue: notificationsMock,
+      },
         VariancesService,
         { provide: DRIZZLE, useValue: new MockDb() },
       ],
@@ -164,7 +171,10 @@ describe('VariancesService - Evaluate', () => {
       }),
     };
 
-    const serviceWithoutInvoice = new VariancesService(dbMock);
+    const serviceWithoutInvoice = new VariancesService(dbMock, {
+      notifyRoles: jest.fn(),
+      create: jest.fn(),
+    } as any);
     await expect(
       serviceWithoutInvoice.evaluate('ship-before-ci'),
     ).resolves.toEqual([]);
@@ -215,10 +225,13 @@ describe('VariancesService - Evaluate', () => {
     expect(otherVar.status).toBe('auto_approved');
 
     // Notifications checks
-    expect(insertedNotifications).toBeDefined();
-    expect(insertedNotifications).toHaveLength(1); // 1 finance manager
-    expect(insertedNotifications[0].bodyEn).toContain('exceeding the 2');
-    expect(insertedNotifications[0].bodyEn).toContain('freight');
+    // Alerts now go through NotificationsService (in-app + email + Telegram).
+    expect(notificationsMock.notifyRoles).toHaveBeenCalledTimes(1);
+    const [type, entity, params] = notificationsMock.notifyRoles.mock.calls[0];
+    expect(type).toBe('variance');
+    expect(entity.type).toBe('import_shipment');
+    expect(params.amount).toContain('above the 2');
+    expect(params.amount).toContain('freight');
   });
 
   it('preserves an existing approval when recalculated amounts are unchanged', async () => {

@@ -46,6 +46,7 @@ export class CostSummaryService {
       // 4. Calculate additional charges by category, and Estimate vs Actuals
       let estimatedTotal = new Decimal(0);
       let actualTotal = new Decimal(0);
+      let pendingEstimateTotal = new Decimal(0);
       let totalAdditionalChargesEtb = new Decimal(0);
 
       const chargesByCategory = new Map<
@@ -86,12 +87,13 @@ export class CostSummaryService {
         }
         chargesByCategory.set(catId, current);
 
-        // Estimate vs Actual
+        // Estimate vs Actual (FR-06.3): only charges that have actually been
+        // recorded take part, so charges still waiting for an actual do not
+        // read as a saving. They are reported as pending instead.
         if (entry.isEstimated) {
-          estimatedTotal = estimatedTotal.plus(amountEtb);
+          pendingEstimateTotal = pendingEstimateTotal.plus(amountEtb);
         } else {
           actualTotal = actualTotal.plus(amountEtb);
-          // If it was previously estimated, add that to the estimated bucket for variance
           if (entry.previousEstimateEtb) {
             estimatedTotal = estimatedTotal.plus(entry.previousEstimateEtb);
           }
@@ -138,17 +140,58 @@ export class CostSummaryService {
         }
       }
 
-      // 6. Draft Per-Unit Landed Cost Preview (Allocation by Value)
+      // 6. Draft Per-Unit Landed Cost Preview: each charge follows its own
+      // allocation method (same bases as the landed-cost engine); a missing
+      // basis falls back to value so the preview never divides by zero.
+      const basisOf = (item: any, method: string): InstanceType<typeof Decimal> => {
+        switch (method) {
+          case 'by_weight':
+            return new Decimal(item.weightKg || 0);
+          case 'by_volume':
+            return new Decimal(item.volumeCbm || 0);
+          case 'by_quantity':
+            return new Decimal(item.shippedQuantity || 0);
+          case 'equal_split':
+            return new Decimal(1);
+          default:
+            return new Decimal(item.ciValueEtb || 0);
+        }
+      };
+      const allocatedByItem = new Map<string, InstanceType<typeof Decimal>>(
+        items.map((i: any) => [i.id, new Decimal(0)]),
+      );
+      for (const entry of costEntries) {
+        if (entry.reversedByEntryId || entry.reversesEntryId) continue;
+        const amount = new Decimal(String(entry.amountEtb));
+        if (entry.isItemSpecific && entry.shipmentItemId) {
+          if (allocatedByItem.has(entry.shipmentItemId)) {
+            allocatedByItem.set(
+              entry.shipmentItemId,
+              allocatedByItem.get(entry.shipmentItemId)!.plus(amount),
+            );
+            continue;
+          }
+        }
+        let method = String(entry.allocationMethod || 'by_value');
+        let total = items.reduce(
+          (sum: InstanceType<typeof Decimal>, i: any) => sum.plus(basisOf(i, method)),
+          new Decimal(0),
+        );
+        if (total.isZero()) {
+          method = 'by_value';
+          total = totalSupplierCostEtb;
+        }
+        if (total.isZero()) continue;
+        for (const i of items) {
+          const share = amount.times(basisOf(i, method)).dividedBy(total);
+          allocatedByItem.set(i.id, allocatedByItem.get(i.id)!.plus(share));
+        }
+      }
+
       const itemPreviews = items.map((item: any) => {
         const itemValue = new Decimal(item.ciValueEtb);
         const qty = new Decimal(item.shippedQuantity);
-
-        // Simple draft allocation by value weight
-        let allocatedCosts = new Decimal(0);
-        if (!totalSupplierCostEtb.isZero()) {
-          const weight = itemValue.dividedBy(totalSupplierCostEtb);
-          allocatedCosts = totalAdditionalChargesEtb.times(weight);
-        }
+        const allocatedCosts = allocatedByItem.get(item.id) ?? new Decimal(0);
 
         const totalItemLandedCost = itemValue.plus(allocatedCosts);
         const perUnitLandedCost = qty.isZero()
@@ -177,6 +220,7 @@ export class CostSummaryService {
         chargesByCategory: chargesByCategoryFormatted,
         variance: {
           estimatedTotalEtb: estimatedTotal.toFixed(4),
+          pendingEstimateEtb: pendingEstimateTotal.toFixed(4),
           actualTotalEtb: actualTotal.toFixed(4),
           varianceAmountEtb: varianceAmount.toFixed(4),
           variancePercent: variancePercent.toFixed(2),
