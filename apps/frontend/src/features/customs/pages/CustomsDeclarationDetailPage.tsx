@@ -49,6 +49,7 @@ export function CustomsDeclarationDetailPage() {
     new Date().toISOString().split('T')[0],
   );
   const [releaseReference, setReleaseReference] = useState('');
+  const [customsOfficer, setCustomsOfficer] = useState('');
 
   if (isLoading)
     return (
@@ -195,6 +196,38 @@ export function CustomsDeclarationDetailPage() {
             )}
           </div>
         </div>
+
+        {declaration.status === 'released' && (
+          <div
+            data-testid="customs-release-record"
+            className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-6 rounded-md border border-green-200 bg-green-50 p-4"
+          >
+            <div>
+              <p className="text-sm font-medium text-gray-500">
+                <LocalizedText text={'Release Date'} />
+              </p>
+              <p className="mt-1 font-semibold">
+                {declaration.releaseDate || '—'}
+              </p>
+            </div>
+            <div>
+              <p className="text-sm font-medium text-gray-500">
+                <LocalizedText text={'Release Reference / Document #'} />
+              </p>
+              <p className="mt-1 font-semibold">
+                {declaration.releaseReference || '—'}
+              </p>
+            </div>
+            <div>
+              <p className="text-sm font-medium text-gray-500">
+                <LocalizedText text={'Customs Officer'} />
+              </p>
+              <p className="mt-1 font-semibold">
+                {declaration.customsOfficer || '—'}
+              </p>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mt-8">
           <div>
@@ -498,6 +531,11 @@ export function CustomsDeclarationDetailPage() {
             value={releaseReference}
             onChange={(e) => setReleaseReference(e.target.value)}
           />
+          <Input
+            label={localize('Customs Officer (optional)')}
+            value={customsOfficer}
+            onChange={(e) => setCustomsOfficer(e.target.value)}
+          />
           <div className="flex justify-end gap-2 pt-4">
             <Button
               variant="secondary"
@@ -511,6 +549,9 @@ export function CustomsDeclarationDetailPage() {
                 handleReleaseSubmit({
                   releaseDate,
                   releaseReference,
+                  ...(customsOfficer.trim()
+                    ? { customsOfficer: customsOfficer.trim() }
+                    : {}),
                 })
               }
               isLoading={releaseMutation.isPending}

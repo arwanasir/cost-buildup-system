@@ -127,6 +127,41 @@
       "when": 1795400060000,
       "tag": "0017_fix_auditor_user_role",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795400120000,
+      "tag": "0018_shipment_dispatch_request_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795400180000,
+      "tag": "0019_cost_entry_included_in_invoice",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795400240000,
+      "tag": "0020_grn_item_lot_batch_reference",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796083200000,
+      "tag": "0021_cost_variance_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796083260000,
+      "tag": "0022_supplier_payments",
+      "breakpoints": true
     }
   ]
 }

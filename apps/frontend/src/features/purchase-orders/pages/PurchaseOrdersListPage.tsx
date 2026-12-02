@@ -167,6 +167,21 @@ export function PurchaseOrdersListPage() {
       header: 'Status',
       accessor: (row: PurchaseOrder) => getStatusBadge(row.status),
     },
+    {
+      header: 'Actions',
+      accessor: (row: PurchaseOrder) =>
+        row.status === 'approved' ||
+        row.status === 'lc_applied' ||
+        row.status === 'processing' ? (
+          <PermissionGate permission="shipment:write">
+            <Link to={`/shipments/new?poId=${row.id}`}>
+              <Button variant="secondary" size="sm">
+                <LocalizedText text={'Record Supplier Dispatch'} />
+              </Button>
+            </Link>
+          </PermissionGate>
+        ) : null,
+    },
   ];
 
   return (

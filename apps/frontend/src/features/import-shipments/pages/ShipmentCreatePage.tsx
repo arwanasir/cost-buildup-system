@@ -1,7 +1,7 @@
 import { useUiText } from '@/lib/ui-text';
 import { LocalizedText } from '@/components/ui/LocalizedText';
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useForm, Controller, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -89,6 +89,12 @@ export function ShipmentCreatePage() {
   const navigate = useNavigate();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [submitError, setSubmitError] = useState('');
+  const [searchParams] = useSearchParams();
+  const presetPoId = searchParams.get('poId') || '';
+  // One key per dispatch form: a double click / retry resubmits the same key,
+  // so the backend returns the original shipment instead of creating another.
+  const dispatchRequestIdRef = useRef<string>(crypto.randomUUID());
+  const submittingRef = useRef(false);
 
   const { data: approvedPoData } = usePurchaseOrders({
     status: 'approved',
@@ -98,25 +104,29 @@ export function ShipmentCreatePage() {
     status: 'lc_applied',
     limit: 1000,
   });
+  const { data: shippedPoData } = usePurchaseOrders({
+    status: 'shipped',
+    limit: 1000,
+  });
   const { data: lcData } = useLettersOfCredit();
   const createShipment = useCreateShipment();
 
   const pos = getShipmentEligiblePurchaseOrders(
     approvedPoData?.data || [],
-    lcAppliedPoData?.data || [],
+    [...(lcAppliedPoData?.data || []), ...(shippedPoData?.data || [])],
   );
   const lcs = lcData?.data || [];
 
   const poOptions = pos.map((po) => ({
     value: po.id,
-    label: `${po.poNumber}${po.supplier?.name ? ` - ${po.supplier.name}` : ''} (${localize(po.status === 'lc_applied' ? 'LC Applied' : 'Approved')}; ${po.currency} ${po.totalAmount})`,
+    label: `${po.poNumber}${po.supplier?.name ? ` - ${po.supplier.name}` : ''} (${localize(po.status === 'lc_applied' ? 'LC Applied' : po.status === 'shipped' ? 'Partially Shipped' : 'Approved')}; ${po.currency} ${po.totalAmount})`,
     translate: false,
   }));
 
   const form = useForm<FullFormData>({
     resolver: zodResolver(fullSchema),
     defaultValues: {
-      poId: '',
+      poId: presetPoId,
       incoterm: '',
       portOfLoading: '',
       portOfDestination: '',
@@ -231,6 +241,8 @@ export function ShipmentCreatePage() {
   };
 
   const onSubmit = async (data: FullFormData) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitError('');
     try {
       // Filter out items that have no shipped quantity or zero
@@ -261,6 +273,7 @@ export function ShipmentCreatePage() {
 
       const payload = {
         ...data,
+        dispatchRequestId: dispatchRequestIdRef.current,
         items: validItems,
         totalWeightKg: isNaN(data.totalWeightKg as number)
           ? undefined
@@ -284,6 +297,8 @@ export function ShipmentCreatePage() {
         message ||
           localize('Shipment could not be submitted. Please try again.'),
       );
+    } finally {
+      submittingRef.current = false;
     }
   };
 

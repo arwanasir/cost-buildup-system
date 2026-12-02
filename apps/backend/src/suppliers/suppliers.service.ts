@@ -3,14 +3,17 @@ import {
   Inject,
   NotFoundException,
   ConflictException,
+  BadRequestException,
 } from '@nestjs/common';
 import { CreateSupplierDto } from './dto/create-supplier.dto';
 import { UpdateSupplierDto } from './dto/update-supplier.dto';
 import { CreateBankAccountDto } from './dto/create-bank-account.dto';
 import { UpdateBankAccountDto } from './dto/update-bank-account.dto';
+import { CreateSupplierPaymentDto } from './dto/create-supplier-payment.dto';
 import { DRIZZLE, DrizzleDB } from '@/db/db.token';
 import * as schema from '@/db/schema';
-import { eq, or, ilike, and, ne } from 'drizzle-orm';
+import { eq, or, ilike, and, ne, sql, desc } from 'drizzle-orm';
+import Decimal from 'decimal.js';
 
 @Injectable()
 export class SuppliersService {
@@ -275,6 +278,193 @@ export class SuppliersService {
       meta: {
         page,
         limit,
+      },
+    };
+  }
+
+  /**
+   * Record an offline/bank-confirmed supplier payment against a matching
+   * supplier bank account. Never triggers any external bank or payment call.
+   */
+  async recordPayment(
+    supplierId: string,
+    dto: CreateSupplierPaymentDto,
+    userId: string,
+  ) {
+    await this.findOne(supplierId);
+
+    const invoiceReference = dto.invoiceReference?.trim();
+    const bankPaymentReference = dto.bankPaymentReference?.trim();
+    const currency = dto.currency?.trim().toUpperCase();
+
+    if (!invoiceReference) {
+      throw new BadRequestException('Invoice reference is required');
+    }
+    if (!bankPaymentReference) {
+      throw new BadRequestException('Bank payment reference is required');
+    }
+    if (!currency || currency.length !== 3) {
+      throw new BadRequestException('Currency must be a 3-letter ISO code');
+    }
+
+    let amountDecimal;
+    try {
+      amountDecimal = new Decimal(dto.amount);
+    } catch {
+      throw new BadRequestException('Payment amount must be a valid number');
+    }
+    if (!amountDecimal.isFinite() || amountDecimal.lte(0)) {
+      throw new BadRequestException('Payment amount must be greater than zero');
+    }
+
+    const account = await this.db.query.suppliersBankAccounts.findFirst({
+      where: eq(schema.suppliersBankAccounts.id, dto.supplierBankAccountId),
+    });
+
+    if (!account) {
+      throw new NotFoundException('Supplier bank account not found');
+    }
+    if (account.supplierId !== supplierId) {
+      throw new BadRequestException(
+        'Selected bank account does not belong to this supplier',
+      );
+    }
+
+    const accountCurrency = account.currency.trim().toUpperCase();
+    if (accountCurrency !== currency) {
+      throw new BadRequestException(
+        `Bank account currency (${accountCurrency}) does not match payment currency (${currency})`,
+      );
+    }
+
+    const [created] = await this.db
+      .insert(schema.supplierPayments)
+      .values({
+        supplierId,
+        supplierBankAccountId: account.id,
+        invoiceReference,
+        paymentDate: dto.paymentDate,
+        amount: amountDecimal.toFixed(4),
+        currency,
+        bankPaymentReference,
+        createdBy: userId,
+        updatedBy: userId,
+      })
+      .returning();
+
+    const enriched = await this.db.query.supplierPayments.findFirst({
+      where: eq(schema.supplierPayments.id, created.id),
+      with: {
+        supplier: {
+          columns: { id: true, name: true, supplierCode: true },
+        },
+        bankAccount: {
+          columns: {
+            id: true,
+            bankName: true,
+            ibanOrAccount: true,
+            swift: true,
+            currency: true,
+          },
+        },
+        createdByUser: {
+          columns: { id: true, fullName: true, email: true },
+        },
+      },
+    });
+
+    if (!enriched) {
+      throw new NotFoundException(
+        'Recorded supplier payment could not be loaded',
+      );
+    }
+
+    return enriched;
+  }
+
+  async findSupplierPayments(
+    supplierId: string,
+    filters: {
+      invoiceReference?: string;
+      page?: number;
+      limit?: number;
+    } = {},
+  ) {
+    await this.findOne(supplierId);
+    return this.findPayments({
+      supplierId,
+      invoiceReference: filters.invoiceReference,
+      page: filters.page,
+      limit: filters.limit,
+    });
+  }
+
+  async findPayments(
+    filters: {
+      supplierId?: string;
+      invoiceReference?: string;
+      page?: number;
+      limit?: number;
+    } = {},
+  ) {
+    const page = Math.max(1, Number(filters.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(filters.limit) || 20));
+    const offset = (page - 1) * limit;
+
+    const conditions = [];
+    if (filters.supplierId) {
+      conditions.push(eq(schema.supplierPayments.supplierId, filters.supplierId));
+    }
+    if (filters.invoiceReference?.trim()) {
+      conditions.push(
+        ilike(
+          schema.supplierPayments.invoiceReference,
+          `%${filters.invoiceReference.trim()}%`,
+        ),
+      );
+    }
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [countRow] = await this.db
+      .select({ count: sql<number>`cast(count(*) as integer)` })
+      .from(schema.supplierPayments)
+      .where(whereClause);
+    const total = countRow?.count ?? 0;
+
+    const data = await this.db.query.supplierPayments.findMany({
+      where: whereClause,
+      limit,
+      offset,
+      orderBy: (payments) => [
+        desc(payments.paymentDate),
+        desc(payments.createdAt),
+      ],
+      with: {
+        supplier: {
+          columns: { id: true, name: true, supplierCode: true },
+        },
+        bankAccount: {
+          columns: {
+            id: true,
+            bankName: true,
+            ibanOrAccount: true,
+            swift: true,
+            currency: true,
+          },
+        },
+        createdByUser: {
+          columns: { id: true, fullName: true, email: true },
+        },
+      },
+    });
+
+    return {
+      data,
+      total,
+      meta: {
+        page,
+        limit,
+        total,
       },
     };
   }

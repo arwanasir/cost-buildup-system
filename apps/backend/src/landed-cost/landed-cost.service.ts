@@ -150,6 +150,7 @@ export class LandedCostService {
         and(
           eq(schema.importCostEntries.shipmentId, shipmentId),
           isNull(schema.importCostEntries.reversedByEntryId),
+          eq(schema.importCostEntries.includedInInvoice, false),
         ),
       );
 
@@ -256,7 +257,8 @@ export class LandedCostService {
 
     let totalCostEntriesEtb = new Decimal(0);
     for (const entry of activeEntries) {
-      if (entry.source === 'commercial_invoice') continue;
+      if (entry.source === 'commercial_invoice' || entry.includedInInvoice)
+        continue;
       totalCostEntriesEtb = totalCostEntriesEtb.plus(entry.amountEtb);
     }
 

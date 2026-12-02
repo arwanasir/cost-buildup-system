@@ -192,6 +192,11 @@ export function CostEntriesTable({
                               <LocalizedText text={'Actual'} />
                             </Badge>
                           )}
+                          {entry.includedInInvoice && (
+                            <Badge variant="info">
+                              <LocalizedText text={'In invoice value'} />
+                            </Badge>
+                          )}
                           {!isManual && (
                             <Badge variant="secondary">
                               <LocalizedText text={getSourceLabel(entry.source)} />

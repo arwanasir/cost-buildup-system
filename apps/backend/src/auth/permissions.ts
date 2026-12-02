@@ -13,6 +13,8 @@ export enum Role {
 export enum Permission {
   SUPPLIER_READ = 'suppliers:read',
   SUPPLIER_WRITE = 'suppliers:write',
+  SUPPLIER_PAYMENT_READ = 'supplier_payments:read',
+  SUPPLIER_PAYMENT_WRITE = 'supplier_payments:write',
   PO_READ = 'po:read',
   PO_WRITE = 'po:write',
   PO_APPROVE_TIER1 = 'po:approve:tier1',
@@ -78,6 +80,19 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
     module: 'Suppliers',
     label: 'Manage Suppliers',
     description: 'Create, edit, and deactivate suppliers and bank accounts',
+  },
+  {
+    code: Permission.SUPPLIER_PAYMENT_READ,
+    module: 'Supplier Payments',
+    label: 'View Supplier Payments',
+    description: 'View recorded supplier payment history and bank references',
+  },
+  {
+    code: Permission.SUPPLIER_PAYMENT_WRITE,
+    module: 'Supplier Payments',
+    label: 'Record Supplier Payments',
+    description:
+      'Record partial or full supplier payments against matching bank accounts',
   },
   {
     code: Permission.ITEM_READ,

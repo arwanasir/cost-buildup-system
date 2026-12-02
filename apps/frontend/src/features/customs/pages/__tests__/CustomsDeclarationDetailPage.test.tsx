@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { http, HttpResponse } from 'msw';
@@ -122,5 +123,59 @@ describe('CustomsDeclarationDetailPage Items & Actions Column', () => {
     expect(
       screen.queryByRole('button', { name: /Override Rate/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it('shows the saved release date, reference and officer once released', async () => {
+    server.use(
+      http.get(`${API_URL}/customs/decl-1`, () =>
+        HttpResponse.json({
+          ...baseDeclaration,
+          status: 'released',
+          releaseDate: '2026-11-30',
+          releaseReference: 'REL-777',
+          customsOfficer: 'Officer John',
+        }),
+      ),
+    );
+
+    renderDetail();
+
+    const record = await screen.findByTestId('customs-release-record');
+    expect(record).toHaveTextContent('2026-11-30');
+    expect(record).toHaveTextContent('REL-777');
+    expect(record).toHaveTextContent('Officer John');
+  });
+
+  it('sends the optional Customs Officer in the release request', async () => {
+    let body: any;
+    server.use(
+      http.get(`${API_URL}/customs/decl-1`, () =>
+        HttpResponse.json({ ...baseDeclaration, status: 'paid' }),
+      ),
+      http.post(`${API_URL}/customs/decl-1/release`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ ...baseDeclaration, status: 'released' });
+      }),
+    );
+
+    renderDetail();
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Release Shipment/i }),
+    );
+    await userEvent.type(
+      screen.getByLabelText(/Release Reference/i),
+      'REL-1',
+    );
+    await userEvent.type(
+      screen.getByLabelText(/Customs Officer/i),
+      'Officer John',
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: /Confirm Release/i }),
+    );
+
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body.customsOfficer).toBe('Officer John');
+    expect(body.releaseReference).toBe('REL-1');
   });
 });

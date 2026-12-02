@@ -27,6 +27,7 @@ const ROUTE_TITLES: [string, string][] = [
   ['/landed-cost', 'Landed Cost'],
   ['/shipments', 'Shipments'],
   ['/suppliers', 'Suppliers'],
+  ['/supplier-payments', 'Supplier Payments'],
   ['/customs', 'Customs'],
   ['/variances', 'Variances'],
   ['/reports', 'Reports'],

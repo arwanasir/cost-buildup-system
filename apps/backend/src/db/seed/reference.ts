@@ -321,6 +321,8 @@ const ROLE_PERMISSION_MAP: Record<Role, Permission[]> = {
     Permission.RATES_WRITE,
     Permission.COST_READ,
     Permission.COST_WRITE,
+    Permission.SUPPLIER_PAYMENT_READ,
+    Permission.SUPPLIER_PAYMENT_WRITE,
     Permission.REPORT_IMPORT_COST_SUMMARY_READ,
   ],
   [Role.FINANCE_MANAGER]: [
@@ -336,6 +338,8 @@ const ROLE_PERMISSION_MAP: Record<Role, Permission[]> = {
     Permission.COST_WRITE,
     Permission.COST_APPROVE,
     Permission.COST_FINALIZE,
+    Permission.SUPPLIER_PAYMENT_READ,
+    Permission.SUPPLIER_PAYMENT_WRITE,
     Permission.VARIANCE_READ,
     Permission.VARIANCE_APPROVE,
     Permission.AUDIT_READ,
@@ -371,6 +375,7 @@ const ROLE_PERMISSION_MAP: Record<Role, Permission[]> = {
     Permission.CUSTOMS_READ,
     Permission.COST_READ,
     Permission.COST_FINALIZE,
+    Permission.SUPPLIER_PAYMENT_READ,
     Permission.VARIANCE_READ,
     Permission.VARIANCE_APPROVE,
     Permission.GRN_READ,
@@ -392,6 +397,7 @@ const ROLE_PERMISSION_MAP: Record<Role, Permission[]> = {
    */
   [Role.AUDITOR]: [
     Permission.SUPPLIER_READ,
+    Permission.SUPPLIER_PAYMENT_READ,
     Permission.ITEM_READ,
     Permission.PO_READ,
     Permission.LC_READ,

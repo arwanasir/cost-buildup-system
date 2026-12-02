@@ -2,8 +2,11 @@ import React from 'react';
 import { createBrowserRouter } from 'react-router-dom';
 import { LoginPage } from '@/features/auth';
 import { DashboardPage } from '@/features/dashboard';
-import { SuppliersListPage } from '@/features/suppliers';
-import { SupplierDetailPage } from '@/features/suppliers/pages/SupplierDetailPage';
+import {
+  SuppliersListPage,
+  SupplierDetailPage,
+  SupplierPaymentsPage,
+} from '@/features/suppliers';
 import { ItemsListPage } from '@/features/items';
 import { PurchaseOrdersListPage } from '@/features/purchase-orders';
 import { PurchaseOrderDetailPage } from '@/features/purchase-orders/pages/PurchaseOrderDetailPage';
@@ -103,7 +106,9 @@ export const router = createBrowserRouter([
       {
         path: '/suppliers',
         element: (
-          <ProtectedRoute requiredPermission="suppliers:read">
+          <ProtectedRoute
+            requiredPermission={['suppliers:read', 'supplier_payments:read']}
+          >
             <SuppliersListPage />
           </ProtectedRoute>
         ),
@@ -119,8 +124,18 @@ export const router = createBrowserRouter([
       {
         path: '/suppliers/:id',
         element: (
-          <ProtectedRoute requiredPermission="suppliers:read">
+          <ProtectedRoute
+            requiredPermission={['suppliers:read', 'supplier_payments:read']}
+          >
             <SupplierDetailPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: '/supplier-payments',
+        element: (
+          <ProtectedRoute requiredPermission="supplier_payments:read">
+            <SupplierPaymentsPage />
           </ProtectedRoute>
         ),
       },

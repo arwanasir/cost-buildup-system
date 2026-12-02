@@ -26,8 +26,33 @@ export class ImportShipmentsService {
   ) {}
 
   async create(createDto: CreateShipmentDto, userId: string) {
+    const requestId = createDto.dispatchRequestId;
+    const findByRequestId = async () =>
+      requestId
+        ? this.db.query.importShipments.findFirst({
+            where: eq(schema.importShipments.dispatchRequestId, requestId),
+          })
+        : undefined;
+
+    // Idempotent replay: the same dispatch submitted twice returns the original.
+    const existing = await findByRequestId();
+    if (existing) return existing;
+
     return this.db.transaction(async (tx) => {
-      // 1. Fetch PO to get supplier, LC, fxRate
+      // 1. Lock the PO row so concurrent dispatches serialise, then re-check
+      // the idempotency key inside the lock.
+      const [lockedPo] = await tx
+        .select({ id: schema.importPurchaseOrders.id })
+        .from(schema.importPurchaseOrders)
+        .where(eq(schema.importPurchaseOrders.id, createDto.poId))
+        .for('update');
+      if (lockedPo && requestId) {
+        const replay = await tx.query.importShipments.findFirst({
+          where: eq(schema.importShipments.dispatchRequestId, requestId),
+        });
+        if (replay) return { shipment: replay, poLcId: null, replayed: true };
+      }
+
       const po = await tx.query.importPurchaseOrders.findFirst({
         where: eq(schema.importPurchaseOrders.id, createDto.poId),
       });
@@ -36,7 +61,13 @@ export class ImportShipmentsService {
         throw new NotFoundException(`PO ${createDto.poId} not found`);
       }
 
-      if (po.status !== 'lc_applied' && po.status !== 'approved') {
+      // 'shipped' stays dispatchable so a PO can be sent in several partial
+      // dispatches; per-line outstanding quantity is enforced below.
+      if (
+        po.status !== 'lc_applied' &&
+        po.status !== 'approved' &&
+        po.status !== 'shipped'
+      ) {
         throw new BadRequestException(
           `PO ${createDto.poId} is not in a valid state to be shipped`,
         );
@@ -95,6 +126,7 @@ export class ImportShipmentsService {
           totalWeightKg: resolvedTotalWeightKg,
           totalVolumeCbm: resolvedTotalVolumeCbm,
           status: 'ordered' as any,
+          dispatchRequestId: requestId,
           createdBy: userId,
           updatedBy: userId,
         })
@@ -274,8 +306,9 @@ export class ImportShipmentsService {
         .set({ status: 'shipped' })
         .where(eq(schema.importPurchaseOrders.id, po.id));
 
-      return { shipment, poLcId: po.lcId };
-    }).then(({ shipment, poLcId }) => {
+      return { shipment, poLcId: po.lcId, replayed: false };
+    }).then(({ shipment, poLcId, replayed }) => {
+      if (replayed) return shipment;
       // Emit after transaction commits so LcChargeSyncListener sees the new shipment row
       this.eventEmitter.emit('shipment.created', {
         shipmentId: shipment.id,
@@ -429,6 +462,11 @@ export class ImportShipmentsService {
       if (!shipment) {
         throw new NotFoundException('Shipment not found');
       }
+      if (shipment.isFinalised) {
+        throw new BadRequestException(
+          'Cannot add cost entries to a finalized shipment',
+        );
+      }
 
       // 2. Find Cost Category for CLEARING_FEE
       let category = await tx.query.costCategories.findFirst({
@@ -492,6 +530,11 @@ export class ImportShipmentsService {
         where: eq(schema.importShipments.id, shipmentId),
       });
       if (!shipment) throw new NotFoundException('Shipment not found');
+      if (shipment.isFinalised) {
+        throw new BadRequestException(
+          'Cannot add cost entries to a finalized shipment',
+        );
+      }
 
       // 2. Resolve Category
       const categories = await tx.query.costCategories.findMany({

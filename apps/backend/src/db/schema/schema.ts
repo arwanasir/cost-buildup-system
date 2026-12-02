@@ -171,6 +171,38 @@ export const suppliersBankAccounts = pgTable(
   ],
 );
 
+export const supplierPayments = pgTable(
+  'supplier_payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    supplierId: uuid('supplier_id')
+      .notNull()
+      .references(() => suppliers.id, { onDelete: 'restrict' }),
+    supplierBankAccountId: uuid('supplier_bank_account_id')
+      .notNull()
+      .references(() => suppliersBankAccounts.id, { onDelete: 'restrict' }),
+    invoiceReference: varchar('invoice_reference', { length: 100 }).notNull(),
+    paymentDate: date('payment_date').notNull(),
+    amount: money('amount').notNull(),
+    currency: char('currency', { length: 3 }).notNull(),
+    bankPaymentReference: varchar('bank_payment_reference', {
+      length: 150,
+    }).notNull(),
+    ...auditColumns,
+  },
+  (table) => [
+    index('idx_supplier_payments_supplier_id').on(table.supplierId),
+    index('idx_supplier_payments_bank_account_id').on(
+      table.supplierBankAccountId,
+    ),
+    index('idx_supplier_payments_invoice_ref').on(
+      table.supplierId,
+      table.invoiceReference,
+    ),
+    index('idx_supplier_payments_payment_date').on(table.paymentDate),
+  ],
+);
+
 export const items = pgTable(
   'items',
   {
@@ -443,6 +475,8 @@ export const importShipments = pgTable(
       mode: 'string',
       withTimezone: true,
     }),
+    // Client-generated key that makes "Record Supplier Dispatch" idempotent.
+    dispatchRequestId: varchar('dispatch_request_id', { length: 64 }).unique(),
     ...auditColumns,
   },
   (table) => [
@@ -460,7 +494,7 @@ export const shipmentItems = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     shipmentId: uuid('shipment_id')
       .notNull()
-      .references(() => importShipments.id, { onDelete: 'cascade' }),
+      .references(() => importShipments.id, { onDelete: 'restrict' }),
     poLineId: uuid('po_line_id')
       .notNull()
       .references(() => poLines.id, { onDelete: 'restrict' }),
@@ -715,6 +749,9 @@ export const importCostEntries = pgTable(
     amountEtb: money('amount_etb').notNull(),
     allocationMethod: allocationMethodEnum('allocation_method').notNull(),
     isEstimated: boolean('is_estimated').notNull().default(false),
+    // Record-only: the premium/charge is already inside the supplier invoice
+    // (CI) value, so it is kept for evidence but never added or allocated again.
+    includedInInvoice: boolean('included_in_invoice').notNull().default(false),
     isItemSpecific: boolean('is_item_specific').notNull().default(false),
     hasFxWarning: boolean('has_fx_warning').notNull().default(false),
     fxWarningMessage: text('fx_warning_message'),
@@ -973,6 +1010,9 @@ export const goodsReceiptItems = pgTable(
       .default('accepted'),
     rejectionReason: text('rejection_reason'),
     quarantineFlag: boolean('quarantine_flag').notNull().default(false),
+    // Posted to Inventory with the receipt (SRS 7.1). Falls back to the GRN
+    // number when the receiver does not enter one.
+    lotBatchReference: varchar('lot_batch_reference', { length: 100 }),
     perUnitLandedCostEtb: unitCost('per_unit_landed_cost_etb').notNull(),
     lineValueEtb: money('line_value_etb').notNull(),
   },
@@ -1029,6 +1069,40 @@ export const costVariances = pgTable(
     index('idx_cost_variances_shipment_id').on(table.shipmentId),
     index('idx_cost_variances_variance_type').on(table.varianceType),
     index('idx_cost_variances_status').on(table.status),
+  ],
+);
+
+// Append-only snapshots of variance evaluations and approval decisions. The
+// cost_variances table remains the current-state view used by workflow guards.
+export const costVarianceHistory = pgTable(
+  'cost_variance_history',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shipmentId: uuid('shipment_id')
+      .notNull()
+      .references(() => importShipments.id, { onDelete: 'restrict' }),
+    varianceType: varianceTypeEnum('variance_type').notNull(),
+    estimatedEtb: money('estimated_etb').notNull(),
+    actualEtb: money('actual_etb').notNull(),
+    varianceEtb: money('variance_etb').notNull(),
+    variancePct: numeric('variance_pct', { precision: 18, scale: 6 }).notNull(),
+    status: varianceStatusEnum('status').notNull(),
+    eventType: varchar('event_type', { length: 24 }).notNull(),
+    actorId: uuid('actor_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
+    comment: text('comment'),
+    recordedAt: timestamp('recorded_at', {
+      mode: 'string',
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index('idx_cost_variance_history_shipment').on(table.shipmentId),
+    index('idx_cost_variance_history_type').on(table.varianceType),
+    index('idx_cost_variance_history_recorded_at').on(table.recordedAt),
   ],
 );
 

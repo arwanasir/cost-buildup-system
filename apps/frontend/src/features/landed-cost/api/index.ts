@@ -33,6 +33,9 @@ export interface LandedCostResult {
 export interface FinalisationCheck {
   canFinalise: boolean;
   blockers: string[];
+  incoterm?: string | null;
+  insuranceRequired?: boolean;
+  hasInsurance?: boolean;
 }
 
 export const useComputeLandedCost = () => {

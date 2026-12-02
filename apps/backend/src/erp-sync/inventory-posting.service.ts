@@ -60,6 +60,9 @@ export class InventoryPostingService {
     const lcMap = new Map<string, any>(
       lcResults.map((lc: any) => [lc.shipmentItemId, lc]),
     );
+    const itemCodeById = await this.loadItemCodes(
+      shipmentItems.map((si: any) => si.itemId),
+    );
 
     const payloads = [];
     for (const item of grnItems) {
@@ -98,8 +101,11 @@ export class InventoryPostingService {
         grn_id: grn.grnNumber,
         shipment_id: grn.shipmentId,
         item_id: si.itemId,
+        item_code: itemCodeById.get(si.itemId) ?? null,
         shipment_item_id: si.id,
         quantity_received: acceptedQty.toString(),
+        lot_batch_reference: item.lotBatchReference || grn.grnNumber,
+        receipt_date: grn.receiptDate,
         per_unit_landed_cost_etb:
           useFinalCosts && lc?.perUnitLandedCostEtb
             ? lc.perUnitLandedCostEtb
@@ -108,6 +114,17 @@ export class InventoryPostingService {
       });
     }
     return { items: payloads, grn };
+  }
+
+  private async loadItemCodes(itemIds: string[]) {
+    const ids = [...new Set(itemIds.filter(Boolean))];
+    if (ids.length === 0) return new Map<string, string>();
+    const rows =
+      (await this.db
+        .select()
+        .from(schema.items)
+        .where(inArray(schema.items.id, ids))) ?? [];
+    return new Map<string, string>(rows.map((r: any) => [r.id, r.itemCode]));
   }
 
   /**
@@ -181,6 +198,10 @@ export class InventoryPostingService {
       );
     }
 
+    const itemCodeById = await this.loadItemCodes(
+      shipmentItems.map((si: any) => si.itemId),
+    );
+
     const adjustmentItems = acceptedItems.map((grnItem: any) => {
       const shipmentItem: any = shipmentItemById.get(grnItem.shipmentItemId);
       const landedCost: any = landedCostByShipmentItem.get(
@@ -199,6 +220,8 @@ export class InventoryPostingService {
       return {
         shipment_item_id: grnItem.shipmentItemId,
         item_id: shipmentItem.itemId,
+        item_code: itemCodeById.get(shipmentItem.itemId) ?? null,
+        lot_batch_reference: grnItem.lotBatchReference || grn.grnNumber,
         quantity_received: acceptedQuantity.toFixed(4),
         previous_per_unit_landed_cost_etb: new Decimal(
           String(grnItem.perUnitLandedCostEtb),

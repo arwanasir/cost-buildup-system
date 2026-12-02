@@ -16,6 +16,7 @@ export interface CostEntry {
   fxRate: string;
   amountEtb: string;
   isEstimated: boolean;
+  includedInInvoice?: boolean;
   isItemSpecific?: boolean;
   shipmentItemId?: string | null;
   itemName?: string | null;
@@ -99,6 +100,7 @@ export interface CreateCostEntryDto {
   fxRate: number;
   allocationMethod?: string;
   isEstimated: boolean;
+  includedInInvoice?: boolean;
   attachment?: string;
 }
 
@@ -138,6 +140,7 @@ export const useCreateCostEntry = () => {
       });
       queryClient.invalidateQueries({ queryKey: ['shipments', id] });
       queryClient.invalidateQueries({ queryKey: ['landed-cost'] });
+      queryClient.invalidateQueries({ queryKey: ['finalisation-check'] });
     },
   });
 };
@@ -199,6 +202,7 @@ export const useAllocateShipmentCosts = () => {
       });
       queryClient.invalidateQueries({ queryKey: ['shipments'] });
       queryClient.invalidateQueries({ queryKey: ['landed-cost'] });
+      queryClient.invalidateQueries({ queryKey: ['finalisation-check'] });
     },
   });
 };
@@ -215,6 +219,7 @@ export const useUpdateCostEntry = () => {
       queryClient.invalidateQueries({ queryKey: ['shipment-cost-summary'] });
       queryClient.invalidateQueries({ queryKey: ['shipment-allocations'] });
       queryClient.invalidateQueries({ queryKey: ['landed-cost'] });
+      queryClient.invalidateQueries({ queryKey: ['finalisation-check'] });
     },
   });
 };
@@ -229,6 +234,7 @@ export const useMarkCostEntryActual = () => {
       queryClient.invalidateQueries({ queryKey: ['shipment-cost-summary'] });
       queryClient.invalidateQueries({ queryKey: ['shipment-allocations'] });
       queryClient.invalidateQueries({ queryKey: ['landed-cost'] });
+      queryClient.invalidateQueries({ queryKey: ['finalisation-check'] });
     },
   });
 };
@@ -243,6 +249,7 @@ export const useReverseCostEntry = () => {
       queryClient.invalidateQueries({ queryKey: ['shipment-cost-summary'] });
       queryClient.invalidateQueries({ queryKey: ['shipment-allocations'] });
       queryClient.invalidateQueries({ queryKey: ['landed-cost'] });
+      queryClient.invalidateQueries({ queryKey: ['finalisation-check'] });
     },
   });
 };
@@ -257,6 +264,7 @@ export const useDeleteCostEntry = () => {
       queryClient.invalidateQueries({ queryKey: ['shipment-cost-summary'] });
       queryClient.invalidateQueries({ queryKey: ['shipment-allocations'] });
       queryClient.invalidateQueries({ queryKey: ['landed-cost'] });
+      queryClient.invalidateQueries({ queryKey: ['finalisation-check'] });
     },
   });
 };

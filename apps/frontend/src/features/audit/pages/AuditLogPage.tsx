@@ -37,6 +37,8 @@ const ENTITY_TYPES = [
   { label: 'Policy Setting', value: 'POLICY_SETTING' },
   { label: 'User', value: 'USER' },
   { label: 'Tariff', value: 'TARIFF' },
+  { label: 'Supplier', value: 'suppliers' },
+  { label: 'Supplier Payment', value: 'supplierPayments' },
 ];
 
 export function AuditLogPage() {

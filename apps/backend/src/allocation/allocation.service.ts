@@ -105,7 +105,7 @@ export class AllocationService {
         .where(eq(schema.importCostEntries.id, entryId));
       if (!entry) throw new NotFoundException('Cost entry not found');
 
-      if (entry.source === 'commercial_invoice') {
+      if (entry.source === 'commercial_invoice' || entry.includedInInvoice) {
         await tx
           .delete(schema.costAllocations)
           .where(eq(schema.costAllocations.costEntryId, entryId));
@@ -201,6 +201,7 @@ export class AllocationService {
       const allocatableEntries = entries.filter(
         (entry: any) =>
           entry.source !== 'commercial_invoice' &&
+          !entry.includedInInvoice &&
           !entry.reversedByEntryId &&
           !entry.reversesEntryId,
       );

@@ -69,6 +69,7 @@ export class ReportsService {
         and(
           inArray(schema.importCostEntries.shipmentId, shipmentIds),
           ne(schema.importCostEntries.source, 'commercial_invoice'),
+          eq(schema.importCostEntries.includedInInvoice, false),
           ...(filters.category
             ? [eq(schema.importCostEntries.costCategoryId, filters.category)]
             : []),
@@ -902,6 +903,38 @@ export class ReportsService {
           : undefined,
       );
 
+    const historyConditions = [...conditions];
+    if (filters.status) {
+      historyConditions.push(
+        eq(schema.costVarianceHistory.status, filters.status as any),
+      );
+    }
+    const history = await this.db
+      .select({
+        shipmentId: schema.costVarianceHistory.shipmentId,
+        shipmentNumber: schema.importShipments.shipmentNumber,
+        eventDate: schema.costVarianceHistory.recordedAt,
+        eventType: schema.costVarianceHistory.eventType,
+        varianceType: schema.costVarianceHistory.varianceType,
+        estimatedEtb: schema.costVarianceHistory.estimatedEtb,
+        actualEtb: schema.costVarianceHistory.actualEtb,
+        varianceEtb: schema.costVarianceHistory.varianceEtb,
+        variancePct: schema.costVarianceHistory.variancePct,
+        status: schema.costVarianceHistory.status,
+        actorId: schema.costVarianceHistory.actorId,
+        comment: schema.costVarianceHistory.comment,
+      })
+      .from(schema.costVarianceHistory)
+      .innerJoin(
+        schema.importShipments,
+        eq(schema.costVarianceHistory.shipmentId, schema.importShipments.id),
+      )
+      .where(
+        historyConditions.length > 0
+          ? and(...historyConditions)
+          : undefined,
+      );
+
     const periodType = filters.period || 'month';
 
     const byShipment = new Map<string, any>();
@@ -985,6 +1018,7 @@ export class ReportsService {
       byPeriod: Array.from(byPeriod.values()).sort((a, b) =>
         a.period.localeCompare(b.period),
       ),
+      history,
     };
   }
 

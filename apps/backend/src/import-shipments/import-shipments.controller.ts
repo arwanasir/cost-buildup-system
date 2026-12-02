@@ -295,9 +295,12 @@ export class ImportShipmentsController {
   @RequiredPermission(Permission.COST_READ)
   async finalisationCheck(@Param('id') id: string) {
     const blockers = await this.finalisationGuardService.check(id);
+    const requirement =
+      await this.finalisationGuardService.getIncotermRequirement(id);
     return {
       canFinalise: blockers.length === 0,
       blockers,
+      ...requirement,
     };
   }
 

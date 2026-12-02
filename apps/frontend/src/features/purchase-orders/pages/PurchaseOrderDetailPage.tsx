@@ -11,6 +11,7 @@ import {
   type PoStatus,
 } from '../api';
 import {
+  PermissionGate,
   Button,
   Skeleton,
   ErrorState,
@@ -177,6 +178,16 @@ export function PurchaseOrderDetailPage() {
       currentUser?.role === 'system_admin' ||
       hasTierApprovalPermission);
 
+  // Approved / LC-applied POs can be dispatched; a partially shipped PO stays
+  // dispatchable while any line still has outstanding quantity.
+  const hasOutstandingQty = ((po.poLines || []) as any[]).some(
+    (l) => parseFloat(l.quantity || '0') > parseFloat(l.shippedQuantity || '0'),
+  );
+  const canRecordDispatch =
+    po.status === 'approved' ||
+    po.status === 'lc_applied' ||
+    (po.status === 'shipped' && hasOutstandingQty);
+
   const lineColumns = [
     { header: 'Item', accessor: (row: any) => row.item?.name || row.itemId },
     { header: 'Description', accessor: (row: any) => row.description || '-' },
@@ -256,6 +267,15 @@ export function PurchaseOrderDetailPage() {
           </p>
         </div>
         <div className="mt-4 sm:mt-0 flex gap-3">
+          {canRecordDispatch && (
+            <PermissionGate permission="shipment:write">
+              <Link to={`/shipments/new?poId=${po.id}`}>
+                <Button variant="primary">
+                  <LocalizedText text={'Record Supplier Dispatch'} />
+                </Button>
+              </Link>
+            </PermissionGate>
+          )}
           {canApprove && (
             <>
               <Button

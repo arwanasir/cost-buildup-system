@@ -19,9 +19,7 @@ export function GoodsReceiptsListPage() {
   const { data: grnsResponse, isLoading, isError, refetch } = useGrns();
   const [searchParams] = useSearchParams();
   const shipmentIdFilter = searchParams.get('shipmentId');
-  const [activeTab, setActiveTab] = useState(() =>
-    shipmentIdFilter ? 'all' : 'draft',
-  );
+  const [activeTab, setActiveTab] = useState('all');
   const navigate = useNavigate();
 
   const grns = Array.isArray(grnsResponse)

@@ -3,13 +3,17 @@ import { LocalizedText } from '@/components/ui/LocalizedText';
 import React, { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useSupplier, useSupplierPurchaseOrders } from '../api';
+import { SupplierPaymentsPanel } from '../components/SupplierPaymentsPanel';
 import { Table, Badge, Skeleton, ErrorState } from '@/components/ui';
+import { useAuthStore } from '@/store/auth.store';
 import { format } from 'date-fns';
 import { BackButton } from '@/components/ui/BackButton';
 
 export function SupplierDetailPage() {
   const localize = useUiText();
   const { id } = useParams<{ id: string }>();
+  const hasPermission = useAuthStore((state) => state.hasPermission);
+  const canViewPayments = hasPermission('supplier_payments:read');
 
   const [activeTab, setActiveTab] = useState('profile');
   const [poPage, setPoPage] = useState(1);
@@ -37,6 +41,7 @@ export function SupplierDetailPage() {
   const tabs = [
     { id: 'profile', label: 'Profile' },
     { id: 'banks', label: 'Bank Accounts' },
+    ...(canViewPayments ? [{ id: 'payments', label: 'Payments' }] : []),
     { id: 'pos', label: 'PO History' },
     { id: 'shipments', label: 'Shipments' },
     { id: 'performance', label: 'Performance' },
@@ -232,6 +237,10 @@ export function SupplierDetailPage() {
               )}
             />
           </div>
+        )}
+
+        {activeTab === 'payments' && canViewPayments && (
+          <SupplierPaymentsPanel fixedSupplier={supplier} />
         )}
 
         {activeTab === 'pos' && (

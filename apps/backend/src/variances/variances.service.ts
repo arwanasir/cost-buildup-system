@@ -59,6 +59,7 @@ export class VariancesService {
             eq(schema.importCostEntries.shipmentId, shipmentId),
             eq(schema.importCostEntries.isEstimated, false),
             ne(schema.importCostEntries.source, 'commercial_invoice'),
+            eq(schema.importCostEntries.includedInInvoice, false),
           ),
         );
 
@@ -161,21 +162,50 @@ export class VariancesService {
         .from(schema.costVariances)
         .where(eq(schema.costVariances.shipmentId, shipmentId));
 
+      const historySnapshots = [];
       for (const row of rows) {
         const previous = existingRows.find(
           (existing: any) => existing.varianceType === row.varianceType,
         );
-        if (
+        const unchangedMetrics =
           previous &&
           new Decimal(String(previous.estimatedEtb)).equals(row.estimatedEtb) &&
-          new Decimal(String(previous.actualEtb)).equals(row.actualEtb)
-        ) {
+          new Decimal(String(previous.actualEtb)).equals(row.actualEtb) &&
+          (previous.varianceEtb == null ||
+            new Decimal(String(previous.varianceEtb)).equals(row.varianceEtb)) &&
+          (previous.variancePct == null ||
+            new Decimal(String(previous.variancePct)).equals(row.variancePct));
+
+        // Keep a human decision only while the financial snapshot is
+        // unchanged. Auto-approval is recalculated when the policy threshold
+        // changes, even if the underlying ETB amounts remain the same.
+        const preserveDecision =
+          unchangedMetrics &&
+          (previous.status === 'approved' ||
+            previous.status === 'rejected' ||
+            previous.status === row.status);
+        if (preserveDecision) {
           Object.assign(row, {
             id: previous.id,
             status: previous.status,
             approverId: previous.approverId,
             decidedAt: previous.decidedAt,
             comment: previous.comment,
+          });
+        }
+
+        const unchangedState =
+          unchangedMetrics && previous.status === row.status;
+        if (!unchangedState) {
+          historySnapshots.push({
+            shipmentId,
+            varianceType: row.varianceType,
+            estimatedEtb: row.estimatedEtb,
+            actualEtb: row.actualEtb,
+            varianceEtb: row.varianceEtb,
+            variancePct: row.variancePct,
+            status: row.status,
+            eventType: 'evaluated',
           });
         }
       }
@@ -190,6 +220,10 @@ export class VariancesService {
         .insert(schema.costVariances)
         .values(rows)
         .returning();
+
+      if (historySnapshots.length > 0) {
+        await tx.insert(schema.costVarianceHistory).values(historySnapshots);
+      }
 
       // 7. Notification (BR07) for pending_approval rows
       const pendingRows = insertedRows.filter(
@@ -251,20 +285,35 @@ export class VariancesService {
       );
     }
 
-    const [updated] = await this.db
-      .update(schema.costVariances)
-      .set({
-        status: 'approved',
-        approverId: actor.id,
-        decidedAt: new Date().toISOString(),
+    return this.db.transaction(async (tx: any) => {
+      const [updated] = await tx
+        .update(schema.costVariances)
+        .set({
+          status: 'approved',
+          approverId: actor.id,
+          decidedAt: new Date().toISOString(),
+          comment: comment || null,
+        })
+        .where(eq(schema.costVariances.id, varianceId))
+        .returning();
+
+      if (!updated) throw new NotFoundException('Variance not found');
+
+      await tx.insert(schema.costVarianceHistory).values({
+        shipmentId: updated.shipmentId,
+        varianceType: updated.varianceType,
+        estimatedEtb: updated.estimatedEtb,
+        actualEtb: updated.actualEtb,
+        varianceEtb: updated.varianceEtb,
+        variancePct: updated.variancePct,
+        status: updated.status,
+        eventType: 'approved',
+        actorId: actor.id,
         comment: comment || null,
-      })
-      .where(eq(schema.costVariances.id, varianceId))
-      .returning();
+      });
 
-    if (!updated) throw new NotFoundException('Variance not found');
-
-    return updated;
+      return updated;
+    });
   }
 
   async reject(varianceId: string, actor: any, comment?: string) {
@@ -274,20 +323,35 @@ export class VariancesService {
       );
     }
 
-    const [updated] = await this.db
-      .update(schema.costVariances)
-      .set({
-        status: 'rejected',
-        approverId: actor.id,
-        decidedAt: new Date().toISOString(),
+    return this.db.transaction(async (tx: any) => {
+      const [updated] = await tx
+        .update(schema.costVariances)
+        .set({
+          status: 'rejected',
+          approverId: actor.id,
+          decidedAt: new Date().toISOString(),
+          comment: comment || null,
+        })
+        .where(eq(schema.costVariances.id, varianceId))
+        .returning();
+
+      if (!updated) throw new NotFoundException('Variance not found');
+
+      await tx.insert(schema.costVarianceHistory).values({
+        shipmentId: updated.shipmentId,
+        varianceType: updated.varianceType,
+        estimatedEtb: updated.estimatedEtb,
+        actualEtb: updated.actualEtb,
+        varianceEtb: updated.varianceEtb,
+        variancePct: updated.variancePct,
+        status: updated.status,
+        eventType: 'rejected',
+        actorId: actor.id,
         comment: comment || null,
-      })
-      .where(eq(schema.costVariances.id, varianceId))
-      .returning();
+      });
 
-    if (!updated) throw new NotFoundException('Variance not found');
-
-    return updated;
+      return updated;
+    });
   }
   @OnEvent('cost.changed')
   async handleCostChanged(payload: { shipmentId: string }) {

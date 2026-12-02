@@ -21,6 +21,7 @@ const formSchema = z.object({
   fxRate: z.number().positive('FX Rate must be greater than zero'),
   allocationMethod: z.string().min(1, 'Allocation method is required'),
   isEstimated: z.boolean(),
+  includedInInvoice: z.boolean().optional(),
   attachment: z.string().optional(),
 });
 
@@ -55,9 +56,14 @@ export function AddCostEntryForm({
       fxRate: 1.0,
       allocationMethod: 'by_value',
       isEstimated: false,
+      includedInInvoice: false,
       attachment: '',
     },
   });
+
+  const selectedCategoryId = form.watch('costCategoryId');
+  const isInsuranceCategory =
+    categories?.find((c) => c.id === selectedCategoryId)?.code === 'INSURANCE';
 
   useEffect(() => {
     if (isOpen) {
@@ -73,12 +79,12 @@ export function AddCostEntryForm({
         fxRate: 1.0,
         allocationMethod: 'by_value',
         isEstimated: false,
+        includedInInvoice: false,
         attachment: '',
       });
     }
   }, [isOpen, form]);
 
-  const selectedCategoryId = form.watch('costCategoryId');
   const currency = form.watch('currency');
   const fxRate = form.watch('fxRate');
   const amountForeign = form.watch('amountForeign');
@@ -181,6 +187,9 @@ export function AddCostEntryForm({
         id: shipmentId,
         data: {
           ...data,
+          includedInInvoice: isInsuranceCategory
+            ? Boolean(data.includedInInvoice)
+            : false,
           amountEtb: computedEtb,
         },
       });
@@ -346,6 +355,28 @@ export function AddCostEntryForm({
             />
           </label>
         </div>
+
+        {isInsuranceCategory && (
+          <div className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+            <label className="flex items-start gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                {...form.register('includedInInvoice')}
+                className="mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 h-4 w-4"
+              />
+              <span>
+                <strong>
+                  {localize('Premium already included in the supplier invoice')}
+                </strong>
+                <span className="block text-blue-800">
+                  {localize(
+                    'Tick this for CIF invoices that already include insurance. The entry is kept as evidence but is not added to landed cost again.',
+                  )}
+                </span>
+              </span>
+            </label>
+          </div>
+        )}
 
         <Input
           label={localize('Attachment URL (Optional)')}

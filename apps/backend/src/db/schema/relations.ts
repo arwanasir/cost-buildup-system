@@ -67,19 +67,43 @@ export const usersRelations = relations(schema.users, ({ one, many }) => ({
   }),
   auditLogs: many(schema.auditLedger, { relationName: 'auditActor' }),
   notifications: many(schema.notifications),
+  createdSupplierPayments: many(schema.supplierPayments, {
+    relationName: 'supplierPaymentCreatedBy',
+  }),
 }));
 
 export const suppliersRelations = relations(schema.suppliers, ({ many }) => ({
   purchaseOrders: many(schema.importPurchaseOrders),
   bankAccounts: many(schema.suppliersBankAccounts),
+  payments: many(schema.supplierPayments),
 }));
 
 export const suppliersBankAccountsRelations = relations(
   schema.suppliersBankAccounts,
-  ({ one }) => ({
+  ({ one, many }) => ({
     supplier: one(schema.suppliers, {
       fields: [schema.suppliersBankAccounts.supplierId],
       references: [schema.suppliers.id],
+    }),
+    payments: many(schema.supplierPayments),
+  }),
+);
+
+export const supplierPaymentsRelations = relations(
+  schema.supplierPayments,
+  ({ one }) => ({
+    supplier: one(schema.suppliers, {
+      fields: [schema.supplierPayments.supplierId],
+      references: [schema.suppliers.id],
+    }),
+    bankAccount: one(schema.suppliersBankAccounts, {
+      fields: [schema.supplierPayments.supplierBankAccountId],
+      references: [schema.suppliersBankAccounts.id],
+    }),
+    createdByUser: one(schema.users, {
+      fields: [schema.supplierPayments.createdBy],
+      references: [schema.users.id],
+      relationName: 'supplierPaymentCreatedBy',
     }),
   }),
 );
@@ -460,6 +484,21 @@ export const costVariancesRelations = relations(
       fields: [schema.costVariances.approverId],
       references: [schema.users.id],
       relationName: 'varianceApprovedBy',
+    }),
+  }),
+);
+
+export const costVarianceHistoryRelations = relations(
+  schema.costVarianceHistory,
+  ({ one }) => ({
+    shipment: one(schema.importShipments, {
+      fields: [schema.costVarianceHistory.shipmentId],
+      references: [schema.importShipments.id],
+    }),
+    actor: one(schema.users, {
+      fields: [schema.costVarianceHistory.actorId],
+      references: [schema.users.id],
+      relationName: 'varianceHistoryActor',
     }),
   }),
 );

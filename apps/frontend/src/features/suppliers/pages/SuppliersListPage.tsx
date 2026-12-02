@@ -107,7 +107,13 @@ export function SuppliersListPage({
     {
       header: 'Actions',
       accessor: (row: Supplier) => (
-        <div className="flex gap-2">
+        <div className="flex gap-3">
+          <Link
+            to={`/suppliers/${row.id}`}
+            className="text-teal-700 hover:text-teal-900 font-medium text-sm"
+          >
+            <LocalizedText text="View" />
+          </Link>
           <PermissionGate permission="suppliers:write">
             <button
               type="button"

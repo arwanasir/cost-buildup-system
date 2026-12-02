@@ -300,6 +300,15 @@ export function GoodsReceiptDetailPage() {
                       }
                     />
                   </th>
+                  <th className="px-4 py-3 text-right text-xs font-bold text-gray-600 uppercase">
+                    <LocalizedText text={'Accepted Qty'} />
+                  </th>
+                  <th className="px-4 py-3 text-right text-xs font-bold text-gray-600 uppercase">
+                    <LocalizedText text={'Rejected Qty'} />
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase">
+                    <LocalizedText text={'Rejection Reason'} />
+                  </th>
                   <th className="px-4 py-3 text-center text-xs font-bold text-gray-600 uppercase">
                     <LocalizedText
                       text={'\n                    Status\n                  '}
@@ -345,6 +354,15 @@ export function GoodsReceiptDetailPage() {
                     </td>
                     <td className="px-4 py-3 text-sm text-right text-gray-600">
                       {parseFloat(item.receivedQuantity).toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-right font-medium text-emerald-700">
+                      {parseFloat(item.acceptedQuantity || '0').toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-right font-medium text-rose-700">
+                      {parseFloat(item.rejectedQuantity || '0').toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-600">
+                      {item.rejectionReason || '—'}
                     </td>
                     <td className="px-4 py-3 text-center">
                       {item.inspectionResult === 'accepted' ? (

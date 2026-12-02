@@ -208,6 +208,29 @@ describe('CostEntries & Summary Services', () => {
     );
   });
 
+  it('rejects the included-in-invoice flag on non-insurance categories', async () => {
+    dbMock.select.mockReturnValue({
+      from: jest.fn().mockReturnValue({
+        where: jest
+          .fn()
+          .mockResolvedValue([{ id: 'freight-cat', code: 'FREIGHT' }]),
+      }),
+    });
+
+    await expect(
+      costEntriesService.create(
+        {
+          costCategoryId: 'freight-cat',
+          amountForeign: 100,
+          currency: 'ETB',
+          fxRate: 1,
+          includedInInvoice: true,
+        } as any,
+        'user-1',
+      ),
+    ).rejects.toThrow('Only Insurance entries can be marked');
+  });
+
   it('rejects adding a category that is already synced from LC or Customs', async () => {
     dbMock.select.mockReturnValue({
       from: jest.fn((table) => {

@@ -50,6 +50,7 @@ export function GoodsReceiptFormPage() {
         acceptedQuantity: string;
         rejectedQuantity: string;
         rejectionReason: string;
+        lotBatchReference: string;
       }
     >
   >({});
@@ -65,6 +66,7 @@ export function GoodsReceiptFormPage() {
           acceptedQuantity: item.shippedQuantity.toString(),
           rejectedQuantity: '0',
           rejectionReason: '',
+          lotBatchReference: '',
         };
       });
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -110,6 +112,7 @@ export function GoodsReceiptFormPage() {
         acceptedQuantity: parseFloat(state.acceptedQuantity || '0').toString(),
         rejectedQuantity: parseFloat(state.rejectedQuantity || '0').toString(),
         rejectionReason: state.rejectionReason || undefined,
+        lotBatchReference: state.lotBatchReference.trim() || undefined,
       };
     });
 
@@ -359,6 +362,18 @@ export function GoodsReceiptFormPage() {
                           }
                         />
                       </h5>
+                      <Input
+                        label={localize('Lot / Batch Reference (optional)')}
+                        placeholder={localize('Defaults to the GRN number')}
+                        value={state.lotBatchReference}
+                        onChange={(e) =>
+                          handleItemChange(
+                            item.id,
+                            'lotBatchReference',
+                            e.target.value,
+                          )
+                        }
+                      />
                       <Select
                         value={state.inspectionResult}
                         onChange={(e) =>

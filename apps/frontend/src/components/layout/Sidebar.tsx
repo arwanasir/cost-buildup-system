@@ -60,6 +60,7 @@ export function Sidebar({
   const canSeeLogistics = hasAny(['shipment:read', 'customs:read']);
   const canSeeCosting = hasAny([
     'cost:read',
+    'supplier_payments:read',
     'grn:read',
     'variance:read',
     ...REPORT_PERMISSIONS,
@@ -206,6 +207,9 @@ export function Sidebar({
               <PermissionGate permission="cost:read">
                 {item('/cost-buildup', 'Cost Buildup', 'costs')}
                 {item('/landed-cost', 'Landed Cost', 'layers')}
+              </PermissionGate>
+              <PermissionGate permission="supplier_payments:read">
+                {item('/supplier-payments', 'Supplier Payments', 'bank')}
               </PermissionGate>
               <PermissionGate permission="grn:read">
                 {item('/goods-receipts', 'Goods Receipts', 'receipt')}

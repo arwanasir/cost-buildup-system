@@ -58,6 +58,12 @@ export class CostEntriesService {
         );
       }
 
+      if (dto.includedInInvoice && category.code !== 'INSURANCE') {
+        throw new BadRequestException(
+          'Only Insurance entries can be marked as already included in the supplier invoice value.',
+        );
+      }
+
       // 2b. Prevent duplicate cost entries and re-entry of already synced charges
       if (dto.shipmentId) {
         const existingEntries = await tx
@@ -178,6 +184,7 @@ export class CostEntriesService {
           allocationMethod:
             dto.allocationMethod || category.defaultAllocationMethod,
           isEstimated: dto.isEstimated,
+          includedInInvoice: dto.includedInInvoice ?? false,
           isItemSpecific: dto.allocationMethod === 'item_specific',
           attachmentKey,
           hasFxWarning: fxResult.hasFxWarning,
@@ -409,6 +416,7 @@ export class CostEntriesService {
           amountEtb: negativeAmountEtb,
           allocationMethod: entry.allocationMethod,
           isEstimated: entry.isEstimated,
+          includedInInvoice: entry.includedInInvoice,
           isItemSpecific: entry.isItemSpecific,
           shipmentItemId: entry.shipmentItemId,
           source: entry.source,

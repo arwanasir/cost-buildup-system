@@ -36,6 +36,7 @@ export class CostSummaryService {
           and(
             eq(schema.importCostEntries.shipmentId, shipmentId),
             ne(schema.importCostEntries.source, 'commercial_invoice'),
+            eq(schema.importCostEntries.includedInInvoice, false),
           ),
         );
 

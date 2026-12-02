@@ -123,6 +123,7 @@ export class GoodsReceiptsService {
           inspectionResult: item.inspectionResult,
           rejectionReason: item.rejectionReason,
           quarantineFlag: rej.greaterThan(0),
+          lotBatchReference: item.lotBatchReference?.trim() || null,
           // Defaulting to 0; will be over-written upon actual inventory posting / landed cost finalisation
           perUnitLandedCostEtb: '0.0000',
           lineValueEtb: '0.0000',
