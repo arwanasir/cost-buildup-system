@@ -237,7 +237,7 @@ describe('VariancesService - Evaluate', () => {
     const [type, entity, params] = notificationsMock.notifyRoles.mock.calls[0];
     expect(type).toBe('variance');
     expect(entity.type).toBe('import_shipment');
-    expect(params.amount).toContain('above the 2');
+    expect(params.amount).toContain('more than 2');
     expect(params.amount).toContain('freight');
   });
 

@@ -207,7 +207,9 @@ export class VariancesService {
           new Decimal(String(previous.estimatedEtb)).equals(row.estimatedEtb) &&
           new Decimal(String(previous.actualEtb)).equals(row.actualEtb) &&
           (previous.varianceEtb == null ||
-            new Decimal(String(previous.varianceEtb)).equals(row.varianceEtb)) &&
+            new Decimal(String(previous.varianceEtb)).equals(
+              row.varianceEtb,
+            )) &&
           (previous.variancePct == null ||
             new Decimal(String(previous.variancePct)).equals(row.variancePct));
 
@@ -276,7 +278,7 @@ export class VariancesService {
       );
       if (pendingRows.length > 0) {
         const pendingTypes = pendingRows
-          .map((r: any) => r.varianceType)
+          .map((r: any) => String(r.varianceType).replace(/_/g, ' '))
           .join(', ');
 
         afterCommit.push(() =>
@@ -285,7 +287,7 @@ export class VariancesService {
             { type: 'import_shipment', id: shipmentId },
             {
               entityName: `Shipment ${shipment.shipmentNumber}`,
-              amount: `${pendingTypes} (above the ${thresholdPct.toString()}% threshold)`,
+              amount: `${pendingTypes} (more than ${thresholdPct.toString()}% away from the estimate)`,
             },
           ),
         );

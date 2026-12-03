@@ -22,6 +22,7 @@ interface AuditLog {
   entityId: string;
   action: string;
   actorId: string;
+  actorName?: string | null;
   beforeValue: any;
   afterValue: any;
   occurredAt: string;
@@ -40,6 +41,79 @@ const ENTITY_TYPES = [
   { label: 'Supplier', value: 'suppliers' },
   { label: 'Supplier Payment', value: 'supplierPayments' },
 ];
+
+function humaniseField(key: string): string {
+  return key
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function displayValue(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (Array.isArray(value)) return value.map(displayValue).join(', ');
+  if (typeof value === 'object') {
+    return Object.entries(value as Record<string, unknown>)
+      .map(([k, v]) => `${humaniseField(k)}: ${displayValue(v)}`)
+      .join('; ');
+  }
+  return String(value);
+}
+
+/** Before/after values as a readable table of changed fields. */
+function AuditDiff({ before, after }: { before: any; after: any }) {
+  const isRecord = (v: unknown): v is Record<string, unknown> =>
+    !!v && typeof v === 'object' && !Array.isArray(v);
+  const b = isRecord(before) ? before : {};
+  const a = isRecord(after) ? after : {};
+  const keys = Array.from(new Set([...Object.keys(b), ...Object.keys(a)]));
+  const changed =
+    isRecord(before) && isRecord(after)
+      ? keys.filter((k) => displayValue(b[k]) !== displayValue(a[k]))
+      : keys;
+
+  if (changed.length === 0) {
+    return (
+      <p className="text-sm text-gray-500">
+        <LocalizedText text="No field changes were recorded for this entry." />
+      </p>
+    );
+  }
+
+  return (
+    <div className="max-h-96 overflow-auto rounded-md border border-gray-200">
+      <table className="min-w-full text-sm">
+        <thead className="bg-gray-50 text-left text-xs uppercase text-gray-600">
+          <tr>
+            <th className="px-3 py-2">
+              <LocalizedText text="Field" />
+            </th>
+            <th className="px-3 py-2">
+              <LocalizedText text="Before State" />
+            </th>
+            <th className="px-3 py-2">
+              <LocalizedText text="After State" />
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-gray-100">
+          {changed.map((key) => (
+            <tr key={key}>
+              <td className="px-3 py-2 font-medium text-gray-800">
+                {humaniseField(key)}
+              </td>
+              <td className="px-3 py-2 text-red-700">{displayValue(b[key])}</td>
+              <td className="px-3 py-2 text-green-700">
+                {displayValue(a[key])}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 export function AuditLogPage() {
   const localize = useUiText();
@@ -123,10 +197,13 @@ export function AuditLogPage() {
       ),
     },
     {
-      header: 'Actor ID',
-      accessor: (row: AuditLog) => (
-        <span className="font-mono text-xs">{row.actorId}</span>
-      ),
+      header: 'User',
+      accessor: (row: AuditLog) =>
+        row.actorName ? (
+          <span title={row.actorId}>{row.actorName}</span>
+        ) : (
+          <span className="font-mono text-xs">{row.actorId}</span>
+        ),
     },
     {
       header: 'Payload',
@@ -234,36 +311,10 @@ export function AuditLogPage() {
           title={`${localize(selectedLog.action.replace(/_/g, ' '))} - ${localize(selectedLog.entityType.replace(/_/g, ' '))}`}
         >
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row gap-4">
-              <div className="flex-1">
-                <h4 className="text-sm font-medium text-gray-700 mb-2 border-b pb-1">
-                  <LocalizedText
-                    text={'\n                  Before State\n                '}
-                  />
-                </h4>
-                <div className="bg-gray-50 p-4 rounded-md border border-gray-200 overflow-x-auto max-h-96 overflow-y-auto">
-                  <pre className="text-xs font-mono text-red-700">
-                    {selectedLog.beforeValue
-                      ? JSON.stringify(selectedLog.beforeValue, null, 2)
-                      : 'null'}
-                  </pre>
-                </div>
-              </div>
-              <div className="flex-1">
-                <h4 className="text-sm font-medium text-gray-700 mb-2 border-b pb-1">
-                  <LocalizedText
-                    text={'\n                  After State\n                '}
-                  />
-                </h4>
-                <div className="bg-gray-50 p-4 rounded-md border border-gray-200 overflow-x-auto max-h-96 overflow-y-auto">
-                  <pre className="text-xs font-mono text-green-700">
-                    {selectedLog.afterValue
-                      ? JSON.stringify(selectedLog.afterValue, null, 2)
-                      : 'null'}
-                  </pre>
-                </div>
-              </div>
-            </div>
+            <AuditDiff
+              before={selectedLog.beforeValue}
+              after={selectedLog.afterValue}
+            />
 
             <div className="mt-5 sm:mt-6">
               <Button onClick={() => setSelectedLog(null)} className="w-full">

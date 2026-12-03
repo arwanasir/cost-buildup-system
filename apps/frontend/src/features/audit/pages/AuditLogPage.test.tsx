@@ -64,15 +64,14 @@ describe('AuditLogPage', () => {
     const beforeStr = JSON.stringify({ valueNumeric: '1000' }, null, 2);
     const afterStr = JSON.stringify({ valueNumeric: '2000' }, null, 2);
 
-    expect(screen.getByText(/valueNumeric.*1000/s)).toBeInTheDocument();
-    expect(screen.getByText(/valueNumeric.*2000/s)).toBeInTheDocument();
+    expect(screen.getByText('Value Numeric')).toBeInTheDocument();
+    expect(screen.getByText('1000')).toBeInTheDocument();
+    expect(screen.getByText('2000')).toBeInTheDocument();
 
     // Close modal
     fireEvent.click(screen.getByText('Close Viewer'));
     await waitFor(() => {
-      expect(
-        screen.queryByText('Before State'),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByText('Before State')).not.toBeInTheDocument();
     });
   });
 
