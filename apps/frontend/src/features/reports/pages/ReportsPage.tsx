@@ -325,6 +325,7 @@ export function ReportsPage() {
               ) : (
                 <ReportTable
                   columns={reportData.columns}
+                  labels={reportData.labels}
                   rows={reportData.rows}
                   totals={reportData.totals}
                   expandableRow={
