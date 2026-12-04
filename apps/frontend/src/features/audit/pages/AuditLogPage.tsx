@@ -42,6 +42,30 @@ const ENTITY_TYPES = [
   { label: 'Supplier Payment', value: 'supplierPayments' },
 ];
 
+const ENTITY_LABELS: Record<string, string> = {
+  users: 'User',
+  importPurchaseOrders: 'Purchase Order',
+  importShipments: 'Import Shipment',
+  importCostEntries: 'Cost Entry',
+  letterOfCredits: 'Letter of Credit',
+  lettersOfCredit: 'Letter of Credit',
+  goodsReceipts: 'Goods Receipt',
+  customsDeclarations: 'Customs Declaration',
+  suppliers: 'Supplier',
+  supplierPayments: 'Supplier Payment',
+  policySettings: 'Policy Setting',
+  tariffs: 'Tariff',
+};
+
+function entityLabel(type: string): string {
+  if (ENTITY_LABELS[type]) return ENTITY_LABELS[type];
+  return type
+    .replace(/_/g, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+}
+
 function humaniseField(key: string): string {
   return key
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
@@ -189,11 +213,16 @@ export function AuditLogPage() {
         </Badge>
       ),
     },
-    { header: 'Entity Type', accessor: 'entityType' as keyof AuditLog },
+    {
+      header: 'Entity Type',
+      accessor: (row: AuditLog) => entityLabel(row.entityType),
+    },
     {
       header: 'Entity ID',
       accessor: (row: AuditLog) => (
-        <span className="font-mono text-xs">{row.entityId}</span>
+        <span className="font-mono text-xs" title={row.entityId}>
+          {row.entityId ? `#${row.entityId.slice(0, 8)}` : '-'}
+        </span>
       ),
     },
     {
@@ -252,7 +281,7 @@ export function AuditLogPage() {
           />
           <Input
             label={localize('Entity ID')}
-            placeholder={localize('UUID...')}
+            placeholder={localize('Paste a full reference code')}
             value={filters.entity_id}
             onChange={(e) =>
               setFilters({ ...filters, entity_id: e.target.value })
@@ -260,7 +289,7 @@ export function AuditLogPage() {
           />
           <Input
             label={localize('Actor ID')}
-            placeholder={localize('UUID...')}
+            placeholder={localize('Paste a full reference code')}
             value={filters.actor_id}
             onChange={(e) =>
               setFilters({ ...filters, actor_id: e.target.value })
@@ -308,7 +337,7 @@ export function AuditLogPage() {
         <Modal
           isOpen={true}
           onClose={() => setSelectedLog(null)}
-          title={`${localize(selectedLog.action.replace(/_/g, ' '))} - ${localize(selectedLog.entityType.replace(/_/g, ' '))}`}
+          title={`${localize(selectedLog.action.replace(/_/g, ' '))} - ${localize(entityLabel(selectedLog.entityType))}`}
         >
           <div className="space-y-4">
             <AuditDiff

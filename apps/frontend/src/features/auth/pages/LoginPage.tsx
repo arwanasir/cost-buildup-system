@@ -60,8 +60,10 @@ export function LoginPage() {
           );
         } else if (status === 401) {
           setGlobalError('Invalid email or password.');
+        } else if (!err.response) {
+          setGlobalError('Cannot reach the server. Please check your connection and try again.');
         } else {
-          setGlobalError('An unexpected error occurred. Please try again.');
+          setGlobalError('Something went wrong on our side. Please try again in a moment.');
         }
       } else {
         setGlobalError('Network error. Please check your connection.');

@@ -46,8 +46,8 @@ describe('AuditLogPage', () => {
     renderWithProviders(<AuditLogPage />);
 
     // Wait for the table to populate
-    expect(await screen.findByText('setting-id-123')).toBeInTheDocument();
-    expect(screen.getByText('po-456')).toBeInTheDocument();
+    expect(await screen.findByText('#setting-')).toBeInTheDocument();
+    expect(screen.getByText('#po-456')).toBeInTheDocument();
 
     // Check Badges
     expect(screen.getByText('UPDATE')).toBeInTheDocument();
@@ -88,7 +88,7 @@ describe('AuditLogPage', () => {
     });
 
     // Fill filter
-    const entityInputs = screen.getAllByPlaceholderText('UUID...');
+    const entityInputs = screen.getAllByPlaceholderText('Paste a full reference code');
     fireEvent.change(entityInputs[0], { target: { value: 'test-entity' } }); // Note: this selects the first placeholder, which is Entity ID
 
     fireEvent.click(screen.getByText('Filter'));

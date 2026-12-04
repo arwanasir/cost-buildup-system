@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { DRIZZLE, DrizzleDB } from '@/db/db.token';
 import * as schema from '@/db/schema';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { UpdateShipmentStatusDto } from './dto/update-shipment-status.dto';
 
 @Injectable()
@@ -61,6 +61,22 @@ export class ShipmentStatusService {
         }
         if (dto.actualArrivalDate) {
           updateData.actualArrivalDate = dto.actualArrivalDate;
+        }
+      }
+
+      // Clearing is only possible through customs release: a released
+      // declaration must exist for this shipment (SRS FR-05 customs workflow).
+      if (newStatus === 'cleared') {
+        const released = await tx.query.customsDeclarations.findFirst({
+          where: and(
+            eq(schema.customsDeclarations.shipmentId, shipmentId),
+            eq(schema.customsDeclarations.status, 'released'),
+          ),
+        });
+        if (!released) {
+          throw new BadRequestException(
+            'A shipment can only be marked as cleared after its customs declaration has been released.',
+          );
         }
       }
 

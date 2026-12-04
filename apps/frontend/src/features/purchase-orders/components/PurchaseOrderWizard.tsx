@@ -161,6 +161,22 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
   } = useForm<PoFormData>({
     resolver: zodResolver(poWizardSchema),
     mode: 'onBlur',
+    defaultValues: {
+      supplierId: '',
+      incoterm: 'FOB',
+      countryOfOrigin: '',
+      estimatedShipmentDate: '',
+      estimatedArrivalDate: '',
+      currency: 'USD',
+      fxRate: 1,
+      portOfLoading: '',
+      portOfDestination: '',
+      notes: '',
+      lines: [{ itemId: '', quantity: 0, unitOfMeasure: 'PCS', unitPrice: 0 }],
+      estimatedFreightEtb: 0,
+      estimatedInsuranceEtb: 0,
+      estimatedOtherChargesEtb: 0,
+    },
   });
 
   const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
