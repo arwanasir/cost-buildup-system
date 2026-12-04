@@ -250,8 +250,7 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
     );
 
     const matchedTariff = tariffs?.find(
-      (t) =>
-        normalizeHsCode(t.hsCode) === normalizeHsCode(item.defaultHsCode),
+      (t) => normalizeHsCode(t.hsCode) === normalizeHsCode(item.defaultHsCode),
     );
     const resolvedHsCode =
       matchedTariff?.hsCode || item.defaultHsCode?.trim() || '';
@@ -672,7 +671,10 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
                 );
 
                 const uomOptions = Array.from(
-                  new Set([...UOM_OPTIONS, ...(selectedUom ? [selectedUom] : [])]),
+                  new Set([
+                    ...UOM_OPTIONS,
+                    ...(selectedUom ? [selectedUom] : []),
+                  ]),
                 ).map((uom) => ({
                   label: uom,
                   value: uom,
