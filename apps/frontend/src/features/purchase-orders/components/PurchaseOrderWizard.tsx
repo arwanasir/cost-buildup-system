@@ -940,7 +940,7 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
                   />
                   <LocalizedText text={' '} />
                   <span className="font-mono">
-                    USD {approvalValueUsd.toFixed(2)}
+                    USD {approvalValueUsd.toFixed(4)}
                   </span>
                   <LocalizedText
                     text={

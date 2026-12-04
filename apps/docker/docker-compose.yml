@@ -40,13 +40,39 @@ services:
 
     ports:
       - "5432:5432"
+    command:
+      - postgres
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=test ! -f /wal_archive/%f && cp %p /wal_archive/%f
+      - -c
+      - archive_timeout=900
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - wal_archive:/wal_archive
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - cost_buildup_network
+
+  db-backup:
+    image: postgres:16-alpine
+    container_name: cost_buildup_db_backup
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    entrypoint: ["sh", "/scripts/backup.sh"]
+    volumes:
+      - ./backup:/scripts:ro
+      - db_backups:/backups
+      - wal_archive:/wal_archive
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
       - cost_buildup_network
 
@@ -131,6 +157,10 @@ volumes:
     name: pgdata
   miniodata:
     name: miniodata
+  db_backups:
+    name: db_backups
+  wal_archive:
+    name: wal_archive
 
 networks:
   cost_buildup_network:
