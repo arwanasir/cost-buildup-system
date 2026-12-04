@@ -393,6 +393,16 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
     }
   }
 
+  if (
+    !fxWarning &&
+    !latestRate &&
+    watchCurrency &&
+    watchCurrency !== 'ETB' &&
+    Number(watchFxRate) === 1
+  ) {
+    fxWarning = `No NBE rate is on file for ${watchCurrency}. Please enter today's ${watchCurrency} to ETB rate - 1 would value this order at the foreign amount.`;
+  }
+
   // Cost Computations
   const totalFobFcx = lines.reduce(
     (acc, line) =>

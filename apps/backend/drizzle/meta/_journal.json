@@ -176,6 +176,13 @@
       "when": 1796083380000,
       "tag": "0024_shipment_purchase_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796083440000,
+      "tag": "0025_procurement_read_rates_settings",
+      "breakpoints": true
     }
   ]
 }
