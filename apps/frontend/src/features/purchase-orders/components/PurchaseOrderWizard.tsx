@@ -175,6 +175,7 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
   const watchInsurance = watch('estimatedInsuranceEtb');
 
   const { data: latestRate } = useLatestExchangeRate(watchCurrency);
+  const { data: usdRate } = useLatestExchangeRate('USD');
 
   useEffect(() => {
     if (isOpen) {
@@ -438,13 +439,18 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
     totalDutyPreview = totalDutyPreview.plus(lineCifEtb.mul(dutyRate));
   });
 
-  // Approver Determination
-  const approvalValueEtb = totalFobEtb;
+  // Approver Determination (FR-02.2): thresholds are in USD, same as the server.
+  let approvalValueUsd = totalFobEtb;
+  if (watchCurrency === 'USD') {
+    approvalValueUsd = totalFobFcx;
+  } else if (usdRate?.rate && parseFloat(usdRate.rate) > 0) {
+    approvalValueUsd = totalFobEtb.div(usdRate.rate);
+  }
 
   let requiredRole = 'Finance Officer';
-  if (approvalValueEtb.gte(threshold1) && approvalValueEtb.lte(threshold2)) {
+  if (approvalValueUsd.gte(threshold1) && approvalValueUsd.lte(threshold2)) {
     requiredRole = 'Finance Manager';
-  } else if (approvalValueEtb.gte(threshold2)) {
+  } else if (approvalValueUsd.gt(threshold2)) {
     requiredRole = 'General Manager';
   }
 
@@ -916,7 +922,7 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
                   />
                   <LocalizedText text={' '} />
                   <span className="font-mono">
-                    ETB {approvalValueEtb.toFixed(4)}
+                    USD {approvalValueUsd.toFixed(2)}
                   </span>
                   <LocalizedText
                     text={

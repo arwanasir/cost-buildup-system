@@ -522,7 +522,13 @@ export function PurchaseOrderDetailPage() {
                               />
                               <span className="font-medium text-gray-900">
                                 {approval.approver?.fullName ||
-                                  approval.requiredRole}
+                                  (approval.requiredRole
+                                    ? `the ${String(approval.requiredRole)
+                                        .replace(/_/g, ' ')
+                                        .replace(/\b\w/g, (c: string) =>
+                                          c.toUpperCase(),
+                                        )}`
+                                    : '')}
                               </span>
                             </p>
                             {approval.comment && (
