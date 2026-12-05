@@ -9,10 +9,18 @@ async function main() {
   console.log(
     ` Running database seed sequence (Type: ${seedType || 'default'})...\n`,
   );
+  const production = process.env.NODE_ENV === 'production';
+  if (production && (seedType === 'demo' || seedType === 'perf')) {
+    throw new Error(
+      `Refusing to seed "${seedType}" data when NODE_ENV=production.`,
+    );
+  }
   await seedReferenceData();
   await seedTariffAndFxData();
 
-  if (seedType === 'perf') {
+  if (production) {
+    // Production gets reference data and the first admin only.
+  } else if (seedType === 'perf') {
     await seedPerfData();
   } else if (seedType === 'demo') {
     await seedDemoData();

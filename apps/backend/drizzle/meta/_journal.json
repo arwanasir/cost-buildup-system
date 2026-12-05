@@ -183,6 +183,13 @@
       "when": 1796083440000,
       "tag": "0025_procurement_read_rates_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796083500000,
+      "tag": "0026_users_must_change_password",
+      "breakpoints": true
     }
   ]
 }

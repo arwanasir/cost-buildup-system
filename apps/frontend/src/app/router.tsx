@@ -1,6 +1,6 @@
 import React from 'react';
 import { createBrowserRouter } from 'react-router-dom';
-import { LoginPage } from '@/features/auth';
+import { LoginPage, ChangePasswordPage } from '@/features/auth';
 import { DashboardPage } from '@/features/dashboard';
 import {
   SuppliersListPage,
@@ -50,6 +50,14 @@ export const router = createBrowserRouter([
   {
     path: '/login',
     element: <LoginPage />,
+  },
+  {
+    path: '/change-password',
+    element: (
+      <ProtectedRoute>
+        <ChangePasswordPage />
+      </ProtectedRoute>
+    ),
   },
   {
     path: '/',

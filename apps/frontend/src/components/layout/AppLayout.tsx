@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { AppIcon } from './AppIcon';
 import { useAuthStore } from '@/store/auth.store';
@@ -155,6 +155,16 @@ export function AppLayout() {
                 </p>
               </div>
             </div>
+
+            <Link
+              to="/change-password"
+              title="Change password"
+              className="ml-1 rounded-lg px-2 py-1.5 text-sm font-medium hover:bg-slate-500/10"
+              style={{ color: 'var(--app-muted)' }}
+            >
+              <span className="hidden sm:inline">Password</span>
+              <span className="sm:hidden">🔑</span>
+            </Link>
 
             {/* Logout */}
             <button

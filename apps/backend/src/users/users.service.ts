@@ -60,6 +60,7 @@ export class UsersService {
           'en') as (typeof schema.users.$inferInsert)['preferredLanguage'],
         telegramChatId: createUserDto.telegramChatId || null,
         passwordHash,
+        mustChangePassword: true,
         isActive: true,
       })
       .returning();

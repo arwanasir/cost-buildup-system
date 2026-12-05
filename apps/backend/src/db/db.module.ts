@@ -19,17 +19,24 @@ const poolProvider: Provider = {
   provide: DATABASE_POOL,
   inject: [ConfigService],
   useFactory: (configService: ConfigService) => {
-    const connectionString =
-      configService.get<string>('DATABASE_URL') ||
-      'postgres://postgres:postgres123@localhost:5432/cost_buildup_db';
+    const connectionString = configService.get<string>('database.url');
+    if (!connectionString) {
+      throw new Error(
+        'Database connection is not configured. Set DATABASE_URL or the POSTGRES_* variables.',
+      );
+    }
+    // Encrypted DB connections are mandatory in production. Set
+    // DATABASE_SSL=false only when Postgres runs on the same private network
+    // (for example the bundled docker-compose.prod.yml).
     const production = configService.get<string>('NODE_ENV') === 'production';
+    const useSsl = production && process.env.DATABASE_SSL !== 'false';
     return new Pool({
       connectionString,
-      ...(production
+      ...(useSsl
         ? {
             ssl: {
               rejectUnauthorized: true,
-              minVersion: 'TLSv1.3' as const,
+              minVersion: 'TLSv1.2' as const,
             },
           }
         : {}),

@@ -47,14 +47,23 @@ async function bootstrap() {
     }),
   );
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('Cost Buildup System API')
-    .setDescription('The API documentation for the Import Cost Buildup System')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, document);
+  // API docs are for development only; do not expose the API surface in production
+  // unless explicitly enabled.
+  if (
+    process.env.NODE_ENV !== 'production' ||
+    process.env.ENABLE_API_DOCS === 'true'
+  ) {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('Cost Buildup System API')
+      .setDescription(
+        'The API documentation for the Import Cost Buildup System',
+      )
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   const port = configService.get<number>('PORT') || 3000;
   await app.listen(port);
