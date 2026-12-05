@@ -3,7 +3,7 @@
 # Restores the newest dump into a scratch database, checks it has data, and
 # prints the elapsed time. Run monthly (cron / scheduler) and record the result.
 set -eu
-export PGHOST="${POSTGRES_HOST:-postgres}"
+export PGHOST="${BACKUP_DB_HOST:-postgres}"
 export PGUSER="${POSTGRES_USER}"
 export PGPASSWORD="${POSTGRES_PASSWORD}"
 SCRATCH="restore_test_$(date +%s)"
