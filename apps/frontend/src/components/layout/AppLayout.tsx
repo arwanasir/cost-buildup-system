@@ -1,3 +1,4 @@
+import { useStackedTables } from './useStackedTables';
 import { useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
@@ -52,8 +53,11 @@ export function AppLayout() {
   const { t } = useTranslation();
   const localize = useUiText();
   const { pathname } = useLocation();
+  useStackedTables();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-  const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = useState(true);
+  const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = useState(
+    () => window.innerWidth >= 1024,
+  );
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
   const displayName = user?.fullName?.trim() || user?.email || 'User';
@@ -97,7 +101,7 @@ export function AppLayout() {
               <AppIcon name="menu" className="h-5 w-5" />
             </button>
 
-            <div className="hidden min-w-0 sm:block">
+            <div className="hidden min-w-0 lg:block">
               <p
                 className="text-[10px] font-bold uppercase tracking-[.18em]"
                 style={{ color: 'var(--app-accent)' }}
@@ -163,7 +167,7 @@ export function AppLayout() {
               style={{ color: 'var(--app-muted)' }}
             >
               <span className="hidden sm:inline">Password</span>
-              <span className="sm:hidden">🔑</span>
+              <AppIcon name="shield" className="h-4 w-4 sm:hidden" />
             </Link>
 
             {/* Logout */}
