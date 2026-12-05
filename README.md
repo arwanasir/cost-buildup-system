@@ -112,6 +112,42 @@ inventory adjustments can be inspected at
 `http://localhost:3001/inventory/adjustments/{journal-id}`. The mock stores
 records in memory, so its data is cleared when the container restarts.
 
+## Production Deployment
+
+Local development uses `apps/docker/docker-compose.yml` (mock ERP, Mailpit, dev servers). Production uses a separate file with none of that.
+
+1. Copy `apps/.env.production.example` to `apps/.env.production` and replace **every** value. The backend refuses to start in production if required settings are missing or the ERP key is still the `mock_erp_key` placeholder. JWT secrets must be at least 32 random characters.
+2. Build and start (from `apps/docker`):
+
+```powershell
+docker compose -f docker-compose.prod.yml --env-file ..\.env.production up -d --build
+```
+
+3. Migrations are applied automatically each time the backend starts. Create the first administrator (one time). The generated password is printed once and must be changed at first login:
+
+```powershell
+docker compose -f docker-compose.prod.yml --env-file ..\.env.production exec -e SEED_ADMIN_EMAIL=admin@yourdomain.com backend node dist/src/db/seed/seed.js
+```
+
+   Production seeding creates reference data and that single admin only. Demo and performance seeds refuse to run when `NODE_ENV=production`.
+4. Put a TLS reverse proxy (nginx, Caddy, a cloud load balancer) in front of the backend (`127.0.0.1:3000`) and frontend (`127.0.0.1:8080`). Set `FRONTEND_URL` and `VITE_API_URL` to the public HTTPS addresses.
+5. Swagger (`/api/docs`) is disabled in production unless `ENABLE_API_DOCS=true`.
+6. Users created from the Users page receive a one-time temporary password and must change it at first login. The API rejects every other request until they do.
+
+If PostgreSQL is a managed service instead of the bundled container, remove the `postgres`, `db-backup` and `wal-archive-init` services, set `DATABASE_URL`, and leave `DATABASE_SSL` unset so connections are encrypted.
+
+## Backups and Recovery
+
+The bundled `db-backup` service takes a dump and a base backup every 6 hours and Postgres archives WAL continuously for point-in-time recovery. See `apps/docker/backup/README.md` for the restore test and recovery steps. Copy the backup volumes off the host and mirror the MinIO bucket separately.
+
+## Known Limits
+
+- Single-tenant: one deployment serves one organisation (multi-tenancy is planned, not implemented).
+- The ERP integration targets the bundled mock; a real ERP adapter must be configured for production use.
+- Point-in-time recovery steps are documented but not rehearsed on a staging copy.
+- Free hosting tiers cannot satisfy the SRS backup and recovery requirements; use a host with persistent volumes or a managed database with automated backups.
+- Load testing and an external security review have not been performed.
+
 ## Verify and Test
 
 Backend, from `apps\backend`:
