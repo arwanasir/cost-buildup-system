@@ -92,7 +92,9 @@ export class CostEntriesService {
           );
         }
 
-        const normalizedInvoice = (dto.invoiceNumber || '').trim().toLowerCase();
+        const normalizedInvoice = (dto.invoiceNumber || '')
+          .trim()
+          .toLowerCase();
         const duplicateInvoice =
           normalizedInvoice.length > 0 &&
           existingEntries.some(
@@ -123,6 +125,23 @@ export class CostEntriesService {
             }
             return true;
           });
+
+          const pendingEstimate = existingEntries.find((e: any) => {
+            if (e.costCategoryId !== dto.costCategoryId || !e.isEstimated) {
+              return false;
+            }
+            if (category.code === 'OTHER') {
+              return (
+                (e.costSubcategory || '').trim().toLowerCase() === normalizedSub
+              );
+            }
+            return true;
+          });
+          if (pendingEstimate) {
+            throw new BadRequestException(
+              `There is already an estimate for "${category.name}" on this shipment. Open that estimate and use "Mark as actual" so the cost is not counted twice.`,
+            );
+          }
 
           if (duplicateCategoryEntry) {
             throw new BadRequestException(

@@ -161,6 +161,22 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
   } = useForm<PoFormData>({
     resolver: zodResolver(poWizardSchema),
     mode: 'onBlur',
+    defaultValues: {
+      supplierId: '',
+      incoterm: 'FOB',
+      countryOfOrigin: '',
+      estimatedShipmentDate: '',
+      estimatedArrivalDate: '',
+      currency: 'USD',
+      fxRate: 1,
+      portOfLoading: '',
+      portOfDestination: '',
+      notes: '',
+      lines: [{ itemId: '', quantity: 0, unitOfMeasure: 'PCS', unitPrice: 0 }],
+      estimatedFreightEtb: 0,
+      estimatedInsuranceEtb: 0,
+      estimatedOtherChargesEtb: 0,
+    },
   });
 
   const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
@@ -175,6 +191,7 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
   const watchInsurance = watch('estimatedInsuranceEtb');
 
   const { data: latestRate } = useLatestExchangeRate(watchCurrency);
+  const { data: usdRate } = useLatestExchangeRate('USD');
 
   useEffect(() => {
     if (isOpen) {
@@ -249,8 +266,7 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
     );
 
     const matchedTariff = tariffs?.find(
-      (t) =>
-        normalizeHsCode(t.hsCode) === normalizeHsCode(item.defaultHsCode),
+      (t) => normalizeHsCode(t.hsCode) === normalizeHsCode(item.defaultHsCode),
     );
     const resolvedHsCode =
       matchedTariff?.hsCode || item.defaultHsCode?.trim() || '';
@@ -393,6 +409,16 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
     }
   }
 
+  if (
+    !fxWarning &&
+    !latestRate &&
+    watchCurrency &&
+    watchCurrency !== 'ETB' &&
+    Number(watchFxRate) === 1
+  ) {
+    fxWarning = `No NBE rate is on file for ${watchCurrency}. Please enter today's ${watchCurrency} to ETB rate - 1 would value this order at the foreign amount.`;
+  }
+
   // Cost Computations
   const totalFobFcx = lines.reduce(
     (acc, line) =>
@@ -428,13 +454,18 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
     totalDutyPreview = totalDutyPreview.plus(lineCifEtb.mul(dutyRate));
   });
 
-  // Approver Determination
-  const approvalValueEtb = totalFobEtb;
+  // Approver Determination (FR-02.2): thresholds are in USD, same as the server.
+  let approvalValueUsd = totalFobEtb;
+  if (watchCurrency === 'USD') {
+    approvalValueUsd = totalFobFcx;
+  } else if (usdRate?.rate && parseFloat(usdRate.rate) > 0) {
+    approvalValueUsd = totalFobEtb.div(usdRate.rate);
+  }
 
   let requiredRole = 'Finance Officer';
-  if (approvalValueEtb.gte(threshold1) && approvalValueEtb.lte(threshold2)) {
+  if (approvalValueUsd.gte(threshold1) && approvalValueUsd.lte(threshold2)) {
     requiredRole = 'Finance Manager';
-  } else if (approvalValueEtb.gte(threshold2)) {
+  } else if (approvalValueUsd.gt(threshold2)) {
     requiredRole = 'General Manager';
   }
 
@@ -656,7 +687,10 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
                 );
 
                 const uomOptions = Array.from(
-                  new Set([...UOM_OPTIONS, ...(selectedUom ? [selectedUom] : [])]),
+                  new Set([
+                    ...UOM_OPTIONS,
+                    ...(selectedUom ? [selectedUom] : []),
+                  ]),
                 ).map((uom) => ({
                   label: uom,
                   value: uom,
@@ -906,7 +940,7 @@ export function PurchaseOrderWizard({ isOpen, onClose }: Props) {
                   />
                   <LocalizedText text={' '} />
                   <span className="font-mono">
-                    ETB {approvalValueEtb.toFixed(4)}
+                    USD {approvalValueUsd.toFixed(4)}
                   </span>
                   <LocalizedText
                     text={

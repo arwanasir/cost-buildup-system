@@ -163,7 +163,9 @@ export function CustomsCreatePage() {
                   <div>
                     <span className="text-blue-700">PO: </span>
                     <span className="font-semibold">
-                      {shipmentContext?.poNumber ||
+                      {shipmentContext?.poNumbers?.length
+                        ? shipmentContext.poNumbers.join(', ')
+                        : shipmentContext?.poNumber ||
                         linkedPo?.poNumber ||
                         (selectedShipment as any)?.po?.poNumber ||
                         selectedShipment.poId.substring(0, 8)}

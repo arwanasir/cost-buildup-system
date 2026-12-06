@@ -98,6 +98,7 @@ export const users = pgTable('users', {
     .default('en'),
   telegramChatId: varchar('telegram_chat_id', { length: 64 }),
   isActive: boolean('is_active').notNull().default(true),
+  mustChangePassword: boolean('must_change_password').notNull().default(false),
   failedLoginCount: integer('failed_login_count').notNull().default(0),
   lockedUntil: timestamp('locked_until', {
     mode: 'string',
@@ -388,7 +389,10 @@ export const lcRequiredDocuments = pgTable(
     fileName: varchar('file_name', { length: 255 }),
     mimeType: varchar('mime_type', { length: 100 }),
     sizeBytes: integer('size_bytes'),
-    uploadedAt: timestamp('uploaded_at', { mode: 'string', withTimezone: true }),
+    uploadedAt: timestamp('uploaded_at', {
+      mode: 'string',
+      withTimezone: true,
+    }),
     uploadedBy: uuid('uploaded_by'),
   },
   (table) => [index('idx_lc_req_docs_lc_id').on(table.lcId)],

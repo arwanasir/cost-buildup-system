@@ -1,0 +1,140 @@
+# Production stack. Usage (from apps/docker):
+#   copy ..\.env.production.example to ..\.env.production and fill in real values
+#   docker compose -f docker-compose.prod.yml --env-file ../.env.production up -d --build
+# Differences from the dev stack: no mock ERP, no Mailpit, production builds,
+# no database/object-store ports published, required secrets (startup fails if missing).
+services:
+  wal-archive-init:
+    image: postgres:16-alpine
+    user: root
+    entrypoint: ["sh", "-c", "chown postgres:postgres /wal_archive"]
+    volumes:
+      - wal_archive:/wal_archive
+    restart: "no"
+
+  postgres:
+    image: postgres:16-alpine
+    restart: always
+    depends_on:
+      wal-archive-init:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB}
+    command:
+      - postgres
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=test ! -f /wal_archive/%f && cp %p /wal_archive/%f
+      - -c
+      - archive_timeout=900
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - wal_archive:/wal_archive
+      - ./backup/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [internal]
+
+  db-backup:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    entrypoint: ["sh", "/scripts/backup.sh"]
+    volumes:
+      - ./backup:/scripts:ro
+      - db_backups:/backups
+      - wal_archive:/wal_archive
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [internal]
+
+  minio:
+    image: minio/minio:latest
+    restart: always
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+    command: server /data
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks: [internal]
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+      target: prod
+    restart: always
+    # Apply pending migrations, then start the API.
+    command: ["sh", "-c", "node dist/src/db/migrate.js && node dist/src/main.js"]
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_SSL: "false" # Postgres is on the private compose network
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET (32+ chars)}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET (32+ chars)}
+      FRONTEND_URL: ${FRONTEND_URL:?set FRONTEND_URL}
+      MINIO_ENDPOINT: minio
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:?set MINIO_PUBLIC_ENDPOINT}
+      SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:?set SMTP_FROM}
+      ERP_BASE_URL: ${ERP_BASE_URL:?set ERP_BASE_URL}
+      ERP_API_KEY: ${ERP_API_KEY:?set ERP_API_KEY}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks: [internal]
+    ports:
+      - "127.0.0.1:3000:3000" # put a TLS reverse proxy in front
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      target: prod
+      args:
+        VITE_API_URL: ${VITE_API_URL:?set VITE_API_URL (public API URL)}
+    restart: always
+    depends_on: [backend]
+    networks: [internal]
+    ports:
+      - "127.0.0.1:8080:80" # put a TLS reverse proxy in front
+
+volumes:
+  pgdata:
+  miniodata:
+  db_backups:
+  wal_archive:
+
+networks:
+  internal:
+    driver: bridge

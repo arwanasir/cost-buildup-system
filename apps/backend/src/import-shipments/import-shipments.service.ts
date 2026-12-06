@@ -94,6 +94,14 @@ export class ImportShipmentsService {
               'All POs on one shipment must belong to the same supplier',
             );
           }
+          if (
+            String(p.currency || '').toUpperCase() !==
+            String(po.currency || '').toUpperCase()
+          ) {
+            throw new BadRequestException(
+              'All POs on one shipment must use the same currency',
+            );
+          }
         }
 
         // 2. Fetch PO Lines to resolve itemId

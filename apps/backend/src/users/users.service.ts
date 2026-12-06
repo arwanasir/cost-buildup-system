@@ -10,6 +10,7 @@ import * as schema from '@/db/schema';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import * as bcrypt from 'bcrypt';
+import { randomInt } from 'crypto';
 import { eq } from 'drizzle-orm';
 
 @Injectable()
@@ -38,8 +39,13 @@ export class UsersService {
 
     const roleRecord = await this.assertValidRole(createUserDto.role);
 
+    // Never fall back to a shared, guessable default: generate a one-off
+    // temporary password and hand it back once to the administrator.
+    const generatedPassword = createUserDto.temporaryPassword
+      ? null
+      : this.generateTemporaryPassword();
     const passwordHash = await bcrypt.hash(
-      createUserDto.temporaryPassword || 'defaultPassword123',
+      createUserDto.temporaryPassword || (generatedPassword as string),
       10,
     );
 
@@ -54,6 +60,7 @@ export class UsersService {
           'en') as (typeof schema.users.$inferInsert)['preferredLanguage'],
         telegramChatId: createUserDto.telegramChatId || null,
         passwordHash,
+        mustChangePassword: true,
         isActive: true,
       })
       .returning();
@@ -68,7 +75,15 @@ export class UsersService {
       ...result,
       roleName: roleRecord.name,
       permissions: rolePerms.map((p) => p.permissionCode).sort(),
+      ...(generatedPassword ? { temporaryPassword: generatedPassword } : {}),
     };
+  }
+
+  private generateTemporaryPassword(): string {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+    let out = '';
+    for (let i = 0; i < 12; i++) out += chars[randomInt(chars.length)];
+    return `${out}!7`;
   }
 
   async findAll() {

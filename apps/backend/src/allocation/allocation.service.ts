@@ -168,8 +168,9 @@ export class AllocationService {
     });
   }
 
-  async allocateShipment(shipmentId: string) {
-    return this.db.transaction(async (tx: any) => {
+  /** Pass `outerTx` to run inside the caller's transaction (all-or-nothing). */
+  async allocateShipment(shipmentId: string, outerTx?: any) {
+    const run = async (tx: any) => {
       await this.assertShipmentNotFinalised(tx, shipmentId);
       // 1. Fetch shipment items
       const items = await tx
@@ -256,7 +257,8 @@ export class AllocationService {
       }
 
       return allInsertData;
-    });
+    };
+    return outerTx ? run(outerTx) : this.db.transaction(run);
   }
 
   async getAllocationsByEntry(entryId: string) {

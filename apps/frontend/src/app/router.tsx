@@ -1,6 +1,6 @@
 import React from 'react';
 import { createBrowserRouter } from 'react-router-dom';
-import { LoginPage } from '@/features/auth';
+import { LoginPage, ChangePasswordPage } from '@/features/auth';
 import { DashboardPage } from '@/features/dashboard';
 import {
   SuppliersListPage,
@@ -25,6 +25,7 @@ import { TariffsPage } from '@/features/tariffs';
 import { AuditLogPage } from '@/features/audit';
 import { ProtectedRoute } from '@/components/auth';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { RouteErrorPage } from '@/components/layout/RouteErrorPage';
 import { CustomsListPage } from '@/features/customs/pages/CustomsListPage';
 import { CustomsCreatePage } from '@/features/customs/pages/CustomsCreatePage';
 import { CustomsDeclarationDetailPage } from '@/features/customs/pages/CustomsDeclarationDetailPage';
@@ -43,8 +44,20 @@ import { ReportsPage } from '@/features/reports/pages/ReportsPage';
 
 export const router = createBrowserRouter([
   {
+    path: '*',
+    element: <RouteErrorPage />,
+  },
+  {
     path: '/login',
     element: <LoginPage />,
+  },
+  {
+    path: '/change-password',
+    element: (
+      <ProtectedRoute>
+        <ChangePasswordPage />
+      </ProtectedRoute>
+    ),
   },
   {
     path: '/',
@@ -53,6 +66,7 @@ export const router = createBrowserRouter([
         <AppLayout />
       </ProtectedRoute>
     ),
+    errorElement: <RouteErrorPage />,
     children: [
       { path: '/', element: <DashboardPage /> },
       {

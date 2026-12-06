@@ -21,4 +21,4 @@ postman/
 
 http://localhost:3000/api/v1/auth/login"
 -Method Post -Headers @{"Content-Type"="application/json"} -Body
-'{"email":"admin@company.com", "password":"Password123!"}
+'{"email":"admin@company.com", "password":"Password123!"}!.env.production.example
