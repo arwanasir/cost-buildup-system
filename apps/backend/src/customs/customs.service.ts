@@ -296,26 +296,9 @@ export class CustomsService {
     const resolvedFxRate =
       currency === 'ETB' ? 1 : (latestFxRate ?? poFxRate ?? 1);
 
-    // Every PO on a multi-PO shipment (same supplier and currency by rule).
-    const linkedPos = this.db.select
-      ? ((await this.db
-          .select({ poNumber: schema.importPurchaseOrders.poNumber })
-          .from(schema.shipmentPurchaseOrders)
-          .innerJoin(
-            schema.importPurchaseOrders,
-            eq(
-              schema.shipmentPurchaseOrders.poId,
-              schema.importPurchaseOrders.id,
-            ),
-          )
-          .where(eq(schema.shipmentPurchaseOrders.shipmentId, shipmentId))) ??
-        [])
-      : [];
-
     return {
       shipmentId: shipment.id,
       shipmentNumber: shipment.shipmentNumber,
-      poNumbers: linkedPos.map((p: any) => p.poNumber),
       incoterm: shipment.incoterm || shipment.po?.incoterm || null,
       poId: shipment.poId,
       poNumber: shipment.po?.poNumber || null,

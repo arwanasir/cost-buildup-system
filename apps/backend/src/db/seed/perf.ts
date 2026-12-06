@@ -1,4 +1,3 @@
-import { resolveConnectionString } from '../connection-string';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import * as dotenv from 'dotenv';
 import { Pool } from 'pg';
@@ -8,7 +7,11 @@ import crypto from 'crypto';
 
 dotenv.config({ path: '../.env' });
 
-const connectionString = resolveConnectionString();
+const connectionString =
+  process.env.SEED_DATABASE_URL ||
+  process.env.DRIZZLE_DATABASE_URL ||
+  process.env.DATABASE_URL ||
+  'postgres://cost_buildup_user:password@localhost:5432/cost_buildup_db';
 
 const pool = new Pool({ connectionString });
 const db = drizzle(pool, { schema });

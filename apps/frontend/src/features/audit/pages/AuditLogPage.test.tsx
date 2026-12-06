@@ -46,8 +46,8 @@ describe('AuditLogPage', () => {
     renderWithProviders(<AuditLogPage />);
 
     // Wait for the table to populate
-    expect(await screen.findByText('#setting-')).toBeInTheDocument();
-    expect(screen.getByText('#po-456')).toBeInTheDocument();
+    expect(await screen.findByText('setting-id-123')).toBeInTheDocument();
+    expect(screen.getByText('po-456')).toBeInTheDocument();
 
     // Check Badges
     expect(screen.getByText('UPDATE')).toBeInTheDocument();
@@ -64,14 +64,15 @@ describe('AuditLogPage', () => {
     const beforeStr = JSON.stringify({ valueNumeric: '1000' }, null, 2);
     const afterStr = JSON.stringify({ valueNumeric: '2000' }, null, 2);
 
-    expect(screen.getByText('Value Numeric')).toBeInTheDocument();
-    expect(screen.getByText('1000')).toBeInTheDocument();
-    expect(screen.getByText('2000')).toBeInTheDocument();
+    expect(screen.getByText(/valueNumeric.*1000/s)).toBeInTheDocument();
+    expect(screen.getByText(/valueNumeric.*2000/s)).toBeInTheDocument();
 
     // Close modal
     fireEvent.click(screen.getByText('Close Viewer'));
     await waitFor(() => {
-      expect(screen.queryByText('Before State')).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('Before State'),
+      ).not.toBeInTheDocument();
     });
   });
 
@@ -88,7 +89,7 @@ describe('AuditLogPage', () => {
     });
 
     // Fill filter
-    const entityInputs = screen.getAllByPlaceholderText('Paste a full reference code');
+    const entityInputs = screen.getAllByPlaceholderText('UUID...');
     fireEvent.change(entityInputs[0], { target: { value: 'test-entity' } }); // Note: this selects the first placeholder, which is Entity ID
 
     fireEvent.click(screen.getByText('Filter'));

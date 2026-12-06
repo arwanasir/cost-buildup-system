@@ -24,19 +24,12 @@ const STATUS_TABS = [
 export function CustomsListPage() {
   const localize = useUiText();
   const [statusTab, setStatusTab] = useState('all');
-  const [search, setSearch] = useState('');
+  const [shipmentIdFilter, setShipmentIdFilter] = useState('');
 
   const { data: declarations, isLoading } = useCustomsDeclarations({
     status: statusTab === 'all' ? undefined : statusTab,
+    shipmentId: shipmentIdFilter || undefined,
   });
-  const needle = search.trim().toLowerCase();
-  const visibleDeclarations = needle
-    ? declarations?.filter((decl) =>
-        `${decl.declarationNumber ?? ''} ${decl.clearingAgent ?? ''}`
-          .toLowerCase()
-          .includes(needle),
-      )
-    : declarations;
 
   return (
     <div className="space-y-6">
@@ -73,9 +66,9 @@ export function CustomsListPage() {
 
           <div className="w-full md:w-64">
             <Input
-              placeholder={localize('Search by declaration no. or agent...')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              placeholder={localize('Filter by Shipment ID...')}
+              value={shipmentIdFilter}
+              onChange={(e) => setShipmentIdFilter(e.target.value)}
             />
           </div>
         </div>
@@ -149,7 +142,7 @@ export function CustomsListPage() {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {visibleDeclarations?.length === 0 ? (
+                {declarations?.length === 0 ? (
                   <tr>
                     <td
                       colSpan={7}
@@ -163,7 +156,7 @@ export function CustomsListPage() {
                     </td>
                   </tr>
                 ) : (
-                  visibleDeclarations?.map((decl) => (
+                  declarations?.map((decl) => (
                     <tr key={decl.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-primary-600">
                         <Link to={`/customs/${decl.id}`}>

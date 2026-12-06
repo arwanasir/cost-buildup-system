@@ -1,5 +1,5 @@
 ﻿import React from 'react';
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Navigate, Outlet } from 'react-router-dom';
 import { useAuthStore } from '@/store/auth.store';
 
 interface ProtectedRouteProps {
@@ -14,10 +14,6 @@ export function ProtectedRoute({
   const token = useAuthStore((state) => state.accessToken);
   const initialized = useAuthStore((state) => state.initialized);
   const hasPermission = useAuthStore((state) => state.hasPermission);
-  const mustChangePassword = useAuthStore(
-    (state) => state.user?.mustChangePassword,
-  );
-  const location = useLocation();
 
   if (!initialized) {
     return (
@@ -27,10 +23,6 @@ export function ProtectedRoute({
 
   if (!token) {
     return <Navigate to="/login" replace />;
-  }
-
-  if (mustChangePassword && location.pathname !== '/change-password') {
-    return <Navigate to="/change-password" replace />;
   }
 
   if (requiredPermission) {

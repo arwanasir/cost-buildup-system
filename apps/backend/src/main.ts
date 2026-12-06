@@ -1,5 +1,4 @@
-import { NestFactory, HttpAdapterHost } from '@nestjs/core';
-import { DbErrorFilter } from './common/filters/db-error.filter';
+import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { ConfigService } from '@nestjs/config';
@@ -34,8 +33,6 @@ async function bootstrap() {
     allowedHeaders: ['Content-type', 'Authorization'],
   });
 
-  app.useGlobalFilters(new DbErrorFilter(app.get(HttpAdapterHost).httpAdapter));
-
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -47,23 +44,14 @@ async function bootstrap() {
     }),
   );
 
-  // API docs are for development only; do not expose the API surface in production
-  // unless explicitly enabled.
-  if (
-    process.env.NODE_ENV !== 'production' ||
-    process.env.ENABLE_API_DOCS === 'true'
-  ) {
-    const swaggerConfig = new DocumentBuilder()
-      .setTitle('Cost Buildup System API')
-      .setDescription(
-        'The API documentation for the Import Cost Buildup System',
-      )
-      .setVersion('1.0')
-      .addBearerAuth()
-      .build();
-    const document = SwaggerModule.createDocument(app, swaggerConfig);
-    SwaggerModule.setup('api/docs', app, document);
-  }
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('Cost Buildup System API')
+    .setDescription('The API documentation for the Import Cost Buildup System')
+    .setVersion('1.0')
+    .addBearerAuth()
+    .build();
+  const document = SwaggerModule.createDocument(app, swaggerConfig);
+  SwaggerModule.setup('api/docs', app, document);
 
   const port = configService.get<number>('PORT') || 3000;
   await app.listen(port);

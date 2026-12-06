@@ -28,9 +28,8 @@ export class LandedCostService {
     return LANDED_COST_FORMULA.DOCUMENTATION;
   }
 
-  /** Pass `outerTx` to run inside the caller's transaction (all-or-nothing). */
-  async computeDraft(shipmentId: string, outerTx?: any) {
-    const [shipment] = await (outerTx ?? this.db)
+  async computeDraft(shipmentId: string) {
+    const [shipment] = await this.db
       .select()
       .from(schema.importShipments)
       .where(eq(schema.importShipments.id, shipmentId));
@@ -41,9 +40,7 @@ export class LandedCostService {
       );
     }
 
-    await this.allocationService.allocateShipment(shipmentId, outerTx);
-    if (outerTx)
-      return this._executeCalculationEngine(outerTx, shipmentId, undefined);
+    await this.allocationService.allocateShipment(shipmentId);
     return this.db.transaction(async (tx: any) => {
       return this._executeCalculationEngine(tx, shipmentId, undefined);
     });
@@ -262,9 +259,6 @@ export class LandedCostService {
     for (const entry of activeEntries) {
       if (entry.source === 'commercial_invoice' || entry.includedInInvoice)
         continue;
-      // A reversal's negative counter-entry cancels the (already excluded)
-      // original and is never allocated, so it must not be counted here either.
-      if (entry.reversesEntryId) continue;
       totalCostEntriesEtb = totalCostEntriesEtb.plus(entry.amountEtb);
     }
 

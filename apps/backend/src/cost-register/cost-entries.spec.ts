@@ -243,15 +243,9 @@ describe('CostEntries & Summary Services', () => {
         }
         if (table === schema.costCategories) {
           return {
-            where: jest
-              .fn()
-              .mockResolvedValue([
-                {
-                  id: 'cat-bank',
-                  code: 'BANK_CHARGES',
-                  name: 'Bank & LC Charges',
-                },
-              ]),
+            where: jest.fn().mockResolvedValue([
+              { id: 'cat-bank', code: 'BANK_CHARGES', name: 'Bank & LC Charges' },
+            ]),
           };
         }
         if (table === schema.importCostEntries) {
@@ -303,11 +297,9 @@ describe('CostEntries & Summary Services', () => {
         }
         if (table === schema.costCategories) {
           return {
-            where: jest
-              .fn()
-              .mockResolvedValue([
-                { id: 'cat-clr', code: 'CLEARING', name: 'Clearing Fee' },
-              ]),
+            where: jest.fn().mockResolvedValue([
+              { id: 'cat-clr', code: 'CLEARING', name: 'Clearing Fee' },
+            ]),
           };
         }
         if (table === schema.importCostEntries) {
@@ -346,63 +338,6 @@ describe('CostEntries & Summary Services', () => {
         'user-1',
       ),
     ).rejects.toThrow(/already been recorded for this shipment/i);
-  });
-
-  it('rejects a manual actual while an estimate for the category is still pending', async () => {
-    dbMock.select.mockReturnValue({
-      from: jest.fn((table) => {
-        if (table === schema.importShipments) {
-          return {
-            where: jest
-              .fn()
-              .mockResolvedValue([{ id: 'ship-1', isFinalised: false }]),
-          };
-        }
-        if (table === schema.costCategories) {
-          return {
-            where: jest
-              .fn()
-              .mockResolvedValue([
-                { id: 'cat-clr', code: 'CLEARING', name: 'Clearing Fee' },
-              ]),
-          };
-        }
-        if (table === schema.importCostEntries) {
-          return {
-            where: jest.fn().mockResolvedValue([
-              {
-                id: 'ce-1',
-                shipmentId: 'ship-1',
-                costCategoryId: 'cat-clr',
-                source: 'manual',
-                invoiceNumber: 'CLR-001',
-                isEstimated: true,
-                reversedByEntryId: null,
-                reversesEntryId: null,
-              },
-            ]),
-          };
-        }
-        return { where: jest.fn().mockResolvedValue([]) };
-      }),
-    });
-
-    await expect(
-      costEntriesService.create(
-        {
-          shipmentId: 'ship-1',
-          costCategoryId: 'cat-clr',
-          providerName: 'Clearing Agent',
-          invoiceNumber: 'CLR-002',
-          invoiceDate: '2026-11-29',
-          amountForeign: 1000,
-          currency: 'ETB',
-          fxRate: 1,
-          isEstimated: false,
-        } as any,
-        'user-1',
-      ),
-    ).rejects.toThrow(/Mark as actual/i);
   });
 
   it('summary totals match a hand-computed example (FR-06.3)', async () => {

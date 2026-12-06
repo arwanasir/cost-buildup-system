@@ -32,7 +32,7 @@ export function GoodsReceiptsListPage() {
     { id: 'confirmed', label: 'Confirmed' },
     { id: 'posting_failed', label: 'Posting Failed' },
     { id: 'posted', label: 'Posted' },
-    { id: 'flagged_for_adjustment', label: 'Needs Cost Adjustment' },
+    { id: 'flagged_for_adjustment', label: 'Flagged for Adj' },
   ];
 
   const filteredGrns = grns.filter(

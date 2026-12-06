@@ -7,7 +7,6 @@ export interface User {
   role: string;
   roleName?: string;
   preferredLanguage?: string;
-  mustChangePassword?: boolean;
 }
 
 interface AuthState {

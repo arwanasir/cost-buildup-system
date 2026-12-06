@@ -172,33 +172,12 @@ export class FinalisationGuardService {
     if (own) return own;
     if (!shipment.poId) return null;
 
-    // Primary PO first, then any other PO linked to a multi-PO shipment.
-    const links =
-      (await this.db
-        .select()
-        .from(schema.shipmentPurchaseOrders)
-        .where(eq(schema.shipmentPurchaseOrders.shipmentId, shipment.id))) ??
-      [];
-    const poIds = Array.from(
-      new Set<string>([
-        shipment.poId,
-        ...links.map((l: any) => l.poId as string),
-      ]),
-    );
-    const pos =
+    const [po] =
       (await this.db
         .select()
         .from(schema.importPurchaseOrders)
-        .where(inArray(schema.importPurchaseOrders.id, poIds))) ?? [];
-    const ordered = [
-      ...pos.filter((p: any) => p.id === shipment.poId),
-      ...pos.filter((p: any) => p.id !== shipment.poId),
-    ];
-    for (const p of ordered) {
-      const value = normalise(p?.incoterm);
-      if (value) return value;
-    }
-    return null;
+        .where(eq(schema.importPurchaseOrders.id, shipment.poId))) ?? [];
+    return normalise(po?.incoterm);
   }
 
   private async hasActiveInsuranceEntry(shipmentId: string): Promise<boolean> {

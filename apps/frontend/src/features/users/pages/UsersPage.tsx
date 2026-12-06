@@ -55,10 +55,6 @@ export function UsersPage() {
   const localize = useUiText();
   // Modals state
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [issuedPassword, setIssuedPassword] = useState<{
-    email: string;
-    password: string;
-  } | null>(null);
   const [editingUser, setEditingUser] = useState<User | null>(null);
 
   const [resetUser, setResetUser] = useState<User | null>(null);
@@ -139,15 +135,7 @@ export function UsersPage() {
         { onSuccess: () => setIsFormOpen(false) },
       );
     } else {
-      createMutation.mutate(data, {
-        onSuccess: (res: any) => {
-          setIsFormOpen(false);
-          const generated = res?.data?.temporaryPassword;
-          if (generated) {
-            setIssuedPassword({ email: data.email, password: generated });
-          }
-        },
-      });
+      createMutation.mutate(data, { onSuccess: () => setIsFormOpen(false) });
     }
   };
 
@@ -231,36 +219,6 @@ export function UsersPage() {
 
   return (
     <div className="space-y-6">
-      {issuedPassword && (
-        <div
-          role="status"
-          className="rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
-        >
-          <p className="font-semibold">
-            <LocalizedText text={'Temporary password created'} />
-          </p>
-          <p className="mt-1">
-            {issuedPassword.email}:{' '}
-            <span className="font-mono font-semibold">
-              {issuedPassword.password}
-            </span>
-          </p>
-          <p className="mt-1">
-            <LocalizedText
-              text={
-                'Share this with the user now. It will not be shown again.'
-              }
-            />
-          </p>
-          <button
-            type="button"
-            className="mt-2 underline"
-            onClick={() => setIssuedPassword(null)}
-          >
-            <LocalizedText text={'Dismiss'} />
-          </button>
-        </div>
-      )}
       <div className="sm:flex sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-gray-900">
@@ -364,7 +322,7 @@ export function UsersPage() {
 
           {!editingUser && (
             <Input
-              label={localize('Temporary Password (leave blank to generate one)')}
+              label={localize('Temporary Password')}
               type="password"
               {...register('temporaryPassword')}
               error={errors.temporaryPassword?.message}

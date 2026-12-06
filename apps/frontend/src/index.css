@@ -667,8 +667,6 @@ code,
 /* Links & status text in dark mode */
 [data-theme='dark'] .app-content .text-blue-600,
 [data-theme='dark'] .app-content .text-blue-700,
-[data-theme='dark'] .app-content .text-blue-800,
-[data-theme='dark'] .app-content .text-blue-900,
 [data-theme='dark'] .app-content .text-sky-600,
 [data-theme='dark'] .app-content .text-sky-700,
 [data-theme='dark'] .app-content .text-indigo-600,
@@ -826,49 +824,4 @@ code,
 :focus-visible {
   outline: 2px solid var(--app-accent);
   outline-offset: 2px;
-}
-
-/* ── Phones: render table rows as stacked cards (see useStackedTables) ── */
-@media (max-width: 639px) {
-  table.stack-mobile,
-  table.stack-mobile tbody,
-  table.stack-mobile tr,
-  table.stack-mobile td {
-    display: block;
-    width: 100%;
-  }
-  table.stack-mobile thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-  }
-  table.stack-mobile tbody tr {
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--app-line);
-  }
-  table.stack-mobile td {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 6px 0 !important;
-    border: 0 !important;
-    text-align: right !important;
-    white-space: normal !important;
-  }
-  table.stack-mobile td[data-empty] {
-    display: none;
-  }
-  table.stack-mobile td[data-label]::before {
-    content: attr(data-label);
-    flex-shrink: 0;
-    font-size: 12px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--app-muted);
-    text-align: left;
-  }
 }
