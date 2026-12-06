@@ -187,13 +187,7 @@ export function LettersOfCreditDashboard() {
               </Badge>
             );
           default:
-            return (
-              <Badge variant="secondary">
-                {String(row.status ?? '')
-                  .replace(/_/g, ' ')
-                  .replace(/\b\w/g, (c: string) => c.toUpperCase())}
-              </Badge>
-            );
+            return <Badge variant="secondary">{row.status}</Badge>;
         }
       },
     },

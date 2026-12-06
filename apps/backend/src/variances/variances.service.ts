@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { DRIZZLE } from '@/db/db.token';
 import * as schema from '@/db/schema';
-import { eq, and, ne, inArray } from 'drizzle-orm';
+import { eq, and, ne } from 'drizzle-orm';
 import { OnEvent } from '@nestjs/event-emitter';
 import Decimal from 'decimal.js';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -102,49 +102,20 @@ export class VariancesService {
         }
       }
 
-      // 3. Prepare Estimations. A shipment can cover several POs of one
-      // supplier (FR-04.1): estimates are the sum across every linked PO.
-      const links = await tx
-        .select()
-        .from(schema.shipmentPurchaseOrders)
-        .where(eq(schema.shipmentPurchaseOrders.shipmentId, shipmentId));
-      const linkedIds = Array.from(
-        new Set<string>((links ?? []).map((l: any) => l.poId)),
-      );
-      const pos: any[] =
-        linkedIds.length > 1
-          ? await tx
-              .select()
-              .from(schema.importPurchaseOrders)
-              .where(inArray(schema.importPurchaseOrders.id, linkedIds))
-          : [po];
-
-      const sum = (pick: (p: any) => unknown) =>
-        pos.reduce(
-          (acc: any, p: any) => acc.plus(new Decimal(String(pick(p) ?? 0))),
-          new Decimal(0),
-        );
-
-      const poTotalForeign = sum((p) => p.totalValueForeign);
-      const estimatedPriceEtb = pos.reduce(
-        (acc: any, p: any) =>
-          acc.plus(
-            new Decimal(String(p.totalValueForeign ?? 0)).times(
-              new Decimal(String(p.fxRate ?? 0)),
-            ),
-          ),
-        new Decimal(0),
-      );
-      // Foreign-value-weighted PO rate (equals the PO rate for a single PO).
-      const poFx = poTotalForeign.isZero()
-        ? new Decimal(String(po.fxRate))
-        : estimatedPriceEtb.dividedBy(poTotalForeign);
+      // 3. Prepare Estimations
+      const poTotalForeign = new Decimal(String(po.totalValueForeign));
+      const poFx = new Decimal(String(po.fxRate));
+      const estimatedPriceEtb = poTotalForeign.times(poFx);
       const ciTotalForeign = new Decimal(String(ci.totalForeign));
 
-      const estimatedFreight = sum((p) => p.estimatedFreightEtb);
-      const estimatedDuty = sum((p) => p.estimatedDutyEtb);
-      const estimatedInsurance = sum((p) => p.estimatedInsuranceEtb);
-      const estimatedOtherBase = sum((p) => p.estimatedOtherChargesEtb);
+      const estimatedFreight = new Decimal(String(po.estimatedFreightEtb || 0));
+      const estimatedDuty = new Decimal(String(po.estimatedDutyEtb || 0));
+      const estimatedInsurance = new Decimal(
+        String(po.estimatedInsuranceEtb || 0),
+      );
+      const estimatedOtherBase = new Decimal(
+        String(po.estimatedOtherChargesEtb || 0),
+      );
       const estimatedOtherTotal = estimatedInsurance.plus(estimatedOtherBase);
 
       const totalEstimatedLandedCost = estimatedPriceEtb
@@ -207,9 +178,7 @@ export class VariancesService {
           new Decimal(String(previous.estimatedEtb)).equals(row.estimatedEtb) &&
           new Decimal(String(previous.actualEtb)).equals(row.actualEtb) &&
           (previous.varianceEtb == null ||
-            new Decimal(String(previous.varianceEtb)).equals(
-              row.varianceEtb,
-            )) &&
+            new Decimal(String(previous.varianceEtb)).equals(row.varianceEtb)) &&
           (previous.variancePct == null ||
             new Decimal(String(previous.variancePct)).equals(row.variancePct));
 
@@ -278,7 +247,7 @@ export class VariancesService {
       );
       if (pendingRows.length > 0) {
         const pendingTypes = pendingRows
-          .map((r: any) => String(r.varianceType).replace(/_/g, ' '))
+          .map((r: any) => r.varianceType)
           .join(', ');
 
         afterCommit.push(() =>
@@ -287,7 +256,7 @@ export class VariancesService {
             { type: 'import_shipment', id: shipmentId },
             {
               entityName: `Shipment ${shipment.shipmentNumber}`,
-              amount: `${pendingTypes} (more than ${thresholdPct.toString()}% away from the estimate)`,
+              amount: `${pendingTypes} (above the ${thresholdPct.toString()}% threshold)`,
             },
           ),
         );

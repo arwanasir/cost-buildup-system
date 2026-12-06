@@ -10,8 +10,7 @@ jest.mock('drizzle-orm', () => {
   return {
     ...original,
     eq: jest.fn((col, val) => ({ type: 'eq', col, val })),
-    gte: jest.fn((col, val) => ({ type: 'gte', col, val })),
-    lte: jest.fn((col, val) => ({ type: 'lte', col, val })),
+    or: jest.fn((...args) => ({ type: 'or', args })),
     and: jest.fn((...args) => ({ type: 'and', args })),
   };
 });
@@ -66,36 +65,45 @@ describe('LcAlertScheduler', () => {
     jest.useRealTimers();
   });
 
-  it('queries the whole 30-day expiry and 14-day shipment windows', async () => {
+  it('should query for notifications exactly at 30, 7, 14, and 3 day boundaries', async () => {
+    // Fake clock to 2026-09-20T08:00:00Z
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-09-20T08:00:00Z'));
 
     await scheduler.checkLcAlerts();
 
-    const expiry = mockWhereLC.mock.calls[0][0];
-    expect(expiry.type).toBe('and');
-    expect(expiry.args[0]).toMatchObject({
-      type: 'gte',
-      col: schema.lettersOfCredit.expiryDate,
-      val: '2026-09-20',
-    });
-    expect(expiry.args[1]).toMatchObject({
-      type: 'lte',
+    // 1. Expiry Check (30 and 7 days)
+    // 2026-09-20 + 30 days = 2026-10-20
+    // 2026-09-20 + 7 days = 2026-09-27
+    const expiryCall = mockWhereLC.mock.calls[0][0]; // first call to lettersOfCredit where
+    expect(expiryCall.type).toBe('or');
+    expect(expiryCall.args[0]).toEqual({
+      type: 'eq',
       col: schema.lettersOfCredit.expiryDate,
       val: '2026-10-20',
     });
-
-    const shipment = mockWhereLC.mock.calls[1][0];
-    expect(shipment.args[0]).toMatchObject({
-      type: 'gte',
-      col: schema.lettersOfCredit.lastShipmentDate,
-      val: '2026-09-20',
+    expect(expiryCall.args[1]).toEqual({
+      type: 'eq',
+      col: schema.lettersOfCredit.expiryDate,
+      val: '2026-09-27',
     });
-    expect(shipment.args[1]).toMatchObject({
-      type: 'lte',
+
+    // 2. Shipment Check (14 and 3 days)
+    // 2026-09-20 + 14 days = 2026-10-04
+    // 2026-09-20 + 3 days = 2026-09-23
+    const shipmentCall = mockWhereLC.mock.calls[1][0]; // second call to lettersOfCredit where
+    expect(shipmentCall.type).toBe('or');
+    expect(shipmentCall.args[0]).toEqual({
+      type: 'eq',
       col: schema.lettersOfCredit.lastShipmentDate,
       val: '2026-10-04',
     });
+    expect(shipmentCall.args[1]).toEqual({
+      type: 'eq',
+      col: schema.lettersOfCredit.lastShipmentDate,
+      val: '2026-09-23',
+    });
+
     expect(mockNotifyRoles).not.toHaveBeenCalled();
   });
 
@@ -105,42 +113,12 @@ describe('LcAlertScheduler', () => {
 
     await scheduler.checkLcAlerts();
 
-    const expiry = mockWhereLC.mock.calls[0][0];
-    expect(expiry.args[0].val).toBe('2026-09-21');
-    expect(expiry.args[1].val).toBe('2026-10-21');
-    const shipment = mockWhereLC.mock.calls[1][0];
-    expect(shipment.args[1].val).toBe('2026-10-05');
-  });
-
-  it('alerts an LC that entered the window late (e.g. 20 days to expiry)', async () => {
-    jest.useFakeTimers();
-    jest.setSystemTime(new Date('2026-09-20T08:00:00Z'));
-    mockWhereLC.mockResolvedValueOnce([
-      { id: 'lc-late', lcNumber: 'LC9', expiryDate: '2026-10-10' },
-    ]);
-    mockWherePO.mockResolvedValueOnce([{ id: 'po1', status: 'lc_applied' }]);
-
-    await scheduler.checkLcAlerts();
-
-    expect(mockNotifyRoles).toHaveBeenCalledWith(
-      'lc_expiry',
-      { type: 'letter_of_credit', id: 'lc-late' },
-      expect.objectContaining({ days: 20 }),
-    );
-  });
-
-  it('does not repeat an alert already sent inside the current window', async () => {
-    jest.useFakeTimers();
-    jest.setSystemTime(new Date('2026-09-20T08:00:00Z'));
-    mockWhereLC.mockResolvedValueOnce([
-      { id: 'lc-dup', lcNumber: 'LC9', expiryDate: '2026-10-10' },
-    ]);
-    mockWherePO.mockResolvedValueOnce([{ id: 'po1', status: 'lc_applied' }]);
-    mockDb.query.notifications.findFirst.mockResolvedValueOnce({ id: 'n1' });
-
-    await scheduler.checkLcAlerts();
-
-    expect(mockNotifyRoles).not.toHaveBeenCalled();
+    const expiryCall = mockWhereLC.mock.calls[0][0];
+    expect(expiryCall.args[0].val).toBe('2026-10-21');
+    expect(expiryCall.args[1].val).toBe('2026-09-28');
+    const shipmentCall = mockWhereLC.mock.calls[1][0];
+    expect(shipmentCall.args[0].val).toBe('2026-10-05');
+    expect(shipmentCall.args[1].val).toBe('2026-09-24');
   });
 
   it('should create notifications for LCs matching the boundaries and unshipped POs', async () => {

@@ -21,12 +21,6 @@ import { PermissionGuard } from '../auth/guards/permissions.guards';
 import { RequiredPermission } from '../auth/decorators/permissions.decorator';
 import { Permission } from '../auth/permissions';
 import { Audited } from '../audit/audited.decorator';
-import {
-  columnLabel,
-  isInternalIdColumn,
-  sectionLabel,
-  summariseArray,
-} from './report-presentation';
 import { DRIZZLE, DrizzleDB } from '../db/db.token';
 import * as schema from '../db/schema';
 import { eq } from 'drizzle-orm';
@@ -51,7 +45,7 @@ export class ReportsController {
         (result, [key, nested]) => {
           const column = prefix ? `${prefix}.${key}` : key;
           if (Array.isArray(nested)) {
-            result[column] = nested; // summarised below
+            result[column] = JSON.stringify(nested);
           } else if (nested && typeof nested === 'object') {
             Object.assign(result, flatten(nested, column));
           } else {
@@ -86,30 +80,13 @@ export class ReportsController {
       sourceRows = [];
     }
 
-    const unreadableLists = new Set<string>();
-    const readableLists = new Set<string>();
-    const flatRows = sourceRows.map((row) => {
-      const out: Record<string, any> = { ...row, ...flatten(row) };
-      // Lists of records become readable text; the rest stay as objects only
-      // for the UI's expandable detail rows and never become columns.
-      for (const [key, value] of Object.entries(out)) {
-        if (Array.isArray(value)) {
-          out[key] = summariseArray(value);
-          (out[key] === undefined ? unreadableLists : readableLists).add(key);
-        }
-      }
-      return out;
-    });
+    const flatRows = sourceRows.map((row) => ({ ...row, ...flatten(row) }));
     const columns = Array.from(
       new Set(
         flatRows.flatMap((row) =>
           Object.keys(row).filter((key) => {
             const value = row[key];
-            return (
-              (value === null || typeof value !== 'object') &&
-              !isInternalIdColumn(key) &&
-              !(unreadableLists.has(key) && !readableLists.has(key))
-            );
+            return value === null || typeof value !== 'object';
           }),
         ),
       ),
@@ -120,7 +97,6 @@ export class ReportsController {
 
     return {
       columns,
-      labels: Object.fromEntries(columns.map((c) => [c, columnLabel(c)])),
       rows: flatRows,
       totals: {},
       generated_at: new Date().toISOString(),
@@ -265,10 +241,7 @@ export class ReportsController {
     }
 
     const data = await (this.reportsService as any)[map.method](filters);
-    const formatted = {
-      ...this.formatResponse(data),
-      title: sectionLabel(reportKey.replace(/-/g, '_')),
-    };
+    const formatted = this.formatResponse(data);
 
     if (format === 'pdf') {
       const buffer = await this.reportExportService.toPdf(formatted);

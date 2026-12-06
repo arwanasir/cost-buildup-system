@@ -1,6 +1,5 @@
 import { DRIZZLE, DrizzleDB } from '@/db/db.token';
 import {
-  BadRequestException,
   HttpException,
   HttpStatus,
   Inject,
@@ -298,12 +297,6 @@ export class AuthService {
       throw new UnauthorizedException('Invalid old password');
     }
 
-    if (changePasswordDto.newPassword === changePasswordDto.oldPassword) {
-      throw new BadRequestException(
-        'The new password must be different from the current one.',
-      );
-    }
-
     const newPasswordHash = await bcrypt.hash(
       changePasswordDto.newPassword,
       10,
@@ -312,7 +305,6 @@ export class AuthService {
       .update(schema.users)
       .set({
         passwordHash: newPasswordHash,
-        mustChangePassword: false,
         updatedAt: new Date().toISOString(),
       })
       .where(eq(schema.users.id, userId));

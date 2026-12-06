@@ -222,11 +222,7 @@ export class PurchaseOrdersService {
       with: {
         suppliers: true,
         poLines: { with: { item: true } },
-        poApprovals: {
-          with: {
-            approver: { columns: { id: true, fullName: true, role: true } },
-          },
-        },
+        poApprovals: true,
         lc: true,
         shipments: true,
       },

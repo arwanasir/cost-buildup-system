@@ -967,7 +967,9 @@ export class ReportsService {
         eq(schema.costVarianceHistory.shipmentId, schema.importShipments.id),
       )
       .where(
-        historyConditions.length > 0 ? and(...historyConditions) : undefined,
+        historyConditions.length > 0
+          ? and(...historyConditions)
+          : undefined,
       );
 
     const periodType = filters.period || 'month';

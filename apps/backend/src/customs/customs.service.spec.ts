@@ -333,20 +333,10 @@ describe('CustomsService', () => {
         },
       };
 
-      mockDb.select = jest.fn().mockReturnValue({
-        from: () => ({
-          innerJoin: () => ({
-            where: () =>
-              Promise.resolve([{ poNumber: 'PO-001' }, { poNumber: 'PO-002' }]),
-          }),
-        }),
-      });
-
       const ctx = await service.getShipmentContext('shp-1');
       expect(ctx).toEqual({
         shipmentId: 'shp-1',
         shipmentNumber: 'SHP-001',
-        poNumbers: ['PO-001', 'PO-002'],
         incoterm: 'CIF',
         poId: 'po-1',
         poNumber: 'PO-001',
