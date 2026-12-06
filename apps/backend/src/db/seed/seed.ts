@@ -1,7 +1,5 @@
 import { seedReferenceData } from './reference';
 import { seedTariffAndFxData } from './tariffs';
-import { seedDemoData } from './demo';
-import { seedPerfData } from './perf';
 
 async function main() {
   const seedType = process.argv[2];
@@ -21,11 +19,11 @@ async function main() {
   if (production) {
     // Production gets reference data and the first admin only.
   } else if (seedType === 'perf') {
+    // Loaded lazily: these use dev-only libraries that the production image omits.
+    const { seedPerfData } = await import('./perf');
     await seedPerfData();
-  } else if (seedType === 'demo') {
-    await seedDemoData();
   } else {
-    // Keep demo as default behavior for backward compatibility if needed, or do nothing.
+    const { seedDemoData } = await import('./demo');
     await seedDemoData();
   }
 

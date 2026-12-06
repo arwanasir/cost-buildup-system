@@ -1,3 +1,4 @@
+import { resolveConnectionString } from '../connection-string';
 import {
   costCategories,
   permissions,
@@ -16,11 +17,7 @@ import { PERMISSION_CATALOG, Permission, Role } from '../../auth/permissions';
 
 dotenv.config({ path: '../.env' });
 
-const connectionString =
-  process.env.SEED_DATABASE_URL ||
-  process.env.DRIZZLE_DATABASE_URL ||
-  process.env.DATABASE_URL ||
-  'postgres://cost_buildup_user:password@localhost:5432/cost_buildup_db';
+const connectionString = resolveConnectionString();
 const pool = new Pool({ connectionString });
 const db = drizzle(pool, { schema });
 
