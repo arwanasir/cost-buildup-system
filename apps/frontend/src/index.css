@@ -667,6 +667,8 @@ code,
 /* Links & status text in dark mode */
 [data-theme='dark'] .app-content .text-blue-600,
 [data-theme='dark'] .app-content .text-blue-700,
+[data-theme='dark'] .app-content .text-blue-800,
+[data-theme='dark'] .app-content .text-blue-900,
 [data-theme='dark'] .app-content .text-sky-600,
 [data-theme='dark'] .app-content .text-sky-700,
 [data-theme='dark'] .app-content .text-indigo-600,

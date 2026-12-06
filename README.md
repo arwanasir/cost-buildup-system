@@ -131,8 +131,9 @@ docker compose -f docker-compose.prod.yml --env-file ..\.env.production exec -e 
 
    Production seeding creates reference data and that single admin only. Demo and performance seeds refuse to run when `NODE_ENV=production`.
 4. Put a TLS reverse proxy (nginx, Caddy, a cloud load balancer) in front of the backend (`127.0.0.1:3000`) and frontend (`127.0.0.1:8080`). Set `FRONTEND_URL` and `VITE_API_URL` to the public HTTPS addresses.
-5. Swagger (`/api/docs`) is disabled in production unless `ENABLE_API_DOCS=true`.
-6. Users created from the Users page receive a one-time temporary password and must change it at first login. The API rejects every other request until they do.
+5. **File downloads:** document downloads are presigned MinIO links built from `MINIO_PUBLIC_ENDPOINT`, and MinIO has no published port in the production file. Route that public address (for example `https://files.yourdomain.com`) through the reverse proxy to the `minio` service on port 9000, passing the `Host` header unchanged (the signature covers it). Upload, signed download and the bucket check were verified locally with the port published.
+6. Swagger (`/api/docs`) is disabled in production unless `ENABLE_API_DOCS=true`.
+7. Users created from the Users page receive a one-time temporary password and must change it at first login. The API rejects every other request until they do.
 
 If PostgreSQL is a managed service instead of the bundled container, remove the `postgres`, `db-backup` and `wal-archive-init` services, set `DATABASE_URL`, and leave `DATABASE_SSL` unset so connections are encrypted.
 
