@@ -105,8 +105,9 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:?set SMTP_FROM}
-      ERP_BASE_URL: ${ERP_BASE_URL:?set ERP_BASE_URL}
-      ERP_API_KEY: ${ERP_API_KEY:?set ERP_API_KEY}
+      # Optional: leave both empty to run standalone (no ERP posting).
+      ERP_BASE_URL: ${ERP_BASE_URL:-}
+      ERP_API_KEY: ${ERP_API_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy

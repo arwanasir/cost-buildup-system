@@ -12,6 +12,7 @@ import { QuantityDiscrepancyService } from './quantity-discrepancy.service';
 import { LandedCostService } from '@/landed-cost/landed-cost.service';
 import { InventoryPostingService } from '@/erp-sync/inventory-posting.service';
 import { FinancePostingService } from '@/erp-sync/finance-posting.service';
+import { isErpEnabled, ERP_DISABLED_MESSAGE } from '@/erp-sync/erp-enabled';
 import { NumberingService } from '@/core/numbering/numbering.service';
 import { NotificationsService } from '@/notifications/notifications.service';
 import Decimal from 'decimal.js';
@@ -553,13 +554,19 @@ export class GoodsReceiptsService {
     return this.getGrnById(id);
   }
 
+  private assertErpEnabled() {
+    if (!isErpEnabled()) throw new BadRequestException(ERP_DISABLED_MESSAGE);
+  }
+
   async postToErp(id: string) {
+    this.assertErpEnabled();
     const invRes = await this.inventoryPostingService.post(id);
     const finRes = await this.financePostingService.postGrnJournal(id);
     return { inventory: invRes, finance: finRes };
   }
 
   async retryPosting(id: string) {
+    this.assertErpEnabled();
     const [pendingInventoryPost] = await this.db
       .select()
       .from(schema.erpSyncLog)

@@ -84,7 +84,7 @@ export default (): AppConfig => ({
     from: process.env.SMTP_FROM || 'noreply@example.com',
   },
   erp: {
-    baseUrl: process.env.ERP_BASE_URL || 'http://localhost:3001',
-    apiKey: process.env.ERP_API_KEY as string,
+    baseUrl: process.env.ERP_BASE_URL || '',
+    apiKey: process.env.ERP_API_KEY || '',
   },
 });

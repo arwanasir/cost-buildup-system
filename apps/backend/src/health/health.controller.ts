@@ -8,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import * as net from 'net';
 import { Pool, PoolClient } from 'pg';
+import { pgSsl } from '../db/ssl';
 
 export interface HealthCheckResponse {
   status: 'ok' | 'degraded' | 'down';
@@ -28,6 +29,7 @@ export class HealthController implements OnApplicationShutdown {
   constructor(private readonly configService: ConfigService) {
     this.dbPool = new Pool({
       connectionString: this.configService.get<string>('database.url'),
+      ssl: pgSsl(),
       connectionTimeoutMillis: 3000,
     });
   }
@@ -84,10 +86,11 @@ export class HealthController implements OnApplicationShutdown {
     const baseUrl = host?.startsWith('http')
       ? host
       : `${protocol}://${host}:${port}`;
-    const url = `${baseUrl}/minio/health/live`;
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(3000) });
-      return res.ok;
+      // Any HTTP answer below 500 means the storage endpoint is reachable.
+      // (S3-compatible hosts such as Supabase have no /minio/health route.)
+      const res = await fetch(baseUrl, { signal: AbortSignal.timeout(3000) });
+      return res.status < 500;
     } catch {
       return false;
     }

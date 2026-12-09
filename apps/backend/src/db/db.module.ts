@@ -11,6 +11,7 @@ import { Pool } from 'pg';
 import * as tables from './schema/schema';
 import * as relations from './schema/relations';
 import { DRIZZLE } from './db.token';
+import { pgSsl } from './ssl';
 
 const schema = { ...tables, ...relations };
 const DATABASE_POOL = Symbol('DATABASE_POOL');
@@ -25,21 +26,11 @@ const poolProvider: Provider = {
         'Database connection is not configured. Set DATABASE_URL or the POSTGRES_* variables.',
       );
     }
-    // Encrypted DB connections are mandatory in production. Set
-    // DATABASE_SSL=false only when Postgres runs on the same private network
-    // (for example the bundled docker-compose.prod.yml).
-    const production = configService.get<string>('NODE_ENV') === 'production';
-    const useSsl = production && process.env.DATABASE_SSL !== 'false';
+    // Encrypted DB connections are mandatory in production (see db/ssl.ts).
+    const ssl = pgSsl();
     return new Pool({
       connectionString,
-      ...(useSsl
-        ? {
-            ssl: {
-              rejectUnauthorized: true,
-              minVersion: 'TLSv1.2' as const,
-            },
-          }
-        : {}),
+      ...(ssl ? { ssl } : {}),
       max: 20,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 5000,

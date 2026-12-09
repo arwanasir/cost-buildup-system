@@ -1,6 +1,6 @@
 # Cost Buildup for Imported Items
 
-An ERP-style application for managing imported goods from supplier and item setup through purchase orders, approvals, shipments, customs, landed cost, goods receipts, ERP posting, reports, and audit history.
+An ERP-style application for managing imported goods from supplier and item setup through purchase orders, approvals, shipments, customs, landed cost, goods receipts, optional ERP posting, reports, and audit history. The ERP connection is optional: without one the product runs standalone and keeps landed unit costs itself.
 
 ## Project Structure
 
@@ -144,7 +144,7 @@ The bundled `db-backup` service takes a dump and a base backup every 6 hours and
 ## Known Limits
 
 - Single-tenant: one deployment serves one organisation (multi-tenancy is planned, not implemented).
-- The ERP integration targets the bundled mock; a real ERP adapter must be configured for production use.
+- The ERP integration is optional. Without `ERP_BASE_URL` and `ERP_API_KEY` the product runs standalone (costs are calculated and kept here, nothing is posted). With both set it posts to an ERP using the SRS 7.1/7.2 contract; only a mock ERP exists today, so a real ERP needs an adapter for its own API.
 - Point-in-time recovery steps are documented but not rehearsed on a staging copy.
 - Free hosting tiers cannot satisfy the SRS backup and recovery requirements; use a host with persistent volumes or a managed database with automated backups.
 - Load testing and an external security review have not been performed.

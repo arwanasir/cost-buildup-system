@@ -9,6 +9,7 @@ import * as schema from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { CreateDutyPaymentDto } from './dto/create-duty-payment.dto';
 import Decimal from 'decimal.js';
+import { isErpEnabled } from '@/erp-sync/erp-enabled';
 
 @Injectable()
 export class DutyPaymentsService {
@@ -72,21 +73,22 @@ export class DutyPaymentsService {
         .set({ status: 'paid' })
         .where(eq(schema.customsDeclarations.id, declarationId));
 
-      // 5. Create Journal Entry in ERP Sync Log (SRS 7.2)
-      await tx.insert(schema.erpSyncLog).values({
-        entityType: 'journal_entry',
-        entityId: payment.id,
-        payload: {
-          journal_type: 'DUTY_PAYMENT',
-          debitAccount: 'Customs Duty Expense',
-          creditAccount: 'Bank Account',
-          amount: amountPaid.toString(),
-          currency: 'ETB',
-          reference: dto.receiptNumber,
-          date: dto.paymentDate,
-          memo: `Duty payment for Customs Declaration ${declaration.declarationNumber}`,
-        },
-      });
+      // 5. Queue the journal entry for the ERP (SRS 7.2) when one is connected
+      if (isErpEnabled())
+        await tx.insert(schema.erpSyncLog).values({
+          entityType: 'journal_entry',
+          entityId: payment.id,
+          payload: {
+            journal_type: 'DUTY_PAYMENT',
+            debitAccount: 'Customs Duty Expense',
+            creditAccount: 'Bank Account',
+            amount: amountPaid.toString(),
+            currency: 'ETB',
+            reference: dto.receiptNumber,
+            date: dto.paymentDate,
+            memo: `Duty payment for Customs Declaration ${declaration.declarationNumber}`,
+          },
+        });
 
       return payment;
     });

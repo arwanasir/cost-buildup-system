@@ -13,10 +13,10 @@ export class ApiKeyGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest();
     const apiKey = request.headers['x-api-key'];
-    const validKey =
-      this.configService.get<string>('ERP_API_KEY') || 'default-erp-key';
+    const validKey = this.configService.get<string>('ERP_API_KEY');
 
-    if (!apiKey || apiKey !== validKey) {
+    // No key configured means the ERP integration is off: nothing may call in.
+    if (!validKey || !apiKey || apiKey !== validKey) {
       throw new UnauthorizedException('Invalid API Key');
     }
     return true;

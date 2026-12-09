@@ -10,6 +10,7 @@
   "moduleNameMapper": {
     "^@/(.*)$": "<rootDir>/../src/$1"
   },
+  "setupFiles": ["./jest-unit-env.js"],
   "globalSetup": "./setup-e2e.ts",
   "globalTeardown": "./teardown-e2e.ts"
 }

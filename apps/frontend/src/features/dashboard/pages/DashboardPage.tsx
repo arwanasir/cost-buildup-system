@@ -6,6 +6,7 @@ import { api } from '@/lib/api-client';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuthStore } from '@/store/auth.store';
 import { AppIcon } from '@/components/layout/AppIcon';
+import { useCapabilities } from '@/features/system/api';
 
 function DashboardCard({
   title,
@@ -108,6 +109,7 @@ function DashboardCard({
 }
 
 export function DashboardPage() {
+  const { erpIntegration } = useCapabilities();
   const localize = useUiText();
   const user = useAuthStore((state) => state.user);
   const hasPermission = useAuthStore((state) => state.hasPermission);
@@ -168,7 +170,9 @@ export function DashboardPage() {
     <div className="space-y-7">
       {summaryError && (
         <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-          <span><LocalizedText text={'Dashboard data could not be loaded.'} /></span>
+          <span>
+            <LocalizedText text={'Dashboard data could not be loaded.'} />
+          </span>
           <button
             onClick={() => void refetchSummary()}
             className="ml-4 font-semibold underline hover:text-rose-900"
@@ -380,18 +384,20 @@ export function DashboardPage() {
           isError={summaryError}
         />
 
-        <DashboardCard
-          title={localize('GRNs Posting Failed')}
-          value={summary?.failedGoodsReceipts ?? 0}
-          color="text-rose-600"
-          accentBar="bg-rose-500"
-          iconBg="bg-rose-50 text-rose-700"
-          iconName="receipt"
-          hint="Needs ERP sync retry"
-          to={canReadGrn ? '/goods-receipts' : undefined}
-          isLoading={summaryLoading}
-          isError={summaryError}
-        />
+        {erpIntegration && (
+          <DashboardCard
+            title={localize('GRNs Posting Failed')}
+            value={summary?.failedGoodsReceipts ?? 0}
+            color="text-rose-600"
+            accentBar="bg-rose-500"
+            iconBg="bg-rose-50 text-rose-700"
+            iconName="receipt"
+            hint="Needs ERP sync retry"
+            to={canReadGrn ? '/goods-receipts' : undefined}
+            isLoading={summaryLoading}
+            isError={summaryError}
+          />
+        )}
       </div>
     </div>
   );

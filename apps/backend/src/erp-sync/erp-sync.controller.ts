@@ -9,6 +9,7 @@ import {
   Inject,
   Req,
   NotFoundException,
+  BadRequestException,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { PermissionGuard } from '../auth/guards/permissions.guards';
@@ -20,6 +21,7 @@ import { eq, and } from 'drizzle-orm';
 import { InventoryPostingService } from './inventory-posting.service';
 import { FinancePostingService } from './finance-posting.service';
 import { Audited } from '@/audit/audited.decorator';
+import { isErpEnabled, ERP_DISABLED_MESSAGE } from './erp-enabled';
 
 @ApiTags('ErpSync')
 @ApiBearerAuth()
@@ -71,6 +73,7 @@ export class ErpSyncController {
   @Post(':id/retry')
   @RequiredPermission(Permission.ADMIN_ALL)
   async retrySync(@Param('id') id: string) {
+    if (!isErpEnabled()) throw new BadRequestException(ERP_DISABLED_MESSAGE);
     const [log] = await this.db
       .select()
       .from(schema.erpSyncLog)

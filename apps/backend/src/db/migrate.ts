@@ -6,14 +6,13 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Pool } from 'pg';
 import { resolveConnectionString } from './connection-string';
+import { pgSsl } from './ssl';
 
 async function main() {
-  const useSsl =
-    process.env.NODE_ENV === 'production' &&
-    process.env.DATABASE_SSL !== 'false';
+  const ssl = pgSsl();
   const pool = new Pool({
     connectionString: resolveConnectionString(),
-    ...(useSsl ? { ssl: { rejectUnauthorized: true } } : {}),
+    ...(ssl ? { ssl } : {}),
   });
   try {
     await migrate(drizzle(pool), { migrationsFolder: 'drizzle' });

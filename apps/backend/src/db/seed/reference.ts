@@ -1,4 +1,5 @@
 import { resolveConnectionString } from '../connection-string';
+import { pgSsl } from '../ssl';
 import {
   costCategories,
   permissions,
@@ -18,7 +19,7 @@ import { PERMISSION_CATALOG, Permission, Role } from '../../auth/permissions';
 dotenv.config({ path: '../.env' });
 
 const connectionString = resolveConnectionString();
-const pool = new Pool({ connectionString });
+const pool = new Pool({ connectionString, ssl: pgSsl() });
 const db = drizzle(pool, { schema });
 
 const INITIAL_COST_CATEGORIES = [

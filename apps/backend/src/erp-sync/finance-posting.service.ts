@@ -13,6 +13,7 @@ import { DRIZZLE } from '@/db/db.token';
 import * as schema from '@/db/schema';
 import { eq, inArray, and } from 'drizzle-orm';
 import Decimal from 'decimal.js';
+import { isErpEnabled } from './erp-enabled';
 
 @Injectable()
 export class FinancePostingService {
@@ -26,6 +27,7 @@ export class FinancePostingService {
   ) {}
 
   async postGrnJournal(grnId: string, existingLogId?: string) {
+    if (!isErpEnabled()) return;
     const [grn] = await this.db
       .select()
       .from(schema.goodsReceipts)
@@ -190,6 +192,7 @@ export class FinancePostingService {
   }
 
   async postQueuedJournalLog(logId: string) {
+    if (!isErpEnabled()) return;
     const [log] = await this.db
       .select()
       .from(schema.erpSyncLog)
@@ -395,6 +398,58 @@ export class FinancePostingService {
   }
 
   @OnEvent('landedCost.finalised', { async: true })
+  /**
+   * Standalone mode: there is no external inventory to correct, so receipts
+   * confirmed at an estimated cost simply take the final landed cost.
+   */
+  private async applyFinalCostsLocally(shipmentId: string) {
+    const flaggedGrns = await this.db
+      .select()
+      .from(schema.goodsReceipts)
+      .where(
+        and(
+          eq(schema.goodsReceipts.shipmentId, shipmentId),
+          eq(schema.goodsReceipts.status, 'flagged_for_adjustment'),
+          eq(schema.goodsReceipts.usesEstimatedCost, true),
+        ),
+      );
+    if (flaggedGrns.length === 0) return;
+
+    const lcRows = await this.db
+      .select()
+      .from(schema.importLandedCostResults)
+      .where(eq(schema.importLandedCostResults.shipmentId, shipmentId));
+    const lcMap = new Map<string, any>(
+      lcRows.map((r: any) => [r.shipmentItemId, r]),
+    );
+
+    for (const grn of flaggedGrns) {
+      const items = await this.db
+        .select()
+        .from(schema.goodsReceiptItems)
+        .where(eq(schema.goodsReceiptItems.grnId, grn.id));
+      for (const item of items) {
+        const lc = lcMap.get(item.shipmentItemId);
+        if (!lc?.perUnitLandedCostEtb) continue;
+        const perUnit = new Decimal(String(lc.perUnitLandedCostEtb));
+        const lineValue = perUnit.times(
+          new Decimal(String(item.acceptedQuantity)),
+        );
+        await this.db
+          .update(schema.goodsReceiptItems)
+          .set({
+            perUnitLandedCostEtb: perUnit.toFixed(4),
+            lineValueEtb: lineValue.toFixed(4),
+          })
+          .where(eq(schema.goodsReceiptItems.id, item.id));
+      }
+      await this.db
+        .update(schema.goodsReceipts)
+        .set({ status: 'confirmed', usesEstimatedCost: false })
+        .where(eq(schema.goodsReceipts.id, grn.id));
+    }
+  }
+
   async handleLandedCostFinalised(payload: {
     shipmentId: string;
     actorId: string;
@@ -404,6 +459,11 @@ export class FinancePostingService {
       this.logger.log(
         `Processing Landed Cost finalisation adjustments for shipment ${payload.shipmentId}`,
       );
+
+      if (!isErpEnabled()) {
+        await this.applyFinalCostsLocally(payload.shipmentId);
+        return;
+      }
 
       const flaggedGrns = await this.db
         .select()

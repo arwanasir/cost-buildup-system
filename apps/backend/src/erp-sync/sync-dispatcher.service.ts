@@ -5,6 +5,7 @@ import * as schema from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { FinancePostingService } from './finance-posting.service';
 import { InventoryPostingService } from './inventory-posting.service';
+import { isErpEnabled } from './erp-enabled';
 
 @Injectable()
 export class SyncDispatcher {
@@ -18,6 +19,7 @@ export class SyncDispatcher {
 
   @Cron(CronExpression.EVERY_MINUTE)
   async dispatch() {
+    if (!isErpEnabled()) return;
     this.logger.log('Running SyncDispatcher check for pending ERP logs...');
     const pendingLogs = await this.db
       .select()
