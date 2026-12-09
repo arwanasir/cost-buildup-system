@@ -12,7 +12,7 @@ Do the steps in this order: Supabase, Render, Vercel, then connect them.
 ## 1. Supabase (database and files)
 1. Create a project. Choose the region closest to your users and note the database password.
 2. **Database connection string:** Connect > *Session pooler* (not "Direct connection": Render's free plan has no IPv6, and the direct host is IPv6 only). It looks like `postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres`. Put the real password in. Do not add `?sslmode=`.
-3. **CA certificate:** Project Settings > Database > SSL Configuration > download the certificate. Open it in a text editor; you will paste its whole text into Render as `DATABASE_SSL_CA`.
+3. **CA certificate:** this repository includes Supabase's public root certificate as `apps/docker/supabase-root-ca-2021.crt`. Open it in a text editor; you will paste its whole text (including the BEGIN and END lines) into Render as `DATABASE_SSL_CA`. (The Supabase dashboard also offers it under Database settings > SSL Configuration, but menus change.)
 4. **File storage:** Storage > create a **private** bucket named `costbuildup-documents`. Then Storage > S3 Connection: note the endpoint and region, and create an access key (key id + secret).
 
 ## 2. Render (backend)
