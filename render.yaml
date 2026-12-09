@@ -12,7 +12,7 @@ services:
     healthCheckPath: /api/v1/health
     # Free plans have no shell and no release step, so migrations and the
     # (idempotent) seed run before every start.
-    dockerCommand: sh -c "node dist/src/db/migrate.js && node dist/src/db/seed/seed.js && node dist/src/main.js"
+    dockerCommand: npm run start:hosted
     envVars:
       - key: NODE_ENV
         value: production
