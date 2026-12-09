@@ -20,6 +20,7 @@ import {
 } from './dto/auth.dto';
 import { Throttle } from '@nestjs/throttler';
 import { Request } from 'express';
+import { clientIpFrom } from './client-ip';
 import { AuthGuard } from '@nestjs/passport';
 
 @ApiTags('Auth')
@@ -29,14 +30,7 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   private extractClientIp(req: Request, ip: string): string {
-    const forwarded = req.headers['x-forwarded-for'];
-    if (typeof forwarded === 'string') {
-      return forwarded.split(',')[0].trim();
-    }
-    if (Array.isArray(forwarded)) {
-      return forwarded[0].trim();
-    }
-    return ip;
+    return clientIpFrom(req.headers['x-forwarded-for'], ip);
   }
 
   @Post('login')
@@ -47,7 +41,7 @@ export class AuthController {
     @Req() req: Request,
     @Ip() ip: string,
   ) {
-    const clientIp = (req.headers['x-forwarded-for'] as string) || ip;
+    const clientIp = this.extractClientIp(req, ip);
     return this.authService.login(loginDto, clientIp);
   }
 
