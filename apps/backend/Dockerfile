@@ -1,24 +1,22 @@
 FROM node:20-alpine AS base
-ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable
 WORKDIR /app
 
+# Dependencies come from the committed package-lock.json (the same file CI uses).
 FROM base AS deps
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile
+COPY package.json package-lock.json ./
+RUN npm ci
 
 FROM base AS dev
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 EXPOSE 3000
-CMD ["pnpm", "run", "start:dev"]
+CMD ["npm", "run", "start:dev"]
 
 FROM base AS build
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN pnpm run build
-RUN pnpm prune --prod
+RUN npm run build
+RUN npm prune --omit=dev
 
 FROM node:20-alpine AS prod
 WORKDIR /app
