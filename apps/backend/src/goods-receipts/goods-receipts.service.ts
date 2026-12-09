@@ -12,6 +12,7 @@ import { QuantityDiscrepancyService } from './quantity-discrepancy.service';
 import { LandedCostService } from '@/landed-cost/landed-cost.service';
 import { InventoryPostingService } from '@/erp-sync/inventory-posting.service';
 import { FinancePostingService } from '@/erp-sync/finance-posting.service';
+import { isErpEnabled, ERP_DISABLED_MESSAGE } from '@/erp-sync/erp-enabled';
 import { NumberingService } from '@/core/numbering/numbering.service';
 import { NotificationsService } from '@/notifications/notifications.service';
 import Decimal from 'decimal.js';
@@ -362,6 +363,14 @@ export class GoodsReceiptsService {
           .where(eq(schema.importShipments.id, grn.shipmentId));
       }
 
+      // Landed cost recompute (BR06) and the FR-09.3 cost application run in
+      // this same transaction: if either fails, the whole confirmation rolls
+      // back and the GRN stays a draft that can simply be confirmed again.
+      if (!shipment.isFinalised) {
+        await this.landedCostService.computeDraft(grn.shipmentId, tx);
+      }
+      flaggedGrn = await this.applyLandedCost(tx, grnId, grn.shipmentId);
+
       return {
         message: 'GRN confirmed successfully',
         claimsGenerated: claimsToInsert.length,
@@ -369,68 +378,6 @@ export class GoodsReceiptsService {
         shipmentId: grn.shipmentId,
         landedCostFinalised: shipment.isFinalised,
       };
-    });
-
-    // Post-Transaction: Recompute Landed Cost Matrix based strictly on Accepted Quantity overrides (BR06)
-    if (!result.landedCostFinalised) {
-      await this.landedCostService.computeDraft(result.shipmentId);
-    }
-
-    // Apply the Landed Cost (FR-09.3)
-    await this.db.transaction(async (tx2: any) => {
-      const lcResults = await tx2
-        .select()
-        .from(schema.importLandedCostResults)
-        .where(
-          eq(schema.importLandedCostResults.shipmentId, result.shipmentId),
-        );
-      const lcMap = new Map(
-        lcResults.map((lc: any) => [
-          lc.shipmentItemId,
-          lc.perUnitLandedCostEtb,
-        ]),
-      );
-
-      const grnItems = await tx2
-        .select()
-        .from(schema.goodsReceiptItems)
-        .where(eq(schema.goodsReceiptItems.grnId, grnId));
-
-      for (const gi of grnItems) {
-        const acceptedQty = new Decimal(String(gi.acceptedQuantity));
-        const rawUnitCost = lcMap.get(gi.shipmentItemId);
-        // Never post a zero/missing unit cost to Inventory (FR-09.3, BR06).
-        if (
-          acceptedQty.greaterThan(0) &&
-          (rawUnitCost === undefined ||
-            rawUnitCost === null ||
-            !new Decimal(String(rawUnitCost)).greaterThan(0))
-        ) {
-          throw new BadRequestException(
-            'No landed cost (estimated or final) is available for one or more received items. Compute the shipment landed cost before confirming this GRN.',
-          );
-        }
-        const perUnit = new Decimal(String(rawUnitCost || 0));
-        const lineValue = perUnit.times(acceptedQty);
-
-        await tx2
-          .update(schema.goodsReceiptItems)
-          .set({
-            perUnitLandedCostEtb: perUnit.toFixed(4),
-            lineValueEtb: lineValue.toFixed(4),
-          })
-          .where(eq(schema.goodsReceiptItems.id, gi.id));
-      }
-
-      const [grn] = await tx2
-        .select()
-        .from(schema.goodsReceipts)
-        .where(eq(schema.goodsReceipts.id, grnId));
-
-      // FR-09.3: remember GRNs posted at estimated cost; alert after commit.
-      if (grn.usesEstimatedCost) {
-        flaggedGrn = { id: grnId, grnNumber: grn.grnNumber };
-      }
     });
 
     if (flaggedGrn) {
@@ -455,6 +402,64 @@ export class GoodsReceiptsService {
     }
 
     return result;
+  }
+
+  /** FR-09.3: stamp each GRN line with the landed cost per unit; returns the GRN if posted at an estimate. */
+  private async applyLandedCost(
+    tx: any,
+    grnId: string,
+    shipmentId: string,
+  ): Promise<{ id: string; grnNumber: string } | null> {
+    let flagged: { id: string; grnNumber: string } | null = null;
+    const lcResults = await tx
+      .select()
+      .from(schema.importLandedCostResults)
+      .where(eq(schema.importLandedCostResults.shipmentId, shipmentId));
+    const lcMap = new Map(
+      lcResults.map((lc: any) => [lc.shipmentItemId, lc.perUnitLandedCostEtb]),
+    );
+
+    const grnItems = await tx
+      .select()
+      .from(schema.goodsReceiptItems)
+      .where(eq(schema.goodsReceiptItems.grnId, grnId));
+
+    for (const gi of grnItems) {
+      const acceptedQty = new Decimal(String(gi.acceptedQuantity));
+      const rawUnitCost = lcMap.get(gi.shipmentItemId);
+      // Never post a zero/missing unit cost to Inventory (FR-09.3, BR06).
+      if (
+        acceptedQty.greaterThan(0) &&
+        (rawUnitCost === undefined ||
+          rawUnitCost === null ||
+          !new Decimal(String(rawUnitCost)).greaterThan(0))
+      ) {
+        throw new BadRequestException(
+          'No landed cost (estimated or final) is available for one or more received items. Compute the shipment landed cost before confirming this GRN.',
+        );
+      }
+      const perUnit = new Decimal(String(rawUnitCost || 0));
+      const lineValue = perUnit.times(acceptedQty);
+
+      await tx
+        .update(schema.goodsReceiptItems)
+        .set({
+          perUnitLandedCostEtb: perUnit.toFixed(4),
+          lineValueEtb: lineValue.toFixed(4),
+        })
+        .where(eq(schema.goodsReceiptItems.id, gi.id));
+    }
+
+    const [grn] = await tx
+      .select()
+      .from(schema.goodsReceipts)
+      .where(eq(schema.goodsReceipts.id, grnId));
+
+    // FR-09.3: remember GRNs posted at estimated cost; alert after commit.
+    if (grn.usesEstimatedCost) {
+      flagged = { id: grnId, grnNumber: grn.grnNumber };
+    }
+    return flagged;
   }
 
   async getGrns(status?: string) {
@@ -549,13 +554,19 @@ export class GoodsReceiptsService {
     return this.getGrnById(id);
   }
 
+  private assertErpEnabled() {
+    if (!isErpEnabled()) throw new BadRequestException(ERP_DISABLED_MESSAGE);
+  }
+
   async postToErp(id: string) {
+    this.assertErpEnabled();
     const invRes = await this.inventoryPostingService.post(id);
     const finRes = await this.financePostingService.postGrnJournal(id);
     return { inventory: invRes, finance: finRes };
   }
 
   async retryPosting(id: string) {
+    this.assertErpEnabled();
     const [pendingInventoryPost] = await this.db
       .select()
       .from(schema.erpSyncLog)

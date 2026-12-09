@@ -68,7 +68,9 @@ describe('ReportsController', () => {
   it('TC-RPT-01: should return seeded data for Landed Cost by Shipment', async () => {
     const res = await controller.getLandedCostByShipment({});
     expect(res.rows[0].id).toBe('TC-RPT-01');
-    expect(res.columns).toContain('id');
+    // Internal IDs stay on the row but are not shown as a column.
+    expect(res.columns).not.toContain('id');
+    expect(res.labels).toBeDefined();
   });
 
   it('TC-RPT-02: should return seeded data for Landed Cost by Item', async () => {

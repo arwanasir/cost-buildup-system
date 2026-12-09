@@ -26,7 +26,8 @@ export class StorageService implements OnModuleInit {
     );
 
     const clientConfig = {
-      region: 'us-east-1', // MinIO default
+      // MinIO ignores the region; hosted S3 services (Supabase) need their own.
+      region: process.env.MINIO_REGION || 'us-east-1',
       credentials: {
         accessKeyId:
           process.env.MINIO_ACCESS_KEY ||

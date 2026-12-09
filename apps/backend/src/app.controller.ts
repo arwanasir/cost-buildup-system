@@ -1,5 +1,7 @@
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, UseGuards } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+import { isErpEnabled } from './erp-sync/erp-enabled';
 import { AppService } from './app.service';
 
 @ApiTags('App')
@@ -7,6 +9,13 @@ import { AppService } from './app.service';
 @Controller()
 export class AppController {
   constructor(private readonly appService: AppService) {}
+
+  /** Tells the UI which optional integrations this deployment has. */
+  @Get('system/capabilities')
+  @UseGuards(AuthGuard('jwt'))
+  getCapabilities() {
+    return { erpIntegration: isErpEnabled() };
+  }
 
   @Get()
   getHello(): string {

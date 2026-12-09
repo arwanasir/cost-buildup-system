@@ -1,4 +1,5 @@
 import { useUiText } from '@/lib/ui-text';
+import { useCapabilities } from '@/features/system/api';
 import { LocalizedText } from '@/components/ui/LocalizedText';
 import React, { useState } from 'react';
 import { Card, Button, Modal, Input } from '@/components/ui';
@@ -11,6 +12,7 @@ import { useAuthStore } from '@/store/auth.store';
 
 export function FinalisationPanel({ shipmentId }: { shipmentId: string }) {
   const localize = useUiText();
+  const { erpIntegration } = useCapabilities();
   const {
     data: finalisationCheck,
     isLoading,
@@ -69,13 +71,13 @@ export function FinalisationPanel({ shipmentId }: { shipmentId: string }) {
   const hasBr05 = blockers?.some((b: string) => b.includes('BR05'));
   const canAcceptEstimates = hasBr05 && hasCostApprovePermission;
   const canFinalize = hasFinalizePermission;
-  const finaliseError = finaliseMutation.error as
-    | {
-        response?: { data?: { message?: unknown; blockers?: unknown } };
-        message?: string;
-      }
-    | null;
-  const finaliseBlockers = Array.isArray(finaliseError?.response?.data?.blockers)
+  const finaliseError = finaliseMutation.error as {
+    response?: { data?: { message?: unknown; blockers?: unknown } };
+    message?: string;
+  } | null;
+  const finaliseBlockers = Array.isArray(
+    finaliseError?.response?.data?.blockers,
+  )
     ? (finaliseError!.response!.data!.blockers as unknown[]).filter(
         (b): b is string => typeof b === 'string',
       )
@@ -92,7 +94,11 @@ export function FinalisationPanel({ shipmentId }: { shipmentId: string }) {
       <h3 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
         <span className="text-gray-500 text-2xl">&#9888;</span>
         <LocalizedText
-          text={'\n        Finalisation & ERPSync Gateway\n      '}
+          text={
+            erpIntegration
+              ? '\n        Finalisation & ERPSync Gateway\n      '
+              : 'Finalisation'
+          }
         />
       </h3>
 
@@ -119,7 +125,7 @@ export function FinalisationPanel({ shipmentId }: { shipmentId: string }) {
                   'This shipment is CIF, so an active Insurance cost entry must be recorded in the Cost Register before it can be finalised.',
                 )}{' '}
             {localize(
-              "If the supplier's CIF invoice already includes the premium, tick \"Premium already included in the supplier invoice\" on the entry so it is not added to landed cost twice.",
+              'If the supplier\'s CIF invoice already includes the premium, tick "Premium already included in the supplier invoice" on the entry so it is not added to landed cost twice.',
             )}
           </p>
         </div>
@@ -141,7 +147,9 @@ export function FinalisationPanel({ shipmentId }: { shipmentId: string }) {
             <p className="text-sm text-green-700">
               <LocalizedText
                 text={
-                  '\n              All BR guards passed. The mathematical ledger balances. This\n              shipment is ready to be locked and pushed to the ERP Inventory\n              ledger.\n            '
+                  erpIntegration
+                    ? '\n              All BR guards passed. The mathematical ledger balances. This\n              shipment is ready to be locked and pushed to the ERP Inventory\n              ledger.\n            '
+                    : 'All checks passed and the cost ledger balances. This shipment is ready to be finalised and its landed costs locked.'
                 }
               />
             </p>
@@ -301,7 +309,10 @@ export function FinalisationPanel({ shipmentId }: { shipmentId: string }) {
           </Button>
         </div>
         {finaliseMutation.isError && (
-          <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800">
+          <div
+            role="alert"
+            className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800"
+          >
             {finaliseErrorMessage}
             {finaliseBlockers.length > 0 && (
               <ul className="mt-2 list-disc pl-5 font-normal">

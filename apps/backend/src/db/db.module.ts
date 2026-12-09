@@ -11,6 +11,7 @@ import { Pool } from 'pg';
 import * as tables from './schema/schema';
 import * as relations from './schema/relations';
 import { DRIZZLE } from './db.token';
+import { pgSsl } from './ssl';
 
 const schema = { ...tables, ...relations };
 const DATABASE_POOL = Symbol('DATABASE_POOL');
@@ -19,20 +20,17 @@ const poolProvider: Provider = {
   provide: DATABASE_POOL,
   inject: [ConfigService],
   useFactory: (configService: ConfigService) => {
-    const connectionString =
-      configService.get<string>('DATABASE_URL') ||
-      'postgres://postgres:postgres123@localhost:5432/cost_buildup_db';
-    const production = configService.get<string>('NODE_ENV') === 'production';
+    const connectionString = configService.get<string>('database.url');
+    if (!connectionString) {
+      throw new Error(
+        'Database connection is not configured. Set DATABASE_URL or the POSTGRES_* variables.',
+      );
+    }
+    // Encrypted DB connections are mandatory in production (see db/ssl.ts).
+    const ssl = pgSsl();
     return new Pool({
       connectionString,
-      ...(production
-        ? {
-            ssl: {
-              rejectUnauthorized: true,
-              minVersion: 'TLSv1.3' as const,
-            },
-          }
-        : {}),
+      ...(ssl ? { ssl } : {}),
       max: 20,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 5000,

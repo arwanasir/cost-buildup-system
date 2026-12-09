@@ -18,6 +18,7 @@ import { PermissionGate } from '@/components/auth/PermissionGate';
 import { useAuthStore } from '@/store/auth.store';
 import { ClaimsTab } from '../components/ClaimsTab';
 import { formatAmount4 } from '@/lib/money';
+import { useCapabilities } from '@/features/system/api';
 import {
   useGrn,
   useGrnDiscrepancies,
@@ -31,6 +32,7 @@ import {
 export function GoodsReceiptDetailPage() {
   const localize = useUiText();
   const { id } = useParams<{ id: string }>();
+  const { erpIntegration } = useCapabilities();
   const [activeTab, setActiveTab] = useState('items');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -190,7 +192,7 @@ export function GoodsReceiptDetailPage() {
                 />
               </Button>
             )}
-            {grn.status === 'confirmed' && (
+            {erpIntegration && grn.status === 'confirmed' && (
               <Button
                 variant="success"
                 onClick={handlePost}
@@ -205,53 +207,71 @@ export function GoodsReceiptDetailPage() {
         </div>
       </div>
 
+      {/* Standalone deployments have no ERP: only explain estimated costs. */}
+      {!erpIntegration && grn.usesEstimatedCost && (
+        <Card className="p-4 bg-gray-50 border shadow-sm">
+          <h4 className="font-bold text-gray-800">
+            <LocalizedText text={'Cost status'} />
+          </h4>
+          <p className="text-sm text-gray-600">
+            <LocalizedText
+              text={
+                'Recorded at the estimated landed cost. It updates automatically when the shipment landed cost is finalised.'
+              }
+            />
+          </p>
+        </Card>
+      )}
+
       {/* Sync Status Panel */}
-      <Card className="p-4 bg-gray-50 border shadow-sm">
-        <div className="flex justify-between items-center">
-          <div>
-            <h4 className="font-bold text-gray-800">
-              <LocalizedText text={'ERP Sync Status'} />
-            </h4>
-            <p className="text-sm text-gray-600">
-              <LocalizedText
-                text={
-                  grn.usesEstimatedCost && grn.postedAt
-                    ? 'Inventory was posted using estimated costs. Final cost adjustment approval is pending.'
-                    : grn.status === 'posted'
-                      ? `Posted to Inventory Ledger on ${new Date(grn.postedAt).toLocaleString()}`
-                      : grn.status === 'posting_failed'
-                        ? 'The last ERP sync attempt failed due to an API or validation error.'
-                        : 'Not yet posted to ERP.'
-                }
-              />
-            </p>
-          </div>
-          {grn.status === 'posting_failed' && (
-            <Button
-              variant="danger"
-              onClick={handleRetry}
-              isLoading={retryMutation.isPending}
-            >
-              <LocalizedText
-                text={'\n              Retry ERP Sync\n            '}
-              />
-            </Button>
-          )}
-          {pendingAdjustment && (
-            <PermissionGate permission="cost:finalize">
+      {erpIntegration && (
+        <Card className="p-4 bg-gray-50 border shadow-sm">
+          <div className="flex justify-between items-center">
+            <div>
+              <h4 className="font-bold text-gray-800">
+                <LocalizedText text={'ERP Sync Status'} />
+              </h4>
+              <p className="text-sm text-gray-600">
+                <LocalizedText
+                  text={
+                    grn.usesEstimatedCost && grn.postedAt
+                      ? 'Inventory was posted using estimated costs. Final cost adjustment approval is pending.'
+                      : grn.status === 'posted'
+                        ? `Posted to Inventory Ledger on ${new Date(grn.postedAt).toLocaleString()}`
+                        : grn.status === 'posting_failed'
+                          ? 'The last ERP sync attempt failed due to an API or validation error.'
+                          : 'Not yet posted to ERP.'
+                  }
+                />
+              </p>
+            </div>
+            {grn.status === 'posting_failed' && (
               <Button
-                variant="primary"
-                onClick={handleApproveAdjustment}
-                isLoading={approveAdjustmentMutation.isPending}
+                variant="danger"
+                onClick={handleRetry}
+                isLoading={retryMutation.isPending}
               >
                 <LocalizedText
-                  text={'Approve and post final cost adjustment'}
+                  text={'\n              Retry ERP Sync\n            '}
                 />
               </Button>
-            </PermissionGate>
-          )}
-        </div>
-      </Card>
+            )}
+            {pendingAdjustment && (
+              <PermissionGate permission="cost:finalize">
+                <Button
+                  variant="primary"
+                  onClick={handleApproveAdjustment}
+                  isLoading={approveAdjustmentMutation.isPending}
+                >
+                  <LocalizedText
+                    text={'Approve and post final cost adjustment'}
+                  />
+                </Button>
+              </PermissionGate>
+            )}
+          </div>
+        </Card>
+      )}
 
       {/* Tab Navigation */}
       <Card className="p-0 bg-white border shadow-sm overflow-hidden">
@@ -370,10 +390,14 @@ export function GoodsReceiptDetailPage() {
                       {parseFloat(item.receivedQuantity).toLocaleString()}
                     </td>
                     <td className="px-4 py-3 text-sm text-right font-medium text-emerald-700">
-                      {parseFloat(item.acceptedQuantity || '0').toLocaleString()}
+                      {parseFloat(
+                        item.acceptedQuantity || '0',
+                      ).toLocaleString()}
                     </td>
                     <td className="px-4 py-3 text-sm text-right font-medium text-rose-700">
-                      {parseFloat(item.rejectedQuantity || '0').toLocaleString()}
+                      {parseFloat(
+                        item.rejectedQuantity || '0',
+                      ).toLocaleString()}
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-600">
                       {item.rejectionReason || '—'}

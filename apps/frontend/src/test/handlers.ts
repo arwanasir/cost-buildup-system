@@ -3,6 +3,10 @@ import { http, HttpResponse } from 'msw';
 const API_URL = 'http://localhost:3000/api';
 
 export const handlers = [
+  http.get(`${API_URL}/system/capabilities`, () =>
+    HttpResponse.json({ erpIntegration: true }),
+  ),
+
   // Auth Handlers
   http.post(`${API_URL}/auth/login`, async ({ request }) => {
     const body = (await request.json()) as any;

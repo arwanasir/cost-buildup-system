@@ -9,12 +9,16 @@ describe('VariancesService - Evaluate', () => {
   let insertedNotifications: any;
   const notificationsMock = { create: jest.fn(), notifyRoles: jest.fn() };
   let existingVarianceRows: any[];
+  let linkRows: any[];
+  let extraPos: any[];
 
   beforeEach(async () => {
     insertedRows = null;
     insertedNotifications = null;
     notificationsMock.notifyRoles.mockClear();
     existingVarianceRows = [];
+    linkRows = [];
+    extraPos = [];
 
     class MockDb {
       transaction(cb: any) {
@@ -35,6 +39,9 @@ describe('VariancesService - Evaluate', () => {
                   return resolve([
                     { id: 'ship-1', poId: 'po-1', shipmentNumber: 'SHP-999' },
                   ]);
+                if (t === 'shipment_purchase_orders') return resolve(linkRows);
+                if (t === 'import_purchase_orders' && extraPos.length)
+                  return resolve(extraPos);
                 if (t === 'import_purchase_orders')
                   return resolve([
                     {
@@ -230,7 +237,7 @@ describe('VariancesService - Evaluate', () => {
     const [type, entity, params] = notificationsMock.notifyRoles.mock.calls[0];
     expect(type).toBe('variance');
     expect(entity.type).toBe('import_shipment');
-    expect(params.amount).toContain('above the 2');
+    expect(params.amount).toContain('more than 2');
     expect(params.amount).toContain('freight');
   });
 
@@ -259,5 +266,28 @@ describe('VariancesService - Evaluate', () => {
       approverId: 'fm-1',
       comment: 'Reviewed against carrier invoice',
     });
+  });
+
+  it('sums estimates across every PO linked to a multi-PO shipment', async () => {
+    const base = {
+      estimatedFreightEtb: '10000',
+      estimatedDutyEtb: '10000',
+      estimatedInsuranceEtb: '0',
+      estimatedOtherChargesEtb: '0',
+    };
+    linkRows = [{ poId: 'po-1' }, { poId: 'po-2' }];
+    extraPos = [
+      { id: 'po-1', totalValueForeign: '600', fxRate: '50', ...base },
+      { id: 'po-2', totalValueForeign: '400', fxRate: '50', ...base },
+    ];
+
+    await service.evaluate('ship-1');
+
+    const price = insertedRows.find((r: any) => r.varianceType === 'price');
+    // 1000 USD across both POs x 50, actual 1030 USD x 50.
+    expect(price.estimatedEtb).toBe('50000.0000');
+    expect(price.actualEtb).toBe('51500.0000');
+    const freight = insertedRows.find((r: any) => r.varianceType === 'freight');
+    expect(freight.estimatedEtb).toBe('20000.0000');
   });
 });

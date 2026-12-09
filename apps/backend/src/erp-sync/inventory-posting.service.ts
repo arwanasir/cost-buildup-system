@@ -5,6 +5,7 @@ import { DRIZZLE } from '@/db/db.token';
 import * as schema from '@/db/schema';
 import { eq, inArray, and } from 'drizzle-orm';
 import Decimal from 'decimal.js';
+import { isErpEnabled } from './erp-enabled';
 
 @Injectable()
 export class InventoryPostingService {
@@ -133,6 +134,7 @@ export class InventoryPostingService {
    * stable so the ERP can safely de-duplicate retries.
    */
   async postFinalCostAdjustment(grnId: string, adjustmentId: string) {
+    if (!isErpEnabled()) return;
     const [grn] = await this.db
       .select()
       .from(schema.goodsReceipts)
@@ -277,6 +279,8 @@ export class InventoryPostingService {
   }
 
   async post(grnId: string, existingLogId?: string, useFinalCosts = false) {
+    // Standalone deployment: nothing is posted to an external system.
+    if (!isErpEnabled()) return;
     const { items: payloads, grn } = await this.getPayloadForGrn(
       grnId,
       useFinalCosts,

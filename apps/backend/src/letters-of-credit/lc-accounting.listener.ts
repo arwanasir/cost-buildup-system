@@ -3,6 +3,7 @@ import { OnEvent } from '@nestjs/event-emitter';
 import { DRIZZLE, DrizzleDB } from '@/db/db.token';
 import * as schema from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
+import { isErpEnabled } from '@/erp-sync/erp-enabled';
 
 @Injectable()
 export class LcAccountingListener {
@@ -60,16 +61,17 @@ export class LcAccountingListener {
         })
         .returning();
 
-      // 2. Queue ERP Sync Log
-      await tx.insert(schema.erpSyncLog).values({
-        entityType: 'journal_entry' as const,
-        entityId: journalEntry.id,
-        payload: {
-          ...journalEntry,
-          description: `Bank charge (${payload.chargeType}) for LC ${payload.lcId}`,
-        },
-        status: 'pending' as const,
-      });
+      // 2. Queue ERP Sync Log (only when an ERP is connected)
+      if (isErpEnabled())
+        await tx.insert(schema.erpSyncLog).values({
+          entityType: 'journal_entry' as const,
+          entityId: journalEntry.id,
+          payload: {
+            ...journalEntry,
+            description: `Bank charge (${payload.chargeType}) for LC ${payload.lcId}`,
+          },
+          status: 'pending' as const,
+        });
     });
   }
 }

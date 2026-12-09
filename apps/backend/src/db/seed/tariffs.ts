@@ -1,3 +1,5 @@
+import { resolveConnectionString } from '../connection-string';
+import { pgSsl } from '../ssl';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import * as dotenv from 'dotenv';
 import { Pool } from 'pg';
@@ -5,13 +7,9 @@ import * as schema from '../schema/schema';
 
 dotenv.config({ path: '../.env' });
 
-const connectionString =
-  process.env.SEED_DATABASE_URL ||
-  process.env.DRIZZLE_DATABASE_URL ||
-  process.env.DATABASE_URL ||
-  'postgres://cost_buildup_user:password@localhost:5432/cost_buildup_db';
+const connectionString = resolveConnectionString();
 
-const pool = new Pool({ connectionString });
+const pool = new Pool({ connectionString, ssl: pgSsl() });
 const db = drizzle(pool, { schema });
 
 const SAMPLE_TARIFF_RATES = [

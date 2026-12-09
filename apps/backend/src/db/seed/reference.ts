@@ -1,3 +1,5 @@
+import { resolveConnectionString } from '../connection-string';
+import { pgSsl } from '../ssl';
 import {
   costCategories,
   permissions,
@@ -7,6 +9,7 @@ import {
   users,
 } from '../schema';
 import * as bcrypt from 'bcrypt';
+import { randomBytes } from 'crypto';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import * as dotenv from 'dotenv';
 import { Pool } from 'pg';
@@ -15,12 +18,8 @@ import { PERMISSION_CATALOG, Permission, Role } from '../../auth/permissions';
 
 dotenv.config({ path: '../.env' });
 
-const connectionString =
-  process.env.SEED_DATABASE_URL ||
-  process.env.DRIZZLE_DATABASE_URL ||
-  process.env.DATABASE_URL ||
-  'postgres://cost_buildup_user:password@localhost:5432/cost_buildup_db';
-const pool = new Pool({ connectionString });
+const connectionString = resolveConnectionString();
+const pool = new Pool({ connectionString, ssl: pgSsl() });
 const db = drizzle(pool, { schema });
 
 const INITIAL_COST_CATEGORIES = [
@@ -286,6 +285,8 @@ const ROLE_PERMISSION_MAP: Record<Role, Permission[]> = {
     Permission.ITEM_READ,
     Permission.ITEM_WRITE,
     Permission.TARIFFS_READ,
+    Permission.RATES_READ,
+    Permission.SETTINGS_READ,
     Permission.PO_READ,
     Permission.PO_WRITE,
     Permission.LC_READ,
@@ -299,6 +300,8 @@ const ROLE_PERMISSION_MAP: Record<Role, Permission[]> = {
     Permission.ITEM_READ,
     Permission.ITEM_WRITE,
     Permission.TARIFFS_READ,
+    Permission.RATES_READ,
+    Permission.SETTINGS_READ,
     Permission.PO_READ,
     Permission.PO_WRITE,
     Permission.PO_APPROVE_TIER1,
@@ -483,22 +486,55 @@ export async function seedReferenceData(): Promise<void> {
       }
     }
 
-    console.log('Seeding 10 Role-Based Users...');
-    const defaultPassword = 'Password123!';
     const saltRounds = 10;
-    const passwordHash = await bcrypt.hash(defaultPassword, saltRounds);
-
-    for (const user of INITIAL_USERS) {
-      await db
+    if (process.env.NODE_ENV === 'production') {
+      // Production: create ONLY the first administrator. Everyone else is
+      // created from the Users page. The password is shown once and must be
+      // changed at first login.
+      const adminEmail = process.env.SEED_ADMIN_EMAIL;
+      if (!adminEmail) {
+        throw new Error(
+          'SEED_ADMIN_EMAIL is required when seeding in production.',
+        );
+      }
+      const adminPassword =
+        process.env.SEED_ADMIN_PASSWORD ||
+        randomBytes(9).toString('base64url') + '!7';
+      const inserted = await db
         .insert(users)
         .values({
-          email: user.email,
-          fullName: user.fullName,
-          role: user.role,
-          passwordHash: passwordHash,
+          email: adminEmail,
+          fullName: 'System Administrator',
+          role: 'system_admin',
+          passwordHash: await bcrypt.hash(adminPassword, saltRounds),
+          mustChangePassword: true,
           isActive: true,
         })
-        .onConflictDoNothing({ target: users.email });
+        .onConflictDoNothing({ target: users.email })
+        .returning({ id: users.id });
+      if (inserted.length > 0 && !process.env.SEED_ADMIN_PASSWORD) {
+        console.log(
+          `First administrator created: ${adminEmail} / ${adminPassword}  (shown once; must be changed at first login)`,
+        );
+      }
+    } else {
+      console.log('Seeding 10 Role-Based Users (development only)...');
+      const passwordHash = await bcrypt.hash(
+        process.env.SEED_DEFAULT_PASSWORD || 'Password123!',
+        saltRounds,
+      );
+      for (const user of INITIAL_USERS) {
+        await db
+          .insert(users)
+          .values({
+            email: user.email,
+            fullName: user.fullName,
+            role: user.role,
+            passwordHash,
+            isActive: true,
+          })
+          .onConflictDoNothing({ target: users.email });
+      }
     }
 
     console.log('✅ Reference data seeding completed successfully!');

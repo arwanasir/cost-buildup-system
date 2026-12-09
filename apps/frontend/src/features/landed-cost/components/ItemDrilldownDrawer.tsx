@@ -4,6 +4,7 @@ import { useShipmentAllocations } from '@/features/cost-register/api';
 import { type LandedCostResult, useLineage } from '../api';
 import { Table, Badge } from '@/components/ui';
 import { formatAmount4 } from '@/lib/money';
+import { useCapabilities } from '@/features/system/api';
 
 export function ItemDrilldownDrawer({
   item,
@@ -20,6 +21,8 @@ export function ItemDrilldownDrawer({
   const { data: lineageData, isLoading: loadingLineage } = useLineage(
     item.poLineId,
   );
+
+  const { erpIntegration } = useCapabilities();
 
   if (!isOpen) return null;
 
@@ -216,15 +219,21 @@ export function ItemDrilldownDrawer({
                     <h4 className="font-semibold text-gray-800">
                       <LocalizedText
                         text={
-                          '\n                      Inventory Ledger Sync\n                    '
+                          erpIntegration
+                            ? '\n                      Inventory Ledger Sync\n                    '
+                            : 'Final Cost'
                         }
                       />
                     </h4>
                     <p className="text-xs text-gray-500">
                       {item.isFinalised
-                        ? 'Posted to ERP successfully at Unit Cost ETB ' +
+                        ? (erpIntegration
+                            ? 'Posted to ERP successfully at Unit Cost ETB '
+                            : 'Finalised at Unit Cost ETB ') +
                           formatAmount4(item.perUnitLandedCostEtb)
-                        : 'Pending finalization to push to Inventory'}
+                        : erpIntegration
+                          ? 'Pending finalization to push to Inventory'
+                          : 'Estimated until the shipment is finalised'}
                     </p>
                   </div>
                 </div>

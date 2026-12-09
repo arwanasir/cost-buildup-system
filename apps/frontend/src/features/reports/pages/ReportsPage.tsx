@@ -150,7 +150,7 @@ export function ReportsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
         <PageHeader
           title={localize('Reporting Engine')}
           description={localize(
@@ -325,6 +325,7 @@ export function ReportsPage() {
               ) : (
                 <ReportTable
                   columns={reportData.columns}
+                  labels={reportData.labels}
                   rows={reportData.rows}
                   totals={reportData.totals}
                   expandableRow={

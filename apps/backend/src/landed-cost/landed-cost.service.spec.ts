@@ -180,6 +180,9 @@ describe('LandedCostService (TC-COST01, AC05)', () => {
       { amountEtb: '750.0000' },
       { amountEtb: '100.0000' },
       { amountEtb: '15000.0000', source: 'commercial_invoice' },
+      // Negative counter-entry of a reversed cost: never allocated, so the
+      // reconciliation must ignore it (regression: reversal blocked GRN confirm).
+      { amountEtb: '-300.0000', reversesEntryId: 'reversed-entry' },
     ];
 
     let whereCount = 0;

@@ -1,0 +1,17 @@
+# Pings the deployed API once a day. The health check runs a database query, so
+# the free Supabase project is never idle long enough to be paused.
+# Setup: repository Settings > Secrets and variables > Actions > Variables,
+# add API_HEALTH_URL = https://<your-render-service>.onrender.com/api/v1/health
+name: keep-alive
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    if: ${{ vars.API_HEALTH_URL != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the health endpoint (retries cover the free-plan cold start)
+        run: curl --fail --silent --show-error --retry 5 --retry-delay 30 --retry-all-errors --max-time 90 "${{ vars.API_HEALTH_URL }}"

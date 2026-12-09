@@ -15,6 +15,7 @@ export interface ReportFilterDto {
 
 export interface ReportResponse {
   columns: string[];
+  labels?: Record<string, string>;
   rows: any[];
   totals: Record<string, any>;
   generated_at: string;

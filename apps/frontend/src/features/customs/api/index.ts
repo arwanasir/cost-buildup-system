@@ -120,6 +120,7 @@ export interface CustomsShipmentContext {
   incoterm: string | null;
   poId: string;
   poNumber: string | null;
+  poNumbers?: string[];
   supplierName: string | null;
   currency: string;
   poFxRate: string | null;

@@ -1,6 +1,29 @@
 import { Injectable } from '@nestjs/common';
 import * as ExcelJS from 'exceljs';
 import * as path from 'path';
+import { sectionLabel } from './report-presentation';
+
+interface ExportData {
+  columns: string[];
+  labels?: Record<string, string>;
+  rows: any[];
+  totals?: any;
+  title?: string;
+}
+
+/** Columns with no value in any row (e.g. fields of another report section). */
+function usedColumns(data: ExportData): string[] {
+  return data.columns.filter((column) =>
+    data.rows.some(
+      (row) =>
+        row[column] !== null && row[column] !== undefined && row[column] !== '',
+    ),
+  );
+}
+
+function headerFor(data: ExportData, column: string): string {
+  return data.labels?.[column] ?? formatHeader(column);
+}
 
 function formatHeader(key: string): string {
   return key
@@ -15,24 +38,26 @@ function isMoneyColumn(key: string): boolean {
   );
 }
 
-function cellValue(value: unknown): string | number | boolean {
+function cellValue(value: unknown, column?: string): string | number | boolean {
   if (value === null || value === undefined) return '';
-  if (typeof value === 'object') return JSON.stringify(value);
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (column === 'reportSection' && typeof value === 'string') {
+    return sectionLabel(value);
+  }
+  // Never leak raw JSON into a document a person will read.
+  if (typeof value === 'object') return '';
   return value as string | number | boolean;
 }
 
 @Injectable()
 export class ReportExportService {
-  async toExcel(data: {
-    columns: string[];
-    rows: any[];
-    totals?: any;
-  }): Promise<Buffer> {
+  async toExcel(data: ExportData): Promise<Buffer> {
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('Report');
+    const columns = usedColumns(data);
 
-    worksheet.columns = data.columns.map((column) => ({
-      header: formatHeader(column),
+    worksheet.columns = columns.map((column) => ({
+      header: headerFor(data, column),
       key: column,
       width: 25,
       style: isMoneyColumn(column) ? { numFmt: '#,##0.0000' } : undefined,
@@ -41,29 +66,30 @@ export class ReportExportService {
     for (const row of data.rows) {
       worksheet.addRow(
         Object.fromEntries(
-          data.columns.map((column) => [column, cellValue(row[column])]),
+          columns.map((column) => [column, cellValue(row[column], column)]),
         ),
       );
     }
 
     if (data.totals && Object.keys(data.totals).length > 0) {
       worksheet.addRow({});
-      worksheet.addRow({ ...data.totals, [data.columns[0]]: 'TOTALS' });
+      worksheet.addRow({ ...data.totals, [columns[0]]: 'TOTALS' });
     }
 
     const buffer = await workbook.xlsx.writeBuffer();
     return buffer as unknown as Buffer;
   }
 
-  async toPdf(data: {
-    columns: string[];
-    rows: any[];
-    totals?: any;
-  }): Promise<Buffer> {
-    const columns = data.columns.length ? data.columns : ['data'];
+  async toPdf(data: ExportData): Promise<Buffer> {
+    const used = usedColumns(data);
+    const columns = used.length
+      ? used
+      : data.columns.length
+        ? data.columns
+        : ['data'];
     const body: any[][] = [
       columns.map((column) => ({
-        text: formatHeader(column),
+        text: headerFor(data, column),
         style: 'tableHeader',
       })),
     ];
@@ -71,8 +97,7 @@ export class ReportExportService {
     for (const row of data.rows) {
       body.push(
         columns.map((column) => {
-          const value = cellValue(row[column]);
-          return typeof value === 'boolean' ? (value ? 'Yes' : 'No') : value;
+          return cellValue(row[column], column);
         }),
       );
     }
@@ -82,7 +107,7 @@ export class ReportExportService {
       pageSize: 'A4',
       pageMargins: [24, 32, 24, 32],
       content: [
-        { text: 'Report Export', style: 'header' },
+        { text: data.title ?? 'Report', style: 'header' },
         {
           table: {
             headerRows: 1,

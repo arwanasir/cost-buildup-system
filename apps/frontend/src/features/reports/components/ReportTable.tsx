@@ -4,18 +4,75 @@ import React, { useState, useMemo } from 'react';
 export interface ColumnDef {
   key: string;
   label: string;
-  type?: 'text' | 'number' | 'money' | 'date';
+  type?: 'text' | 'number' | 'money' | 'date' | 'percent';
 }
 
 export interface ReportTableProps {
   columns: string[] | ColumnDef[];
+  /** Friendly headings keyed by column (supplied by the API). */
+  labels?: Record<string, string>;
   rows: any[];
   totals?: Record<string, any>;
   expandableRow?: (row: any) => React.ReactNode;
 }
 
-export function ReportTable({
+const SECTION_TITLES: Record<string, string> = {};
+
+function sectionTitle(section: string): string {
+  return (
+    SECTION_TITLES[section] ??
+    section
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      .replace(/_/g, ' ')
+      .replace(/\b\w/g, (c) => c.toUpperCase())
+  );
+}
+
+/**
+ * Some reports (customs duty, cost variance) return several differently shaped
+ * sections in one payload. Show each as its own titled table, hiding columns
+ * that do not apply to that section.
+ */
+export function ReportTable(props: ReportTableProps) {
+  const { rows, columns } = props;
+  const hasSections = rows?.some((row) => row?.reportSection);
+  if (!hasSections) return <FlatReportTable {...props} />;
+
+  const sections = Array.from(new Set(rows.map((row) => row.reportSection)));
+  const keyOf = (c: string | ColumnDef) => (typeof c === 'string' ? c : c.key);
+  return (
+    <div className="space-y-8">
+      {sections.map((section) => {
+        const sectionRows = rows.filter((row) => row.reportSection === section);
+        const sectionColumns = (columns as Array<string | ColumnDef>).filter(
+          (c) =>
+            keyOf(c) !== 'reportSection' &&
+            sectionRows.some((row) => {
+              const v = row[keyOf(c)];
+              return v !== null && v !== undefined && v !== '';
+            }),
+        );
+        return (
+          <section key={String(section)}>
+            <h3 className="mb-2 text-sm font-semibold text-gray-700">
+              <LocalizedText text={sectionTitle(String(section))} />
+            </h3>
+            <FlatReportTable
+              {...props}
+              columns={sectionColumns as string[] | ColumnDef[]}
+              rows={sectionRows}
+              totals={undefined}
+            />
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function FlatReportTable({
   columns: rawColumns,
+  labels,
   rows,
   totals,
   expandableRow,
@@ -34,22 +91,32 @@ export function ReportTable({
         const sample = rows.find(
           (row) => row[col] !== null && row[col] !== undefined,
         )?.[col];
+        const dotPrefix = col.includes('.') ? col.split('.')[0] : '';
+        const isPercent = /(pct|percent)$/i.test(col);
         const isMoney =
-          /etb|foreign|amount|cost|value|duty|variance|freight|insurance|vat|bank.?charges|port.?charges|clearing.?fee|other.?charges|commission|price|fee/.test(
-            normalized,
-          );
+          !isPercent &&
+          (['categoryTotals', 'categories', 'perUnitBreakdown'].includes(
+            dotPrefix,
+          ) ||
+            /etb|foreign|amount|cost|value|duty|variance|freight|insurance|vat|bank.?charges|port.?charges|clearing.?fee|other.?charges|commission|price|fee/.test(
+              normalized,
+            ));
         const isDate = normalized.includes('date') || normalized === 'eta';
-        const type = isMoney
-          ? 'money'
-          : isDate
-            ? 'date'
-            : typeof sample === 'number'
-              ? 'number'
-              : 'text';
-        const label = col
-          .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-          .replace(/_/g, ' ')
-          .replace(/\bId\b/g, 'ID');
+        const type = isPercent
+          ? 'percent'
+          : isMoney
+            ? 'money'
+            : isDate
+              ? 'date'
+              : typeof sample === 'number'
+                ? 'number'
+                : 'text';
+        const label =
+          labels?.[col] ??
+          col
+            .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+            .replace(/_/g, ' ')
+            .replace(/\bId\b/g, 'ID');
         return { key: col, label, type };
       }
       return col;
@@ -113,6 +180,12 @@ export function ReportTable({
           })
         : String(val);
     }
+    if (type === 'percent') {
+      const pct = Number(val);
+      return Number.isFinite(pct)
+        ? `${pct.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
+        : String(val);
+    }
     if (type === 'date') {
       const date = new Date(val);
       return Number.isNaN(date.getTime())
@@ -130,17 +203,7 @@ export function ReportTable({
         </span>
       );
     }
-    if (typeof val === 'object') {
-      const serialized = JSON.stringify(val);
-      return (
-        <span
-          className="block max-w-xs truncate text-gray-600"
-          title={serialized}
-        >
-          {serialized}
-        </span>
-      );
-    }
+    if (typeof val === 'object') return '-';
     return String(val);
   };
 
@@ -168,12 +231,12 @@ export function ReportTable({
                       : 'descending'
                     : 'none'
                 }
-                className={`px-4 py-3.5 text-xs font-semibold text-gray-900 uppercase hover:bg-gray-100 ${col.type === 'money' || col.type === 'number' ? 'text-right' : 'text-left'}`}
+                className={`px-4 py-3.5 text-xs font-semibold text-gray-900 uppercase hover:bg-gray-100 ${col.type === 'money' || col.type === 'number' || col.type === 'percent' ? 'text-right' : 'text-left'}`}
               >
                 <button
                   type="button"
                   onClick={() => handleSort(col.key)}
-                  className={`flex w-full items-center gap-1 text-inherit ${col.type === 'money' || col.type === 'number' ? 'justify-end' : 'justify-start'}`}
+                  className={`flex w-full items-center gap-1 text-inherit ${col.type === 'money' || col.type === 'number' || col.type === 'percent' ? 'justify-end' : 'justify-start'}`}
                 >
                   <LocalizedText text={col.label} />
                   {sortConfig?.key === col.key && (
@@ -210,7 +273,7 @@ export function ReportTable({
                   {columns.map((col) => (
                     <td
                       key={col.key}
-                      className={`px-4 py-3 text-sm whitespace-nowrap ${col.type === 'money' ? 'font-medium text-gray-900 text-right' : col.type === 'number' ? 'text-right text-gray-700' : 'text-gray-700 text-left'}`}
+                      className={`px-4 py-3 text-sm whitespace-nowrap ${col.type === 'money' ? 'font-medium text-gray-900 text-right' : col.type === 'number' || col.type === 'percent' ? 'text-right text-gray-700' : 'text-gray-700 text-left'}`}
                     >
                       {renderValue(row[col.key], col.type || 'text')}
                     </td>
@@ -237,7 +300,7 @@ export function ReportTable({
               {columns.map((col, i) => (
                 <td
                   key={col.key}
-                  className={`px-4 py-3 text-sm ${col.type === 'money' || col.type === 'number' ? 'text-right' : 'text-left'}`}
+                  className={`px-4 py-3 text-sm ${col.type === 'money' || col.type === 'number' || col.type === 'percent' ? 'text-right' : 'text-left'}`}
                 >
                   {i === 0 && !totals[col.key]
                     ? 'TOTAL'

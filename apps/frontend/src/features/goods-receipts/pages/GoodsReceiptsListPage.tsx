@@ -12,9 +12,11 @@ import {
   PermissionGate,
 } from '@/components/ui';
 import { useGrns } from '../api';
+import { useCapabilities } from '@/features/system/api';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 export function GoodsReceiptsListPage() {
+  const { erpIntegration } = useCapabilities();
   const localize = useUiText();
   const { data: grnsResponse, isLoading, isError, refetch } = useGrns();
   const [searchParams] = useSearchParams();
@@ -30,9 +32,13 @@ export function GoodsReceiptsListPage() {
     { id: 'all', label: 'All' },
     { id: 'draft', label: 'Draft' },
     { id: 'confirmed', label: 'Confirmed' },
-    { id: 'posting_failed', label: 'Posting Failed' },
-    { id: 'posted', label: 'Posted' },
-    { id: 'flagged_for_adjustment', label: 'Flagged for Adj' },
+    ...(erpIntegration
+      ? [
+          { id: 'posting_failed', label: 'Posting Failed' },
+          { id: 'posted', label: 'Posted' },
+        ]
+      : []),
+    { id: 'flagged_for_adjustment', label: 'Needs Cost Adjustment' },
   ];
 
   const filteredGrns = grns.filter(
@@ -84,7 +90,9 @@ export function GoodsReceiptsListPage() {
         <PageHeader
           title={localize('Goods Receipts (GRN)')}
           description={localize(
-            'Manage inventory receiving, discrepancies, and ERP posting.',
+            erpIntegration
+              ? 'Manage inventory receiving, discrepancies, and ERP posting.'
+              : 'Manage inventory receiving, discrepancies, and landed unit costs.',
           )}
         />
         <PermissionGate permission="grn:write">

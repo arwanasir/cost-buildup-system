@@ -1,0 +1,57 @@
+# Render blueprint: the backend API as a Docker web service (free plan).
+# Database and file storage live on Supabase; the frontend on Vercel.
+# Values marked sync:false are entered once in the Render dashboard.
+# Step-by-step: apps/docker/DEPLOY_FREE.md
+services:
+  - type: web
+    name: cost-buildup-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./apps/backend/Dockerfile
+    dockerContext: ./apps/backend
+    healthCheckPath: /api/v1/health
+    # Free plans have no shell and no release step, so migrations and the
+    # (idempotent) seed run before every start.
+    dockerCommand: sh -c "node dist/src/db/migrate.js && node dist/src/db/seed/seed.js && node dist/src/main.js"
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL_CA
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: SEED_ADMIN_EMAIL
+        sync: false
+      - key: MINIO_ENDPOINT
+        sync: false
+      - key: MINIO_PUBLIC_ENDPOINT
+        sync: false
+      - key: MINIO_REGION
+        sync: false
+      - key: MINIO_ROOT_USER
+        sync: false
+      - key: MINIO_ROOT_PASSWORD
+        sync: false
+      - key: MINIO_BUCKET
+        value: costbuildup-documents
+      - key: SMTP_HOST
+        value: smtp-relay.brevo.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      # ERP integration is optional: leave these two unset to run standalone.
+      - key: ERP_BASE_URL
+        sync: false
+      - key: ERP_API_KEY
+        sync: false
