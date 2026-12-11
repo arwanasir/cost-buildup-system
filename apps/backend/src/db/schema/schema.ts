@@ -16,7 +16,7 @@ import {
   numeric,
   jsonb,
 } from 'drizzle-orm/pg-core';
-import { auditColumns, money, rate, unitCost } from './_shared';
+import { auditColumns, money, rate, tenantColumn, unitCost } from './_shared';
 import {
   preferredLanguageEnum,
   journalSourceTypeEnum,
@@ -84,6 +84,7 @@ export const rolePermissions = pgTable(
 );
 
 export const users = pgTable('users', {
+    ...tenantColumn,
   id: uuid('id').primaryKey().defaultRandom(),
   email: varchar('email', { length: 255 }).notNull().unique(),
   passwordHash: varchar('password_hash', { length: 255 }).notNull(),
@@ -112,6 +113,7 @@ export const users = pgTable('users', {
 export const refreshTokens = pgTable(
   'refresh_tokens',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     userId: uuid('user_id')
       .notNull()
@@ -137,8 +139,9 @@ export const refreshTokens = pgTable(
 );
 
 export const suppliers = pgTable('suppliers', {
+    ...tenantColumn,
   id: uuid('id').primaryKey().defaultRandom(),
-  supplierCode: varchar('supplier_code', { length: 50 }).notNull().unique(),
+  supplierCode: varchar('supplier_code', { length: 50 }).notNull(),
   name: varchar('name', { length: 255 }).notNull(),
   country: varchar('country', { length: 100 }),
   tin: varchar('tin', { length: 100 }),
@@ -157,6 +160,7 @@ export const suppliers = pgTable('suppliers', {
 export const suppliersBankAccounts = pgTable(
   'suppliers_bank_account',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     supplierId: uuid('supplier_id')
       .notNull()
@@ -175,6 +179,7 @@ export const suppliersBankAccounts = pgTable(
 export const supplierPayments = pgTable(
   'supplier_payments',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     supplierId: uuid('supplier_id')
       .notNull()
@@ -207,8 +212,9 @@ export const supplierPayments = pgTable(
 export const items = pgTable(
   'items',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
-    itemCode: varchar('item_code', { length: 50 }).notNull().unique(),
+    itemCode: varchar('item_code', { length: 50 }).notNull(),
     name: varchar('name', { length: 255 }).notNull(),
     description: text('description'),
     unitOfMeasure: varchar('unit_of_measure', { length: 20 }).notNull(),
@@ -225,8 +231,9 @@ export const items = pgTable(
 export const importPurchaseOrders = pgTable(
   'import_purchase_orders',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
-    poNumber: varchar('po_number', { length: 50 }).notNull().unique(),
+    poNumber: varchar('po_number', { length: 50 }).notNull(),
     poDate: date('po_date').notNull(),
     supplierId: uuid('supplier_id')
       .notNull()
@@ -272,6 +279,7 @@ export const importPurchaseOrders = pgTable(
 export const poLines = pgTable(
   'po_lines',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     poId: uuid('po_id')
       .notNull()
@@ -311,6 +319,7 @@ export const poLines = pgTable(
 export const poApprovals = pgTable(
   'po_approvals',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     poId: uuid('po_id')
       .notNull()
@@ -334,8 +343,9 @@ export const poApprovals = pgTable(
 export const lettersOfCredit = pgTable(
   'letters_of_credit',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
-    lcNumber: varchar('lc_number', { length: 50 }).notNull().unique(),
+    lcNumber: varchar('lc_number', { length: 50 }).notNull(),
     supplierId: uuid('supplier_id')
       .notNull()
       .references(() => suppliers.id, { onDelete: 'restrict' }),
@@ -377,6 +387,7 @@ export const lettersOfCredit = pgTable(
 export const lcRequiredDocuments = pgTable(
   'lc_required_documents',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     lcId: uuid('lc_id')
       .notNull()
@@ -401,6 +412,7 @@ export const lcRequiredDocuments = pgTable(
 export const lcBankCharges = pgTable(
   'lc_bank_charges',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     lcId: uuid('lc_id')
       .notNull()
@@ -421,6 +433,7 @@ export const lcBankCharges = pgTable(
 export const lcAmendments = pgTable(
   'lc_amendments',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     lcId: uuid('lc_id')
       .notNull()
@@ -443,10 +456,10 @@ export const lcAmendments = pgTable(
 export const importShipments = pgTable(
   'import_shipments',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     shipmentNumber: varchar('shipment_number', { length: 50 })
-      .notNull()
-      .unique(),
+      .notNull(),
     poId: uuid('po_id')
       .notNull()
       .references(() => importPurchaseOrders.id, { onDelete: 'restrict' }),
@@ -497,6 +510,7 @@ export const importShipments = pgTable(
 export const shipmentPurchaseOrders = pgTable(
   'shipment_purchase_orders',
   {
+    ...tenantColumn,
     shipmentId: uuid('shipment_id')
       .notNull()
       .references(() => importShipments.id, { onDelete: 'cascade' }),
@@ -513,6 +527,7 @@ export const shipmentPurchaseOrders = pgTable(
 export const shipmentItems = pgTable(
   'shipment_items',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     shipmentId: uuid('shipment_id')
       .notNull()
@@ -544,6 +559,7 @@ export const shipmentItems = pgTable(
 export const shipmentDocuments = pgTable(
   'shipment_documents',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     shipmentId: uuid('shipment_id')
       .notNull()
@@ -574,6 +590,7 @@ export const shipmentDocuments = pgTable(
 export const commercialInvoices = pgTable(
   'commercial_invoices',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     shipmentId: uuid('shipment_id')
       .notNull()
@@ -606,13 +623,13 @@ export const commercialInvoices = pgTable(
 export const customsDeclarations = pgTable(
   'customs_declarations',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     shipmentId: uuid('shipment_id')
       .notNull()
       .references(() => importShipments.id, { onDelete: 'restrict' }),
     declarationNumber: varchar('declaration_number', { length: 100 })
-      .notNull()
-      .unique(),
+      .notNull(),
     declarationDate: date('declaration_date').notNull(),
     clearingAgent: varchar('clearing_agent', { length: 255 }),
     cifValueEtb: money('cif_value_etb').notNull(),
@@ -639,6 +656,7 @@ export const customsDeclarations = pgTable(
 export const customsDeclarationItems = pgTable(
   'customs_declaration_items',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     declarationId: uuid('declaration_id')
       .notNull()
@@ -681,6 +699,7 @@ export const customsDeclarationItems = pgTable(
 export const dutyPayments = pgTable(
   'duty_payments',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     declarationId: uuid('declaration_id')
       .notNull()
@@ -732,8 +751,9 @@ export const tariffRates = pgTable(
 export const costCategories = pgTable(
   'cost_categories',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
-    code: varchar('code', { length: 50 }).notNull().unique(),
+    code: varchar('code', { length: 50 }).notNull(),
     name: varchar('name', { length: 100 }).notNull(),
     defaultAllocationMethod: allocationMethodEnum('default_allocation_method')
       .notNull()
@@ -754,6 +774,7 @@ export const costCategories = pgTable(
 export const importCostEntries = pgTable(
   'import_cost_entries',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     shipmentId: uuid('shipment_id')
       .notNull()
@@ -817,6 +838,7 @@ export const importCostEntries = pgTable(
 export const costAllocations = pgTable(
   'cost_allocations',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     costEntryId: uuid('cost_entry_id')
       .notNull()
@@ -864,6 +886,7 @@ export const nbeExchangeRates = pgTable(
 export const policySettings = pgTable(
   'policy_settings',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     /* Config Keys (FR-02.2, BR07, BR11):
        - po_approval_threshold_1
@@ -877,7 +900,7 @@ export const policySettings = pgTable(
        - shipment_number_prefix
        - grn_number_prefix
     */
-    key: varchar('key', { length: 100 }).notNull().unique(),
+    key: varchar('key', { length: 100 }).notNull(),
     valueNumeric: numeric('value_numeric', { precision: 18, scale: 4 }),
     valueText: text('value_text'),
     description: text('description'),
@@ -894,6 +917,7 @@ export const policySettings = pgTable(
 export const importLandedCostResults = pgTable(
   'import_landed_cost_results',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     shipmentId: uuid('shipment_id')
       .notNull()
@@ -977,8 +1001,9 @@ export const importLandedCostResults = pgTable(
 export const goodsReceipts = pgTable(
   'goods_receipts',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
-    grnNumber: varchar('grn_number', { length: 50 }).notNull().unique(),
+    grnNumber: varchar('grn_number', { length: 50 }).notNull(),
     shipmentId: uuid('shipment_id')
       .notNull()
       .references(() => importShipments.id, { onDelete: 'restrict' }),
@@ -1009,6 +1034,7 @@ export const goodsReceipts = pgTable(
 export const goodsReceiptItems = pgTable(
   'goods_receipt_items',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     grnId: uuid('grn_id')
       .notNull()
@@ -1048,6 +1074,7 @@ export const goodsReceiptItems = pgTable(
 export const rejectedGoodsClaims = pgTable(
   'rejected_goods_claims',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     grnItemId: uuid('grn_item_id')
       .notNull()
@@ -1069,6 +1096,7 @@ export const rejectedGoodsClaims = pgTable(
 export const costVariances = pgTable(
   'cost_variances',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     shipmentId: uuid('shipment_id')
       .notNull()
@@ -1099,6 +1127,7 @@ export const costVariances = pgTable(
 export const costVarianceHistory = pgTable(
   'cost_variance_history',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     shipmentId: uuid('shipment_id')
       .notNull()
@@ -1131,6 +1160,7 @@ export const costVarianceHistory = pgTable(
 export const auditLedger = pgTable(
   'audit_ledger',
   {
+    ...tenantColumn,
     id: bigserial('id', { mode: 'bigint' }).primaryKey(),
     entityType: varchar('entity_type', { length: 100 }).notNull(),
     entityId: uuid('entity_id').notNull(),
@@ -1158,6 +1188,7 @@ export const auditLedger = pgTable(
 export const notifications = pgTable(
   'notifications',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     userId: uuid('user_id')
       .notNull()
@@ -1187,6 +1218,7 @@ export const notifications = pgTable(
 export const erpSyncLog = pgTable(
   'erp_sync_log',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     entityType: erpSyncEntityTypeEnum('entity_type').notNull(),
     entityId: uuid('entity_id').notNull(),
@@ -1206,6 +1238,7 @@ export const erpSyncLog = pgTable(
 export const journalEntries = pgTable(
   'journal_entries',
   {
+    ...tenantColumn,
     id: uuid('id').primaryKey().defaultRandom(),
     sourceType: journalSourceTypeEnum('source_type').notNull(),
     sourceId: uuid('source_id').notNull(),

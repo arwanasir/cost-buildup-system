@@ -48,8 +48,8 @@ describe('NumberingService', () => {
 
   describe('generateNextNumber', () => {
     it('should generate a PO number with default prefix when setting is not found', async () => {
-      // Mock sequence result for raw SQL
-      db.execute.mockResolvedValue({ rows: [{ nextval: '12' }] });
+      // Mock counter result
+      db.execute.mockResolvedValue({ rows: [{ last_value: '12' }] });
 
       // Mock setting not found (null)
       db.query.policySettings.findFirst.mockResolvedValue(null);
@@ -63,7 +63,7 @@ describe('NumberingService', () => {
 
     it('should generate a SHP number with a custom prefix from settings', async () => {
       // Mock sequence result
-      db.execute.mockResolvedValue({ rows: [{ nextval: '5' }] });
+      db.execute.mockResolvedValue({ rows: [{ last_value: '5' }] });
 
       // Mock custom prefix found in db
       db.query.policySettings.findFirst.mockResolvedValue({
@@ -77,7 +77,7 @@ describe('NumberingService', () => {
     });
 
     it('should properly pad sequence numbers up to 5 digits', async () => {
-      db.execute.mockResolvedValue({ rows: [{ nextval: '9999' }] });
+      db.execute.mockResolvedValue({ rows: [{ last_value: '9999' }] });
       db.query.policySettings.findFirst.mockResolvedValue(null);
 
       const result = await service.generateNextNumber('lc');
@@ -85,7 +85,7 @@ describe('NumberingService', () => {
     });
 
     it('generates sequential GRN numbers with the standard prefix', async () => {
-      db.execute.mockResolvedValue({ rows: [{ nextval: '42' }] });
+      db.execute.mockResolvedValue({ rows: [{ last_value: '42' }] });
       db.query.policySettings.findFirst.mockResolvedValue(null);
 
       await expect(service.generateNextNumber('grn')).resolves.toBe(

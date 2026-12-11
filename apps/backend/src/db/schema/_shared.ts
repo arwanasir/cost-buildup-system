@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { numeric, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 export const money = (name: string) =>
@@ -18,4 +19,14 @@ export const auditColumns = {
   updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true })
     .defaultNow()
     .notNull(),
+};
+
+// Owner of the row. The database fills it from the request's tenant (see
+// migration 0029); services never set it. Row-level security does the filtering.
+export const tenantColumn = {
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .default(
+      sql`coalesce(nullif(current_setting('app.tenant_id', true), ''), '00000000-0000-0000-0000-000000000001')::uuid`,
+    ),
 };

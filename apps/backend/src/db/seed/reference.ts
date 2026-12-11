@@ -436,14 +436,18 @@ export async function seedReferenceData(): Promise<void> {
       await db
         .insert(costCategories)
         .values(category)
-        .onConflictDoNothing({ target: costCategories.code });
+        .onConflictDoNothing({
+          target: [costCategories.tenantId, costCategories.code],
+        });
     }
 
     console.log('Seeding Policy Settings...');
     await db
       .insert(policySettings)
       .values(DEFAULT_POLICY_SETTINGS)
-      .onConflictDoNothing({ target: policySettings.key });
+      .onConflictDoNothing({
+        target: [policySettings.tenantId, policySettings.key],
+      });
 
     console.log('Seeding Roles and Permissions...');
     for (const role of INITIAL_ROLES) {
