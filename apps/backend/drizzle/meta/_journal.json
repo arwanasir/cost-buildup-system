@@ -197,6 +197,13 @@
       "when": 1796169900000,
       "tag": "0027_lc_documents_and_discrepancy_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796256300000,
+      "tag": "0028_tenants",
+      "breakpoints": true
     }
   ]
 }

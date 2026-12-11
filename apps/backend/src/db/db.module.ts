@@ -3,6 +3,7 @@ import {
   Inject,
   Module,
   OnApplicationShutdown,
+  OnModuleInit,
   Provider,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -12,6 +13,8 @@ import * as tables from './schema/schema';
 import * as relations from './schema/relations';
 import { DRIZZLE } from './db.token';
 import { pgSsl } from './ssl';
+import { assertRlsEnforced, tenantAwareDb } from '../tenancy/tenant-db';
+import { isMultiTenant } from '../tenancy/tenant-context';
 
 const schema = { ...tables, ...relations };
 const DATABASE_POOL = Symbol('DATABASE_POOL');
@@ -41,7 +44,7 @@ const poolProvider: Provider = {
 const drizzleProvider: Provider = {
   provide: DRIZZLE,
   inject: [DATABASE_POOL],
-  useFactory: (pool: Pool) => drizzle(pool, { schema }),
+  useFactory: (pool: Pool) => tenantAwareDb(drizzle(pool, { schema })),
 };
 
 @Global()
@@ -49,8 +52,15 @@ const drizzleProvider: Provider = {
   providers: [poolProvider, drizzleProvider],
   exports: [DRIZZLE],
 })
-export class DatabaseModule implements OnApplicationShutdown {
-  constructor(@Inject(DATABASE_POOL) private readonly pool: Pool) {}
+export class DatabaseModule implements OnApplicationShutdown, OnModuleInit {
+  constructor(
+    @Inject(DATABASE_POOL) private readonly pool: Pool,
+    @Inject(DRIZZLE) private readonly db: unknown,
+  ) {}
+
+  async onModuleInit() {
+    if (isMultiTenant()) await assertRlsEnforced(this.db);
+  }
 
   async onApplicationShutdown() {
     await this.pool.end();
