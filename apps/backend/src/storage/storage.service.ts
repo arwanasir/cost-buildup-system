@@ -8,6 +8,11 @@ import {
   HeadBucketCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import {
+  currentTenantId,
+  DEFAULT_TENANT_ID,
+  isMultiTenant,
+} from '@/tenancy/tenant-context';
 
 @Injectable()
 export class StorageService implements OnModuleInit {
@@ -46,6 +51,21 @@ export class StorageService implements OnModuleInit {
       ...clientConfig,
       endpoint: publicEndpoint,
     });
+  }
+
+  /**
+   * With multiple tenants every file lives under tenants/<id>/, taken from the
+   * request's tenant, so one company can never address another's files. The
+   * default tenant keeps its original keys so existing files stay reachable.
+   */
+  private objectKey(key: string): string {
+    if (!isMultiTenant()) return key;
+    const tenantId = currentTenantId();
+    if (!tenantId) {
+      throw new Error('File storage needs a tenant.');
+    }
+    if (tenantId === DEFAULT_TENANT_ID) return key;
+    return `tenants/${tenantId}/${key.replace(/^\/+/, '')}`;
   }
 
   private normalizeEndpoint(endpoint: string): string {
@@ -109,7 +129,7 @@ export class StorageService implements OnModuleInit {
   async upload(buffer: Buffer, key: string, mime: string): Promise<string> {
     const command = new PutObjectCommand({
       Bucket: this.bucketName,
-      Key: key,
+      Key: this.objectKey(key),
       Body: buffer,
       ContentType: mime,
     });
@@ -124,7 +144,7 @@ export class StorageService implements OnModuleInit {
   ): Promise<string> {
     const command = new GetObjectCommand({
       Bucket: this.bucketName,
-      Key: key,
+      Key: this.objectKey(key),
     });
 
     return getSignedUrl(this.signedUrlClient, command, {
@@ -135,7 +155,7 @@ export class StorageService implements OnModuleInit {
   async delete(key: string): Promise<void> {
     const command = new DeleteObjectCommand({
       Bucket: this.bucketName,
-      Key: key,
+      Key: this.objectKey(key),
     });
 
     await this.s3Client.send(command);

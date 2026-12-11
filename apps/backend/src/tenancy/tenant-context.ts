@@ -8,6 +8,9 @@ export interface TenantStore {
 
 export const tenantStorage = new AsyncLocalStorage<TenantStore>();
 
+/** The first customer's own tenant. Its files keep their original, unprefixed keys. */
+export const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001';
+
 export function currentTenantId(): string | undefined {
   return tenantStorage.getStore()?.tenantId;
 }
