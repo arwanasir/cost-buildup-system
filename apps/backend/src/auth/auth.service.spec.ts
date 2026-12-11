@@ -10,7 +10,7 @@ import {
 import * as bcrypt from 'bcrypt';
 
 import { DRIZZLE } from '../db/db.token';
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 jest.mock('bcrypt', () => ({
   compare: jest.fn(),
@@ -193,6 +193,32 @@ describe('AuthService', () => {
       );
 
       expect(mockQueryBuilder.where).toHaveBeenCalled();
+    });
+  });
+
+  describe('forgotPassword()', () => {
+    const original = process.env.NODE_ENV;
+    afterEach(() => {
+      process.env.NODE_ENV = original;
+    });
+
+    it('does not return the reset token in production', async () => {
+      process.env.NODE_ENV = 'production';
+      mockDb.query.users.findFirst.mockResolvedValue(mockActiveUser);
+      const result: any = await service.forgotPassword({
+        email: 'test@company.com',
+      });
+      expect(result._devToken).toBeUndefined();
+      expect(JSON.stringify(result)).not.toContain('mock-random-token');
+    });
+
+    it('still returns the token outside production for local testing', async () => {
+      process.env.NODE_ENV = 'development';
+      mockDb.query.users.findFirst.mockResolvedValue(mockActiveUser);
+      const result: any = await service.forgotPassword({
+        email: 'test@company.com',
+      });
+      expect(result._devToken).toBe('mock-random-token');
     });
   });
 });
