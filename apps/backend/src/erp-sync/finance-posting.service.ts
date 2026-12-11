@@ -9,6 +9,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
+import { InTenantScope } from '@/tenancy/tenant-jobs';
 import { DRIZZLE } from '@/db/db.token';
 import * as schema from '@/db/schema';
 import { eq, inArray, and } from 'drizzle-orm';
@@ -398,6 +399,7 @@ export class FinancePostingService {
   }
 
   @OnEvent('landedCost.finalised', { async: true })
+  @InTenantScope()
   /**
    * Standalone mode: there is no external inventory to correct, so receipts
    * confirmed at an estimated cost simply take the final landed cost.

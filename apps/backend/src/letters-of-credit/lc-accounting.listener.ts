@@ -1,5 +1,6 @@
 import { Injectable, Inject, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
+import { InTenantScope } from '@/tenancy/tenant-jobs';
 import { DRIZZLE, DrizzleDB } from '@/db/db.token';
 import * as schema from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
@@ -12,6 +13,7 @@ export class LcAccountingListener {
   constructor(@Inject(DRIZZLE) private readonly db: DrizzleDB) {}
 
   @OnEvent('lc.charge.recorded')
+  @InTenantScope()
   async handleLcChargeAccounting(payload: {
     lcId: string;
     chargeId: string;

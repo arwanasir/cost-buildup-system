@@ -178,7 +178,7 @@ export class LettersOfCreditController {
   @Post('alerts/run')
   @RequiredPermission(Permission.ADMIN_ALL)
   async runAlertsManually() {
-    await this.lcAlertScheduler.checkLcAlerts();
+    await this.lcAlertScheduler.checkLcAlertsForTenant();
     return { success: true, message: 'LC Alert Scheduler triggered manually' };
   }
 

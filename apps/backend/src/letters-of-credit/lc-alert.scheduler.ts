@@ -1,6 +1,7 @@
 import { NotificationsService } from '../notifications/notifications.service';
 import { Injectable, Logger, Inject } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
+import { forEachTenant } from '@/tenancy/tenant-jobs';
 import { DRIZZLE, DrizzleDB } from '@/db/db.token';
 import * as schema from '@/db/schema';
 import { eq, and, gte, lte, sql } from 'drizzle-orm';
@@ -44,6 +45,10 @@ export class LcAlertScheduler {
 
   @Cron('0 8 * * *', { timeZone: BUSINESS_TIME_ZONE })
   async checkLcAlerts() {
+    await forEachTenant(this.db, () => this.checkLcAlertsForTenant());
+  }
+
+  async checkLcAlertsForTenant() {
     this.logger.log('Starting LC Alert Scheduler checks...');
 
     const today = new Date();

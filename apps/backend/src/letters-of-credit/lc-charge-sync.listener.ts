@@ -1,5 +1,6 @@
 import { Injectable, Inject, Logger, Optional } from '@nestjs/common';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
+import { InTenantScope } from '@/tenancy/tenant-jobs';
 import { DRIZZLE, DrizzleDB } from '@/db/db.token';
 import * as schema from '@/db/schema';
 import { eq, and, isNull } from 'drizzle-orm';
@@ -25,6 +26,7 @@ export class LcChargeSyncListener {
    * that subsequent retries of this event do not double-sync the same charge.
    */
   @OnEvent('lc.charge.recorded')
+  @InTenantScope()
   async handleLcChargeRecordedEvent(payload: {
     lcId: string;
     chargeId: string;
@@ -119,6 +121,7 @@ export class LcChargeSyncListener {
    * synced to the new shipment so it inherits its fair share of LC costs.
    */
   @OnEvent('shipment.created')
+  @InTenantScope()
   async handleShipmentCreatedEvent(payload: {
     shipmentId: string;
     lcId?: string;

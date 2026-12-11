@@ -6,6 +6,7 @@ import { eq } from 'drizzle-orm';
 import { FinancePostingService } from './finance-posting.service';
 import { InventoryPostingService } from './inventory-posting.service';
 import { isErpEnabled } from './erp-enabled';
+import { forEachTenant } from '@/tenancy/tenant-jobs';
 
 @Injectable()
 export class SyncDispatcher {
@@ -19,6 +20,10 @@ export class SyncDispatcher {
 
   @Cron(CronExpression.EVERY_MINUTE)
   async dispatch() {
+    await forEachTenant(this.db, () => this.dispatchForTenant());
+  }
+
+  private async dispatchForTenant() {
     if (!isErpEnabled()) return;
     this.logger.log('Running SyncDispatcher check for pending ERP logs...');
     const pendingLogs = await this.db

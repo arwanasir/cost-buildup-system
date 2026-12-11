@@ -8,9 +8,17 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * call goes to that tenant's transaction; outside it, to the plain handle.
  * Existing services need no changes.
  */
+const BASE_DB = Symbol('baseDb');
+
+/** The plain handle behind a tenant-aware one, never a request's transaction. */
+export function rootDb(db: any): any {
+  return db?.[BASE_DB] ?? db;
+}
+
 export function tenantAwareDb<T extends object>(base: T): T {
   return new Proxy(base, {
     get(target, prop) {
+      if (prop === BASE_DB) return target;
       const source = (tenantStorage.getStore()?.tx ?? target) as T;
       const value = Reflect.get(source, prop, source);
       return typeof value === 'function' ? value.bind(source) : value;

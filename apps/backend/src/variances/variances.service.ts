@@ -8,6 +8,7 @@ import { DRIZZLE } from '@/db/db.token';
 import * as schema from '@/db/schema';
 import { eq, and, ne, inArray } from 'drizzle-orm';
 import { OnEvent } from '@nestjs/event-emitter';
+import { InTenantScope } from '@/tenancy/tenant-jobs';
 import Decimal from 'decimal.js';
 import { NotificationsService } from '../notifications/notifications.service';
 
@@ -387,6 +388,7 @@ export class VariancesService {
     });
   }
   @OnEvent('cost.changed')
+  @InTenantScope()
   async handleCostChanged(payload: { shipmentId: string }) {
     await this.evaluate(payload.shipmentId).catch((err) => {
       console.error(
