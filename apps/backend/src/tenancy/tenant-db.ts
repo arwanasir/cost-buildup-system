@@ -1,8 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { tenantStorage } from './tenant-context';
+import { isMultiTenant, tenantStorage } from './tenant-context';
 
-const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Wraps the database handle that services inject. Inside runInTenant() every
@@ -32,7 +31,9 @@ export async function runInTenant<T>(
     throw new Error('Invalid tenant id.');
   }
   return db.transaction(async (tx: any) => {
-    await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true)`);
+    await tx.execute(
+      sql`select set_config('app.tenant_id', ${tenantId}, true)`,
+    );
     return tenantStorage.run({ tenantId, tx }, fn);
   });
 }
@@ -52,4 +53,26 @@ export async function assertRlsEnforced(db: any): Promise<void> {
         'Connect the app with a dedicated role that is not a superuser and has no BYPASSRLS.',
     );
   }
+}
+
+/**
+ * Runs `fn` as the given tenant. Single-customer installations (MULTI_TENANT
+ * off) just run it. If already inside that tenant's scope it reuses it; being
+ * inside a different tenant's scope is a bug and throws.
+ */
+export async function withTenantScope<T>(
+  db: any,
+  tenantId: string | undefined,
+  fn: () => Promise<T>,
+): Promise<T> {
+  if (!isMultiTenant()) return fn();
+  if (!tenantId) throw new Error('A tenant is required.');
+  const current = tenantStorage.getStore();
+  if (current) {
+    if (current.tenantId !== tenantId) {
+      throw new Error('Cannot switch tenant inside a tenant scope.');
+    }
+    return fn();
+  }
+  return runInTenant(db, tenantId, fn);
 }

@@ -24,7 +24,9 @@ d('tenant isolation (RLS)', () => {
     admin = new Pool({ connectionString: adminUrl });
     await admin.query('drop table if exists probe');
     await admin.query('drop role if exists tenant_app');
-    await admin.query(`create role tenant_app login password 'apppw' nosuperuser nobypassrls`);
+    await admin.query(
+      `create role tenant_app login password 'apppw' nosuperuser nobypassrls`,
+    );
     await admin.query(`create table probe (
       id serial primary key,
       tenant_id uuid not null default current_setting('app.tenant_id')::uuid,
@@ -34,8 +36,12 @@ d('tenant isolation (RLS)', () => {
     await admin.query(`create policy iso on probe
       using (tenant_id = current_setting('app.tenant_id', true)::uuid)
       with check (tenant_id = current_setting('app.tenant_id', true)::uuid)`);
-    await admin.query('grant select, insert, update, delete on probe to tenant_app');
-    await admin.query('grant usage on all sequences in schema public to tenant_app');
+    await admin.query(
+      'grant select, insert, update, delete on probe to tenant_app',
+    );
+    await admin.query(
+      'grant usage on all sequences in schema public to tenant_app',
+    );
     const u = new URL(adminUrl as string);
     u.username = 'tenant_app';
     u.password = 'apppw';
@@ -53,9 +59,9 @@ d('tenant isolation (RLS)', () => {
   });
 
   const names = () =>
-    db.execute(sql`select name from probe order by name`).then((r: any) =>
-      r.rows.map((x: any) => x.name),
-    );
+    db
+      .execute(sql`select name from probe order by name`)
+      .then((r: any) => r.rows.map((x: any) => x.name));
 
   it('app role is accepted by the startup check; superuser is refused', async () => {
     await expect(assertRlsEnforced(db)).resolves.toBeUndefined();
@@ -63,19 +69,29 @@ d('tenant isolation (RLS)', () => {
   });
 
   it('inserts fill tenant_id and each tenant sees only its own rows', async () => {
-    await runInTenant(db, A, () => db.execute(sql`insert into probe (name) values ('a1'), ('shared')`));
-    await runInTenant(db, B, () => db.execute(sql`insert into probe (name) values ('b1'), ('shared')`));
+    await runInTenant(db, A, () =>
+      db.execute(sql`insert into probe (name) values ('a1'), ('shared')`),
+    );
+    await runInTenant(db, B, () =>
+      db.execute(sql`insert into probe (name) values ('b1'), ('shared')`),
+    );
     expect(await runInTenant(db, A, names)).toEqual(['a1', 'shared']);
     expect(await runInTenant(db, B, names)).toEqual(['b1', 'shared']);
   });
 
   it('a tenant cannot update, delete or insert into another tenant', async () => {
-    await runInTenant(db, B, () => db.execute(sql`update probe set name = name || '-x' where true`));
-    await runInTenant(db, B, () => db.execute(sql`delete from probe where name = 'a1'`));
+    await runInTenant(db, B, () =>
+      db.execute(sql`update probe set name = name || '-x' where true`),
+    );
+    await runInTenant(db, B, () =>
+      db.execute(sql`delete from probe where name = 'a1'`),
+    );
     expect(await runInTenant(db, A, names)).toEqual(['a1', 'shared']);
     expect(await runInTenant(db, B, names)).toEqual(['b1-x', 'shared-x']);
     await expect(
-      runInTenant(db, B, () => db.execute(sql`insert into probe (tenant_id, name) values (${A}, 'x')`)),
+      runInTenant(db, B, () =>
+        db.execute(sql`insert into probe (tenant_id, name) values (${A}, 'x')`),
+      ),
     ).rejects.toThrow();
   });
 
@@ -85,12 +101,18 @@ d('tenant isolation (RLS)', () => {
 
   it('concurrent requests do not leak into each other', async () => {
     const results = await Promise.all(
-      Array.from({ length: 20 }, (_, i) => runInTenant(db, i % 2 ? A : B, names)),
+      Array.from({ length: 20 }, (_, i) =>
+        runInTenant(db, i % 2 ? A : B, names),
+      ),
     );
-    results.forEach((r, i) => expect(r).toEqual(i % 2 ? ['a1', 'shared'] : ['b1-x', 'shared-x']));
+    results.forEach((r, i) =>
+      expect(r).toEqual(i % 2 ? ['a1', 'shared'] : ['b1-x', 'shared-x']),
+    );
   });
 
   it('rejects a malformed tenant id', async () => {
-    await expect(runInTenant(db, "x'; drop table probe;--", async () => 1)).rejects.toThrow(/Invalid tenant/);
+    await expect(
+      runInTenant(db, "x'; drop table probe;--", async () => 1),
+    ).rejects.toThrow(/Invalid tenant/);
   });
 });

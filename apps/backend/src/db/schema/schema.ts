@@ -45,6 +45,39 @@ import {
   varianceTypeEnum,
 } from './enums';
 
+export const tenants = pgTable('tenants', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: varchar('name', { length: 200 }).notNull(),
+  slug: varchar('slug', { length: 63 }).notNull(),
+  status: varchar('status', { length: 20 }).notNull().default('active'),
+  displayName: varchar('display_name', { length: 200 }),
+  logoKey: varchar('logo_key', { length: 500 }),
+  primaryColor: varchar('primary_color', { length: 9 }),
+  createdAt: timestamp('created_at', { mode: 'string', withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+// The company's own staff. Outside any tenant: no tenant_id, no tenant code reads it.
+export const platformOperators = pgTable('platform_operators', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  email: varchar('email', { length: 255 }).notNull().unique(),
+  fullName: varchar('full_name', { length: 255 }).notNull(),
+  passwordHash: varchar('password_hash', { length: 255 }).notNull(),
+  isActive: boolean('is_active').notNull().default(true),
+  failedLoginCount: integer('failed_login_count').notNull().default(0),
+  lockedUntil: timestamp('locked_until', { mode: 'string', withTimezone: true }),
+  createdAt: timestamp('created_at', { mode: 'string', withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
 export const roles = pgTable('roles', {
   code: varchar('code', { length: 50 }).primaryKey(),
   name: varchar('name', { length: 255 }).notNull(),

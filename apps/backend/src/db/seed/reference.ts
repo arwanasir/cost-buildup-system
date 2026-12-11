@@ -3,6 +3,7 @@ import { pgSsl } from '../ssl';
 import {
   costCategories,
   permissions,
+  platformOperators,
   policySettings,
   rolePermissions,
   roles,
@@ -491,6 +492,24 @@ export async function seedReferenceData(): Promise<void> {
     }
 
     const saltRounds = 10;
+    // The company's own staff account for managing tenants (SaaS mode). Only
+    // created when both variables are set; never overwritten if it exists.
+    if (
+      process.env.PLATFORM_ADMIN_EMAIL &&
+      process.env.PLATFORM_ADMIN_PASSWORD
+    ) {
+      await db
+        .insert(platformOperators)
+        .values({
+          email: process.env.PLATFORM_ADMIN_EMAIL,
+          fullName: 'Platform Administrator',
+          passwordHash: await bcrypt.hash(
+            process.env.PLATFORM_ADMIN_PASSWORD,
+            saltRounds,
+          ),
+        })
+        .onConflictDoNothing({ target: platformOperators.email });
+    }
     if (process.env.NODE_ENV === 'production') {
       // Production: create ONLY the first administrator. Everyone else is
       // created from the Users page. The password is shown once and must be
