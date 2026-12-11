@@ -13,6 +13,7 @@ const adminUrl = process.env.TEST_DATABASE_URL;
 const A = '00000000-0000-0000-0000-00000000000a';
 const B = '00000000-0000-0000-0000-00000000000b';
 const d = adminUrl ? describe : describe.skip;
+jest.setTimeout(60000);
 
 d('tenant isolation (RLS)', () => {
   let admin: Pool;

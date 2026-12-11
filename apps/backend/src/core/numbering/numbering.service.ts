@@ -1,4 +1,4 @@
-import { Injectable, Inject, OnModuleInit } from '@nestjs/common';
+import { Injectable, Inject } from '@nestjs/common';
 import { DRIZZLE, DrizzleDB } from '@/db/db.token';
 import * as schema from '@/db/schema';
 import { eq } from 'drizzle-orm';
@@ -7,56 +7,42 @@ import { sql } from 'drizzle-orm';
 export type NumberingType = 'po' | 'shipment' | 'lc' | 'grn';
 
 @Injectable()
-export class NumberingService implements OnModuleInit {
+export class NumberingService {
   constructor(@Inject(DRIZZLE) private readonly db: DrizzleDB) {}
 
-  async onModuleInit() {
-    // Ensure all sequences exist for document numbering
-    await this.db.execute(
-      sql`CREATE SEQUENCE IF NOT EXISTS po_number_seq START 1;`,
-    );
-    await this.db.execute(
-      sql`CREATE SEQUENCE IF NOT EXISTS shp_number_seq START 1;`,
-    );
-    await this.db.execute(
-      sql`CREATE SEQUENCE IF NOT EXISTS lc_number_seq START 1;`,
-    );
-    await this.db.execute(
-      sql`CREATE SEQUENCE IF NOT EXISTS grn_number_seq START 1;`,
-    );
-  }
-
   async generateNextNumber(type: NumberingType): Promise<string> {
-    let seqName = '';
     let prefixKey = '';
     let defaultPrefix = '';
 
     switch (type) {
       case 'po':
-        seqName = 'po_number_seq';
         prefixKey = 'po_number_prefix';
         defaultPrefix = 'PO-';
         break;
       case 'shipment':
-        seqName = 'shp_number_seq';
         prefixKey = 'shipment_number_prefix';
         defaultPrefix = 'SHP-';
         break;
       case 'lc':
-        seqName = 'lc_number_seq';
         prefixKey = 'lc_number_prefix';
         defaultPrefix = 'LC-';
         break;
       case 'grn':
-        seqName = 'grn_number_seq';
         prefixKey = 'grn_number_prefix';
         defaultPrefix = 'GRN-';
         break;
     }
 
-    // 1. Fetch next sequence value securely using sql.raw
-    const res = await this.db.execute(sql.raw(`SELECT nextval('${seqName}')`));
-    const nextVal = (res as any).rows[0].nextval as string;
+    // 1. Next number for this tenant. The counter row belongs to the tenant
+    //    (tenant_id fills from the request), so numbering is per customer.
+    const res = await this.db.execute(sql`
+      INSERT INTO tenant_counters (counter_type, last_value)
+      VALUES (${type}, 1)
+      ON CONFLICT (tenant_id, counter_type)
+      DO UPDATE SET last_value = tenant_counters.last_value + 1
+      RETURNING last_value
+    `);
+    const nextVal = String((res as any).rows[0].last_value);
 
     // 2. Get prefix configuration from policy_settings
     const setting = await this.db.query.policySettings.findFirst({

@@ -204,6 +204,13 @@
       "when": 1796256300000,
       "tag": "0028_tenants",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796342700000,
+      "tag": "0029_tenant_id_and_rls",
+      "breakpoints": true
     }
   ]
 }
