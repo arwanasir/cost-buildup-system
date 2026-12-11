@@ -351,9 +351,14 @@ export class AuthService {
       .update(schema.users)
       .set({ resetTokenHash: resetTokenHash, resetTokenExpires: expiresAt })
       .where(eq(schema.users.id, user.id));
+    // Never hand the token back to the caller in production: anyone who
+    // knows an email address could otherwise reset that account's password.
+    if (process.env.NODE_ENV === 'production') {
+      return { message: 'If that email exists, a reset link has been sent' };
+    }
     console.log(`password reset token for ${user.email}:${resetToken}`);
     return {
-      message: 'If that email exists, a reset token has een sent.',
+      message: 'If that email exists, a reset token has been sent.',
       _devToken: resetToken,
     };
   }
