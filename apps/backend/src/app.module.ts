@@ -14,6 +14,7 @@ import configuration from './config/configuration';
 import { envValidationSchema } from './config/env.validation';
 import { HealthModule } from './health/health.module';
 import { DatabaseModule } from './db/db.module';
+import { PlatformModule } from './platform/platform.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { RolesModule } from './roles/roles.module';
@@ -61,6 +62,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 300 }]),
     HealthModule,
     DatabaseModule,
+    PlatformModule,
     AuthModule,
     UsersModule,
     RolesModule,

@@ -25,7 +25,8 @@ export class TenantInterceptor implements NestInterceptor {
       return next.handle();
     }
     const user = context.switchToHttp().getRequest().user;
-    if (!user) return next.handle();
+    // Platform operators (the company's own staff) are outside any tenant.
+    if (!user || user.isPlatform) return next.handle();
     if (!user.tenantId) {
       throw new UnauthorizedException('Token has no tenant.');
     }

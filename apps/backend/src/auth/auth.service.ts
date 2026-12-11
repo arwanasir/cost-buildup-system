@@ -8,7 +8,9 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import { isMultiTenant } from '@/tenancy/tenant-context';
+import { withTenantScope } from '@/tenancy/tenant-db';
 import {
   ChangePasswordDto,
   ForgotPasswordDto,
@@ -35,6 +37,35 @@ export class AuthService {
     private readonly configService: ConfigService,
     private readonly auditService: AuditService,
   ) {}
+
+  /**
+   * Sign-in, refresh, logout and password reset run before the tenant is
+   * known. A narrow database function maps the email / token to its tenant
+   * (and status); the rest then runs inside that tenant. Single-customer
+   * installations skip all of this.
+   */
+  private async resolveTenant(
+    fn:
+      | 'auth_resolve_tenant_by_email'
+      | 'auth_resolve_tenant_by_refresh_hash'
+      | 'auth_resolve_tenant_by_reset_hash',
+    arg: string,
+  ): Promise<{ found: boolean; tenantId?: string }> {
+    if (!isMultiTenant()) return { found: true };
+    const res: any = await this.db.execute(
+      sql`select * from ${sql.raw(fn)}(${arg})`,
+    );
+    const row = (res.rows ?? res)[0];
+    if (!row) return { found: false };
+    if (row.tenant_status !== 'active') {
+      throw new UnauthorizedException('This workspace is not active.');
+    }
+    return { found: true, tenantId: row.tenant_id };
+  }
+
+  private hashToken(raw: string) {
+    return crypto.createHash('sha256').update(raw).digest('hex');
+  }
 
   async validateUser(email: string, password: string, clientIp?: string) {
     const user = await this.db.query.users.findFirst({
@@ -122,6 +153,17 @@ export class AuthService {
     }
   }
   async login(loginDto: LoginDto, clientIp?: string) {
+    const t = await this.resolveTenant(
+      'auth_resolve_tenant_by_email',
+      loginDto.email,
+    );
+    if (!t.found) throw new UnauthorizedException('Invalid Credentials');
+    return withTenantScope(this.db, t.tenantId, () =>
+      this.loginInScope(loginDto, clientIp),
+    );
+  }
+
+  private async loginInScope(loginDto: LoginDto, clientIp?: string) {
     let loggedInUser: any = null;
     const user = await this.validateUser(
       loginDto.email,
@@ -133,6 +175,7 @@ export class AuthService {
       user.id,
       user.email,
       user.role,
+      user.tenantId,
       clientIp,
     );
 
@@ -163,6 +206,19 @@ export class AuthService {
   }
 
   async refreshTokens(refreshDto: RefreshDto, clientIp?: string) {
+    const t = await this.resolveTenant(
+      'auth_resolve_tenant_by_refresh_hash',
+      this.hashToken(refreshDto.refreshToken),
+    );
+    if (!t.found) {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+    return withTenantScope(this.db, t.tenantId, () =>
+      this.refreshInScope(refreshDto, clientIp),
+    );
+  }
+
+  private async refreshInScope(refreshDto: RefreshDto, clientIp?: string) {
     const tokenHash = crypto
       .createHash('sha256')
       .update(refreshDto.refreshToken)
@@ -198,10 +254,27 @@ export class AuthService {
     if (!user || !user.isActive) {
       throw new UnauthorizedException('User no longer active');
     }
-    return this.generateTokenPair(user.id, user.email, user.role, clientIp);
+    return this.generateTokenPair(
+      user.id,
+      user.email,
+      user.role,
+      user.tenantId,
+      clientIp,
+    );
   }
 
   async logout(refreshDto: RefreshDto) {
+    const t = await this.resolveTenant(
+      'auth_resolve_tenant_by_refresh_hash',
+      this.hashToken(refreshDto.refreshToken),
+    );
+    if (!t.found) return { message: 'Logged out successfully' };
+    return withTenantScope(this.db, t.tenantId, () =>
+      this.logoutInScope(refreshDto),
+    );
+  }
+
+  private async logoutInScope(refreshDto: RefreshDto) {
     const tokenHash = crypto
       .createHash('sha256')
       .update(refreshDto.refreshToken)
@@ -224,9 +297,10 @@ export class AuthService {
     userId: string,
     email: string,
     role: string,
+    tenantId: string,
     clientIp?: string,
   ) {
-    const payload = { sub: userId, email, role };
+    const payload = { sub: userId, email, role, tid: tenantId };
     const accessToken = this.jwtService.sign(payload, {
       secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
       expiresIn: (this.configService.get<string>('JWT_ACCESS_EXPIRATION') ||
@@ -332,6 +406,19 @@ export class AuthService {
   }
 
   async forgotPassword(forgotPasswordDto: ForgotPasswordDto) {
+    const t = await this.resolveTenant(
+      'auth_resolve_tenant_by_email',
+      forgotPasswordDto.email,
+    );
+    if (!t.found) {
+      return { message: 'If that email exists, a reset link has been sent' };
+    }
+    return withTenantScope(this.db, t.tenantId, () =>
+      this.forgotPasswordInScope(forgotPasswordDto),
+    );
+  }
+
+  private async forgotPasswordInScope(forgotPasswordDto: ForgotPasswordDto) {
     const user = await this.db.query.users.findFirst({
       where: eq(schema.users.email, forgotPasswordDto.email),
     });
@@ -364,6 +451,19 @@ export class AuthService {
   }
 
   async resetPassword(resetPasswordDto: ResetPasswordDto) {
+    const t = await this.resolveTenant(
+      'auth_resolve_tenant_by_reset_hash',
+      this.hashToken(resetPasswordDto.token),
+    );
+    if (!t.found) {
+      throw new UnauthorizedException('Invalid or expired rest token');
+    }
+    return withTenantScope(this.db, t.tenantId, () =>
+      this.resetPasswordInScope(resetPasswordDto),
+    );
+  }
+
+  private async resetPasswordInScope(resetPasswordDto: ResetPasswordDto) {
     const tokenHash = crypto
       .createHash('sha256')
       .update(resetPasswordDto.token)
