@@ -14,6 +14,7 @@ import configuration from './config/configuration';
 import { envValidationSchema } from './config/env.validation';
 import { HealthModule } from './health/health.module';
 import { DatabaseModule } from './db/db.module';
+import { PlansModule } from './plans/plans.module';
 import { PlatformModule } from './platform/platform.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
@@ -63,6 +64,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
     HealthModule,
     DatabaseModule,
     PlatformModule,
+    PlansModule,
     AuthModule,
     UsersModule,
     RolesModule,

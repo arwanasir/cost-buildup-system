@@ -1,4 +1,5 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, Optional } from '@nestjs/common';
+import { PlanLimitsService } from '@/plans/plan-limits.service';
 import { DRIZZLE } from '@/db/db.token';
 import * as schema from '@/db/schema';
 import { eq, and, gte, lte, desc, sql } from 'drizzle-orm';
@@ -26,7 +27,10 @@ export interface AuditRecordDto {
 
 @Injectable()
 export class AuditService {
-  constructor(@Inject(DRIZZLE) private readonly db: any) {}
+  constructor(
+    @Inject(DRIZZLE) private readonly db: any,
+    @Optional() private readonly plans?: PlanLimitsService,
+  ) {}
 
   async record(dto: AuditRecordDto) {
     const [inserted] = await this.db
@@ -65,6 +69,10 @@ export class AuditService {
       conditions.push(eq(schema.auditLedger.entityId, filters.entity_id));
     if (filters.actor_id)
       conditions.push(eq(schema.auditLedger.actorId, filters.actor_id));
+    // The plan decides how far back the history can be read.
+    const cutoff = await this.plans?.auditCutoff();
+    if (cutoff)
+      conditions.push(gte(schema.auditLedger.occurredAt, cutoff.toISOString()));
     if (filters.from)
       conditions.push(gte(schema.auditLedger.occurredAt, filters.from));
     if (filters.to)

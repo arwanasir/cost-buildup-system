@@ -1,5 +1,6 @@
 import { NotificationsService } from '../notifications/notifications.service';
-import { Injectable, Logger, Inject } from '@nestjs/common';
+import { Injectable, Logger, Inject, Optional } from '@nestjs/common';
+import { PlanLimitsService } from '@/plans/plan-limits.service';
 import { Cron } from '@nestjs/schedule';
 import { forEachTenant } from '@/tenancy/tenant-jobs';
 import { DRIZZLE, DrizzleDB } from '@/db/db.token';
@@ -41,6 +42,7 @@ export class LcAlertScheduler {
   constructor(
     @Inject(DRIZZLE) private readonly db: DrizzleDB,
     private readonly notificationsService: NotificationsService,
+    @Optional() private readonly plans?: PlanLimitsService,
   ) {}
 
   @Cron('0 8 * * *', { timeZone: BUSINESS_TIME_ZONE })
@@ -49,6 +51,8 @@ export class LcAlertScheduler {
   }
 
   async checkLcAlertsForTenant() {
+    // LC alerts are a plan feature.
+    if (this.plans && !(await this.plans.hasFeature('lcAlerts'))) return;
     this.logger.log('Starting LC Alert Scheduler checks...');
 
     const today = new Date();

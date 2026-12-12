@@ -1,6 +1,8 @@
 import { ShipmentQuantityService } from './shipment-quantity.service';
+import { PlanLimitsService } from '@/plans/plan-limits.service';
 import {
   Injectable,
+  Optional,
   Inject,
   NotFoundException,
   BadRequestException,
@@ -23,6 +25,7 @@ export class ImportShipmentsService {
     private readonly numberingService: NumberingService,
     private readonly eventEmitter: EventEmitter2,
     private readonly quantityService: ShipmentQuantityService,
+    @Optional() private readonly plans?: PlanLimitsService,
   ) {}
 
   async create(createDto: CreateShipmentDto, userId: string) {
@@ -37,6 +40,9 @@ export class ImportShipmentsService {
     // Idempotent replay: the same dispatch submitted twice returns the original.
     const existing = await findByRequestId();
     if (existing) return existing;
+
+    // A new shipment uses the plan's yearly allowance (a replay above does not).
+    await this.plans?.assertCanCreateShipment();
 
     return this.db
       .transaction(async (tx) => {

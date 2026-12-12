@@ -15,6 +15,7 @@ import { inArray, eq, and, lte } from 'drizzle-orm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import Decimal from 'decimal.js';
 import { StorageService } from '@/storage/storage.service';
+import { PlanLimitsService } from '@/plans/plan-limits.service';
 import { v4 as uuidv4 } from 'uuid';
 
 @Injectable()
@@ -23,6 +24,7 @@ export class LettersOfCreditService {
     @Inject(DRIZZLE) private readonly db: DrizzleDB,
     private readonly eventEmitter: EventEmitter2,
     @Optional() private readonly storageService?: StorageService,
+    @Optional() private readonly plans?: PlanLimitsService,
   ) {}
 
   async create(createLcDto: CreateLcDto, userId: string) {
@@ -570,6 +572,8 @@ export class LettersOfCreditService {
     if (!existingDoc) {
       throw new NotFoundException(`Document ${docId} not found on LC ${lcId}`);
     }
+
+    await this.plans?.assertCanStore(file.size ?? file.buffer.length);
 
     const cleanFileName = file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_');
     const objectKey = `letters-of-credit/${lcId}/${existingDoc.documentType}/${uuidv4()}-${cleanFileName}`;

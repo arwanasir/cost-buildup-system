@@ -1,4 +1,5 @@
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
+import { PlanLimitsService } from '@/plans/plan-limits.service';
 import {
   Controller,
   Get,
@@ -9,6 +10,7 @@ import {
   Req,
   ForbiddenException,
   Inject,
+  Optional,
   BadRequestException,
 } from '@nestjs/common';
 import { Response, Request } from 'express';
@@ -41,6 +43,7 @@ export class ReportsController {
     private readonly reportsService: ReportsService,
     private readonly reportExportService: ReportExportService,
     @Inject(DRIZZLE) private readonly db: DrizzleDB,
+    @Optional() private readonly plans?: PlanLimitsService,
   ) {}
 
   private formatResponse(data: any) {
@@ -201,6 +204,10 @@ export class ReportsController {
   ) {
     if (!['pdf', 'excel', 'xlsx'].includes(format)) {
       throw new BadRequestException('format must be pdf, excel, or xlsx');
+    }
+    // PDF is on every plan; Excel export is a plan feature.
+    if (format !== 'pdf') {
+      await this.plans?.requireFeature('excelExport', 'Excel export');
     }
 
     const userRole = req.user?.role;

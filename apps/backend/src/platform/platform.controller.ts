@@ -9,16 +9,28 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { eq, sql } from 'drizzle-orm';
-import { IsEmail, IsNotEmpty, IsString } from 'class-validator';
+import {
+  IsDateString,
+  IsEmail,
+  IsInt,
+  IsNotEmpty,
+  IsObject,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 import { DRIZZLE, DrizzleDB } from '@/db/db.token';
 import * as schema from '@/db/schema/schema';
 import { PlatformAuthService } from './platform-auth.service';
+import { PlanLimitsService } from '@/plans/plan-limits.service';
 
 class PlatformLoginDto {
   @IsEmail()
@@ -29,11 +41,66 @@ class PlatformLoginDto {
   password!: string;
 }
 
+class UpdatePlanDto {
+  @IsOptional()
+  @IsString()
+  name?: string;
+
+  /** null = unlimited */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  shipmentsPerYear?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  storageMb?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  auditRetentionDays?: number | null;
+
+  @IsOptional()
+  @IsObject()
+  features?: Record<string, any>;
+}
+
+class UpdateSubscriptionDto {
+  @IsOptional()
+  @IsString()
+  planCode?: string;
+
+  @IsOptional()
+  @IsDateString()
+  paidUntil?: string;
+
+  @IsOptional()
+  @IsObject()
+  overrides?: Record<string, any>;
+}
+
+class RenewDto {
+  @IsInt()
+  @Min(1)
+  @Max(60)
+  months!: number;
+}
+
+class ShipmentPackDto {
+  @IsInt()
+  @Min(1)
+  @Max(10000)
+  shipments!: number;
+}
+
 @ApiTags('Platform')
 @Controller('platform')
 export class PlatformController {
   constructor(
     private readonly auth: PlatformAuthService,
+    private readonly plans: PlanLimitsService,
     @Inject(DRIZZLE) private readonly db: DrizzleDB,
   ) {}
 
@@ -83,6 +150,78 @@ export class PlatformController {
   @HttpCode(HttpStatus.OK)
   reactivate(@Param('id', ParseUUIDPipe) id: string) {
     return this.setStatus(id, 'active');
+  }
+
+  @Get('plans')
+  @UseGuards(AuthGuard('platform-jwt'))
+  listPlans() {
+    return this.db.select().from(schema.plans).orderBy(schema.plans.sortOrder);
+  }
+
+  @Put('plans/:code')
+  @UseGuards(AuthGuard('platform-jwt'))
+  async updatePlan(@Param('code') code: string, @Body() dto: UpdatePlanDto) {
+    const set: Record<string, any> = { updatedAt: new Date().toISOString() };
+    for (const k of [
+      'name',
+      'shipmentsPerYear',
+      'storageMb',
+      'auditRetentionDays',
+      'features',
+    ] as const) {
+      if (dto[k] !== undefined) set[k] = dto[k];
+    }
+    const [p] = await this.db
+      .update(schema.plans)
+      .set(set)
+      .where(eq(schema.plans.code, code))
+      .returning();
+    if (!p) throw new NotFoundException('Plan not found');
+    return p;
+  }
+
+  @Get('tenants/:id/subscription')
+  @UseGuards(AuthGuard('platform-jwt'))
+  subscription(@Param('id', ParseUUIDPipe) id: string) {
+    return this.plans.summary(id);
+  }
+
+  @Put('tenants/:id/subscription')
+  @UseGuards(AuthGuard('platform-jwt'))
+  async updateSubscription(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateSubscriptionDto,
+  ) {
+    const set: Record<string, any> = { updatedAt: new Date().toISOString() };
+    if (dto.planCode !== undefined) set.planCode = dto.planCode;
+    if (dto.paidUntil !== undefined) set.paidUntil = dto.paidUntil;
+    if (dto.overrides !== undefined) set.overrides = dto.overrides;
+    const [s] = await this.db
+      .update(schema.subscriptions)
+      .set(set)
+      .where(eq(schema.subscriptions.tenantId, id))
+      .returning();
+    if (!s) throw new NotFoundException('Subscription not found');
+    return this.plans.summary(id);
+  }
+
+  @Post('tenants/:id/renew')
+  @UseGuards(AuthGuard('platform-jwt'))
+  @HttpCode(HttpStatus.OK)
+  async renew(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RenewDto) {
+    await this.plans.renew(id, dto.months);
+    return this.plans.summary(id);
+  }
+
+  @Post('tenants/:id/shipment-pack')
+  @UseGuards(AuthGuard('platform-jwt'))
+  @HttpCode(HttpStatus.OK)
+  async shipmentPack(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ShipmentPackDto,
+  ) {
+    await this.plans.addShipmentPack(id, dto.shipments);
+    return this.plans.summary(id);
   }
 
   private async setStatus(id: string, status: 'active' | 'suspended') {
