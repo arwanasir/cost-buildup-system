@@ -19,6 +19,7 @@ import { NotificationsPage } from '@/features/notifications';
 import { UsersPage } from '@/features/users';
 import { PermissionCatalogPage } from '@/features/roles';
 import { SettingsPage } from '@/features/settings';
+import { BrandingPage } from '@/features/branding';
 import { CostCategoriesPage } from '@/features/cost-categories';
 import { NbeRatesPage } from '@/features/exchange-rates';
 import { TariffsPage } from '@/features/tariffs';
@@ -90,6 +91,14 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute requiredPermission={['roles:read', 'roles:write']}>
             <PermissionCatalogPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: '/admin/branding',
+        element: (
+          <ProtectedRoute requiredPermission="settings:write">
+            <BrandingPage />
           </ProtectedRoute>
         ),
       },

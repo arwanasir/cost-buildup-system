@@ -11,7 +11,8 @@ import {
 import { EmailChannel } from '@/notifications/channels/email.channel';
 import { JwtService } from '@nestjs/jwt';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { isMultiTenant } from '@/tenancy/tenant-context';
+import { currentTenantId, isMultiTenant } from '@/tenancy/tenant-context';
+import { BrandingService } from '@/branding/branding.service';
 import { withTenantScope } from '@/tenancy/tenant-db';
 import {
   ChangePasswordDto,
@@ -39,6 +40,7 @@ export class AuthService {
     private readonly configService: ConfigService,
     private readonly auditService: AuditService,
     @Optional() private readonly email?: EmailChannel,
+    @Optional() private readonly branding?: BrandingService,
   ) {}
 
   /**
@@ -448,9 +450,14 @@ export class AuthService {
     const frontend = (
       this.configService.get<string>('FRONTEND_URL') ?? ''
     ).replace(/\/$/, '');
+    const tenantId = currentTenantId();
+    const company =
+      tenantId && this.branding
+        ? await this.branding.companyName(tenantId).catch(() => null)
+        : null;
     void this.email?.sendTo(
       user.email,
-      'Reset your password',
+      company ? `Reset your ${company} password` : 'Reset your password',
       `Hello ${user.fullName},\n\nUse this link to choose a new password. ` +
         `It works for one hour:\n\n${frontend}/reset-password?token=${resetToken}\n\n` +
         `If you did not ask for this, ignore this email; your password stays the same.`,
