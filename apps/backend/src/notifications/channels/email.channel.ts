@@ -76,4 +76,20 @@ export class EmailChannel {
       );
     }
   }
+
+  /** Sends one message to an address (not tied to a user), e.g. an activation link. */
+  async sendTo(to: string, subject: string, text: string): Promise<boolean> {
+    try {
+      await this.transporter.sendMail({
+        from: `"Cost Buildup System" <${this.fromAddress}>`,
+        to,
+        subject,
+        text,
+      });
+      return true;
+    } catch (error) {
+      this.logger.error(`Failed to send email to ${to}`, error);
+      return false;
+    }
+  }
 }

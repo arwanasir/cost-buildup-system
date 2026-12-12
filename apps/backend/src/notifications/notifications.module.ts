@@ -7,6 +7,6 @@ import { TelegramChannel } from './channels/telegram.channel';
 @Module({
   controllers: [NotificationsController],
   providers: [NotificationsService, EmailChannel, TelegramChannel],
-  exports: [NotificationsService],
+  exports: [NotificationsService, EmailChannel],
 })
 export class NotificationsModule {}
