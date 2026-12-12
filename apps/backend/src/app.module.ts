@@ -15,6 +15,7 @@ import { envValidationSchema } from './config/env.validation';
 import { HealthModule } from './health/health.module';
 import { DatabaseModule } from './db/db.module';
 import { PlansModule } from './plans/plans.module';
+import { BrandingModule } from './branding/branding.module';
 import { ProvisioningModule } from './provisioning/provisioning.module';
 import { PlatformModule } from './platform/platform.module';
 import { AuthModule } from './auth/auth.module';
@@ -66,6 +67,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
     DatabaseModule,
     PlatformModule,
     PlansModule,
+    BrandingModule,
     ProvisioningModule,
     AuthModule,
     UsersModule,

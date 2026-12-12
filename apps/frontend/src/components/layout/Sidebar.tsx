@@ -4,6 +4,7 @@ import { PermissionGate } from '@/components/auth/PermissionGate';
 import { NavLink } from 'react-router-dom';
 import { useAuthStore } from '@/store/auth.store';
 import { useUiText } from '@/lib/ui-text';
+import { useBranding } from '@/features/branding/api';
 
 interface SidebarProps {
   isMobileOpen: boolean;
@@ -45,6 +46,7 @@ export function Sidebar({
   const hasPermission = useAuthStore((state) => state.hasPermission);
   const user = useAuthStore((state) => state.user);
   const localize = useUiText();
+  const { data: branding } = useBranding();
   const close = () => setIsMobileOpen(false);
   const isCompact = !isDesktopOpen;
   const navClass = getNavClass(isDesktopOpen);
@@ -139,12 +141,24 @@ export function Sidebar({
           }`}
         >
           <div className="flex min-w-0 items-center gap-3">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-teal-400 to-teal-600 text-slate-950 shadow-lg shadow-teal-950/40 ring-1 ring-teal-300/40">
-              <AppIcon name="ship" className="h-5 w-5" />
-            </div>
+            {branding?.logoUrl ? (
+              <img
+                src={branding.logoUrl}
+                alt={branding.name ?? 'Company logo'}
+                className="h-9 w-9 shrink-0 rounded-xl bg-white object-contain p-0.5"
+              />
+            ) : (
+              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-teal-400 to-teal-600 text-slate-950 shadow-lg shadow-teal-950/40 ring-1 ring-teal-300/40">
+                <AppIcon name="ship" className="h-5 w-5" />
+              </div>
+            )}
             <div className={`min-w-0 ${isCompact ? 'md:hidden' : ''}`}>
               <p className="truncate text-sm font-bold tracking-tight text-white">
-                <LocalizedText text="Cost Buildup" />
+                {branding?.name ? (
+                  branding.name
+                ) : (
+                  <LocalizedText text="Cost Buildup" />
+                )}
               </p>
               <p className="mt-0.5 truncate text-[10px] font-semibold uppercase tracking-[.16em] text-teal-300/80">
                 <LocalizedText text="Import & Landed Cost" />
@@ -238,6 +252,9 @@ export function Sidebar({
               </PermissionGate>
               <PermissionGate permission="settings:read">
                 {item('/admin/settings', 'Settings', 'settings')}
+                <PermissionGate permission="settings:write">
+                  {item('/admin/branding', 'Company Branding', 'settings')}
+                </PermissionGate>
                 {item('/admin/cost-categories', 'Cost Categories', 'costs')}
               </PermissionGate>
               <PermissionGate permission="rates:read">

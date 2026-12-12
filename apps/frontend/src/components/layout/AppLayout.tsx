@@ -10,6 +10,7 @@ import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { LocalizedText } from '@/components/ui/LocalizedText';
 import { useTranslation } from 'react-i18next';
 import { useUiText } from '@/lib/ui-text';
+import { BrandingApplier } from '@/features/branding/BrandingApplier';
 
 function initials(name?: string) {
   return (name || 'User')
@@ -75,6 +76,7 @@ export function AppLayout() {
 
   return (
     <div className="app-shell flex h-dvh min-h-0 overflow-hidden">
+      <BrandingApplier />
       <Sidebar
         isMobileOpen={isMobileSidebarOpen}
         isDesktopOpen={isDesktopSidebarOpen}
