@@ -93,6 +93,7 @@ export const subscriptions = pgTable('subscriptions', {
     withTimezone: true,
   }),
   overrides: jsonb('overrides').notNull().default({}),
+  externalRef: varchar('external_ref', { length: 100 }).unique(),
   updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true })
     .defaultNow()
     .notNull(),

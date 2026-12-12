@@ -20,6 +20,7 @@ export const envValidationSchema = joi.object({
   DATABASE_SSL_CA: joi.string().optional(),
   // Multi-tenant (SaaS) mode and the first platform operator (the company's own staff).
   MULTI_TENANT: joi.boolean().optional(),
+  PROVISIONING_API_KEY: joi.string().min(24).optional(),
   PLATFORM_ADMIN_EMAIL: joi.string().email().optional(),
   PLATFORM_ADMIN_PASSWORD: joi.string().min(12).optional(),
   POSTGRES_HOST: joi.string().when('DATABASE_URL', {
