@@ -43,6 +43,41 @@ describe('EmailChannel SMTP transport security', () => {
     );
   });
 
+  it('allows TLS 1.2 when SMTP_TLS_MIN_VERSION says so', () => {
+    new EmailChannel(
+      makeConfig({
+        SMTP_HOST: 'smtp.example.test',
+        SMTP_PORT: 2525,
+        SMTP_TLS_MIN_VERSION: 'TLSv1.2',
+        NODE_ENV: 'production',
+      }),
+      db,
+    );
+    expect(createTransport).toHaveBeenCalledWith(
+      expect.objectContaining({ tls: { minVersion: 'TLSv1.2' } }),
+    );
+  });
+
+  it('reports a failed connection check without secrets', async () => {
+    createTransport.mockReturnValue({
+      verify: jest.fn().mockRejectedValue(new Error('Invalid login')),
+    } as any);
+    const channel = new EmailChannel(
+      makeConfig({
+        SMTP_HOST: 'smtp.example.test',
+        SMTP_PORT: 2525,
+        SMTP_USER: 'u',
+        SMTP_PASS: 'secret-pass',
+        NODE_ENV: 'production',
+      }),
+      db,
+    );
+    const result = await channel.verifyConnection();
+    expect(result.ok).toBe(false);
+    expect(result.error).toBe('Invalid login');
+    expect(JSON.stringify(result)).not.toContain('secret-pass');
+  });
+
   it('keeps local Mailpit usable without TLS in development', () => {
     new EmailChannel(
       makeConfig({

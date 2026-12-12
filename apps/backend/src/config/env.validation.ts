@@ -78,6 +78,7 @@ export const envValidationSchema = joi.object({
   }),
   SMTP_PORT: joi.number().port().default(1025),
   SMTP_SECURE: joi.boolean().default(false),
+  SMTP_TLS_MIN_VERSION: joi.string().valid('TLSv1.2', 'TLSv1.3').optional(),
   SMTP_USER: joi.string().allow('').optional(),
   SMTP_PASS: joi.string().allow('').optional(),
   SMTP_FROM: joi

@@ -5,8 +5,10 @@ import {
   HttpStatus,
   Inject,
   Injectable,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
+import { EmailChannel } from '@/notifications/channels/email.channel';
 import { JwtService } from '@nestjs/jwt';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { isMultiTenant } from '@/tenancy/tenant-context';
@@ -36,6 +38,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly auditService: AuditService,
+    @Optional() private readonly email?: EmailChannel,
   ) {}
 
   /**
@@ -438,8 +441,20 @@ export class AuthService {
       .update(schema.users)
       .set({ resetTokenHash: resetTokenHash, resetTokenExpires: expiresAt })
       .where(eq(schema.users.id, user.id));
-    // Never hand the token back to the caller in production: anyone who
-    // knows an email address could otherwise reset that account's password.
+    // The token goes to the account's own mailbox only. Never hand it back to
+    // the caller in production: anyone who knows an email address could
+    // otherwise reset that account's password. Not awaited, so the response
+    // time does not reveal whether the address exists.
+    const frontend = (
+      this.configService.get<string>('FRONTEND_URL') ?? ''
+    ).replace(/\/$/, '');
+    void this.email?.sendTo(
+      user.email,
+      'Reset your password',
+      `Hello ${user.fullName},\n\nUse this link to choose a new password. ` +
+        `It works for one hour:\n\n${frontend}/reset-password?token=${resetToken}\n\n` +
+        `If you did not ask for this, ignore this email; your password stays the same.`,
+    );
     if (process.env.NODE_ENV === 'production') {
       return { message: 'If that email exists, a reset link has been sent' };
     }

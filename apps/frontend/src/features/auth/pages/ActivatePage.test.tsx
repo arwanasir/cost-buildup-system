@@ -20,6 +20,20 @@ describe('ActivatePage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/incomplete/i);
   });
 
+  it('uses reset wording in reset mode', () => {
+    render(
+      <MemoryRouter initialEntries={['/reset-password?token=abc']}>
+        <ActivatePage mode="reset" />
+      </MemoryRouter>,
+    );
+    expect(
+      screen.getByRole('heading', { name: /choose a new password/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /save password/i }),
+    ).toBeInTheDocument();
+  });
+
   it('checks the two passwords match', async () => {
     open('/activate?token=abc');
     fireEvent.change(screen.getByLabelText(/^new password/i), {
