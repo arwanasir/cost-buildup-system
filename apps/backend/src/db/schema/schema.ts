@@ -61,6 +61,43 @@ export const tenants = pgTable('tenants', {
     .notNull(),
 });
 
+// Price list and each company's subscription. Platform-level: no tenant_id, no RLS.
+// A NULL limit means unlimited.
+export const plans = pgTable('plans', {
+  code: varchar('code', { length: 30 }).primaryKey(),
+  name: varchar('name', { length: 100 }).notNull(),
+  shipmentsPerYear: integer('shipments_per_year'),
+  storageMb: integer('storage_mb'),
+  auditRetentionDays: integer('audit_retention_days'),
+  features: jsonb('features').notNull().default({}),
+  sortOrder: integer('sort_order').notNull().default(0),
+  updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const subscriptions = pgTable('subscriptions', {
+  tenantId: uuid('tenant_id')
+    .primaryKey()
+    .references(() => tenants.id, { onDelete: 'cascade' }),
+  planCode: varchar('plan_code', { length: 30 })
+    .notNull()
+    .references(() => plans.code),
+  startedAt: timestamp('started_at', { mode: 'string', withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  paidUntil: timestamp('paid_until', { mode: 'string', withTimezone: true }),
+  extraShipments: integer('extra_shipments').notNull().default(0),
+  extraForWindow: timestamp('extra_for_window', {
+    mode: 'string',
+    withTimezone: true,
+  }),
+  overrides: jsonb('overrides').notNull().default({}),
+  updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
 // The company's own staff. Outside any tenant: no tenant_id, no tenant code reads it.
 export const platformOperators = pgTable('platform_operators', {
   id: uuid('id').primaryKey().defaultRandom(),

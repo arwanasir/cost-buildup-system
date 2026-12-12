@@ -1,4 +1,10 @@
-import { Injectable, Inject, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  Inject,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
+import { PlanLimitsService } from '@/plans/plan-limits.service';
 import { DRIZZLE, DrizzleDB } from '@/db/db.token';
 import * as schema from '@/db/schema';
 import { eq } from 'drizzle-orm';
@@ -10,6 +16,7 @@ export class DocumentsService {
   constructor(
     @Inject(DRIZZLE) private readonly db: DrizzleDB,
     private readonly storageService: StorageService,
+    @Optional() private readonly plans?: PlanLimitsService,
   ) {}
 
   async uploadDocument(
@@ -32,6 +39,8 @@ export class DocumentsService {
       // Build key
       const cleanFileName = file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_');
       const objectKey = `shipments/${shipment.shipmentNumber}/${documentType}/${uuidv4()}-${cleanFileName}`;
+
+      await this.plans?.assertCanStore(file.size ?? file.buffer.length);
 
       // Upload to storage
       await this.storageService.upload(file.buffer, objectKey, file.mimetype);
