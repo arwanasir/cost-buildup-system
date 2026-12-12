@@ -31,6 +31,7 @@ import { DRIZZLE, DrizzleDB } from '@/db/db.token';
 import * as schema from '@/db/schema/schema';
 import { PlatformAuthService } from './platform-auth.service';
 import { PlanLimitsService } from '@/plans/plan-limits.service';
+import { EmailChannel } from '@/notifications/channels/email.channel';
 
 class PlatformLoginDto {
   @IsEmail()
@@ -81,6 +82,11 @@ class UpdateSubscriptionDto {
   overrides?: Record<string, any>;
 }
 
+class TestEmailDto {
+  @IsEmail()
+  to!: string;
+}
+
 class RenewDto {
   @IsInt()
   @Min(1)
@@ -101,6 +107,7 @@ export class PlatformController {
   constructor(
     private readonly auth: PlatformAuthService,
     private readonly plans: PlanLimitsService,
+    private readonly email: EmailChannel,
     @Inject(DRIZZLE) private readonly db: DrizzleDB,
   ) {}
 
@@ -150,6 +157,22 @@ export class PlatformController {
   @HttpCode(HttpStatus.OK)
   reactivate(@Param('id', ParseUUIDPipe) id: string) {
     return this.setStatus(id, 'active');
+  }
+
+  /** Checks the mail server login and sends one test message. */
+  @Post('email/test')
+  @UseGuards(AuthGuard('platform-jwt'))
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  async testEmail(@Body() dto: TestEmailDto) {
+    const connection = await this.email.verifyConnection();
+    if (!connection.ok) return { sent: false, connection };
+    const sent = await this.email.sendTo(
+      dto.to,
+      'Test email from your Cost Buildup system',
+      'If you can read this, email delivery is working.',
+    );
+    return { sent, connection };
   }
 
   @Get('plans')

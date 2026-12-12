@@ -10,7 +10,14 @@ import {
 import * as bcrypt from 'bcrypt';
 
 import { DRIZZLE } from '../db/db.token';
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 
 jest.mock('bcrypt', () => ({
   compare: jest.fn(),
@@ -219,6 +226,23 @@ describe('AuthService', () => {
         email: 'test@company.com',
       });
       expect(result._devToken).toBe('mock-random-token');
+    });
+
+    it('emails the reset link to the account owner in production', async () => {
+      process.env.NODE_ENV = 'production';
+      const sendTo: jest.Mock = jest.fn((..._a: unknown[]) =>
+        Promise.resolve(true),
+      );
+      (service as any).email = { sendTo };
+      mockDb.query.users.findFirst.mockResolvedValue(mockActiveUser);
+      const result: any = await service.forgotPassword({
+        email: 'test@company.com',
+      });
+      expect(sendTo).toHaveBeenCalledTimes(1);
+      const [to, , text] = sendTo.mock.calls[0];
+      expect(to).toBe(mockActiveUser.email);
+      expect(text).toContain('/reset-password?token=mock-random-token');
+      expect(JSON.stringify(result)).not.toContain('mock-random-token');
     });
   });
 });

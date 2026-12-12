@@ -19,7 +19,12 @@ const schema = z
 type FormData = z.infer<typeof schema>;
 
 /** Where the link in the welcome email lands: the owner chooses a password. */
-export function ActivatePage() {
+export function ActivatePage({
+  mode = 'activate',
+}: {
+  mode?: 'activate' | 'reset';
+}) {
+  const reset = mode === 'reset';
   const [params] = useSearchParams();
   const token = params.get('token') ?? '';
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +48,7 @@ export function ActivatePage() {
       const status = err instanceof AxiosError ? err.response?.status : 0;
       setError(
         status === 401
-          ? 'This link is invalid or has expired. Ask for a new activation email.'
+          ? 'This link is invalid or has expired. Ask for a new email.'
           : 'Could not set the password. Please try again.',
       );
     }
@@ -53,14 +58,14 @@ export function ActivatePage() {
     <main className="flex min-h-screen items-center justify-center px-4 py-8">
       <div className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-lg">
         <h1 className="text-xl font-bold text-slate-900">
-          Activate your workspace
+          {reset ? 'Choose a new password' : 'Activate your workspace'}
         </h1>
         {!token ? (
           <p
             role="alert"
             className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
           >
-            This activation link is incomplete. Open the link from your email
+            This link is incomplete. Open the link from your email
             again.
           </p>
         ) : done ? (
@@ -79,7 +84,9 @@ export function ActivatePage() {
         ) : (
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <p className="text-sm text-slate-600">
-              Choose a password to finish setting up your account.
+              {reset
+                ? 'Choose a new password for your account.'
+                : 'Choose a password to finish setting up your account.'}
             </p>
             {error && (
               <p
@@ -118,7 +125,7 @@ export function ActivatePage() {
               disabled={isSubmitting}
               className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
             >
-              {isSubmitting ? 'Saving…' : 'Activate'}
+              {isSubmitting ? 'Saving…' : reset ? 'Save password' : 'Activate'}
             </button>
           </form>
         )}

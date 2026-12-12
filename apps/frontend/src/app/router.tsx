@@ -56,6 +56,10 @@ export const router = createBrowserRouter([
     element: <ActivatePage />,
   },
   {
+    path: '/reset-password',
+    element: <ActivatePage mode="reset" />,
+  },
+  {
     path: '/change-password',
     element: (
       <ProtectedRoute>
